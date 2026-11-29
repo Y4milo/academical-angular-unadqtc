@@ -283,7 +283,7 @@ export const PATHS = {
     editPath: `documentos-de-gestion/:id/editar`,
     signPath: `documentos-de-gestion/:id/firmar`,
     resubmitPath: `documentos-de-gestion/:id/corregir`,
-    settingsPath: `documentos-de-gestion/visibilidad`,
+    settingsPath: `documentos-de-gestion/configuracion`,
   },
   dbu: {
     path: `dbu`,

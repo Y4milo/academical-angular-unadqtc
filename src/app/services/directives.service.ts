@@ -186,10 +186,53 @@ export interface DirectiveSettingsChange {
   at: string | null;
 }
 
+export type RouteOfficeRole = 'visto_bueno' | 'aprobacion';
+
+/** Una oficina de la ruta de firmas, en el orden jerárquico de la hoja. Quién firma y de qué oficina depende lo dice Core. */
+export interface DirectiveRouteOffice {
+  key: string;
+  unit: string;
+  label: string;
+  /** La oficina de la lista de la que depende según Core (un solo nivel); null si no depende de ninguna o Core no respondió. */
+  parent: string | null;
+  role: RouteOfficeRole;
+  only_if_quality: boolean;
+  /** La persona que Core tiene designada hoy; nunca su documento. */
+  holder: { name: string; title: string | null; condition: string | null } | null;
+}
+
+/** Lo que se manda al guardar la lista: lo demás lo decide Core. */
+export interface DirectiveRouteOfficeInput {
+  unit: string;
+  role: RouteOfficeRole;
+  only_if_quality: boolean;
+}
+
+export interface DirectiveRouteOfficesChange {
+  by: string | null;
+  at: string | null;
+  before: { unit: string; label: string }[];
+  after: { unit: string; label: string }[];
+}
+
+/** Una oficina vigente de Core, para «Agregar oficina». */
+export interface CoreUnit {
+  code: string;
+  acronym: string | null;
+  name: string;
+  unit_type: string | null;
+  parent_code: string | null;
+}
+
 export interface DirectiveSettings {
   values: DirectiveSettingsValues;
   defaults: DirectiveSettingsValues;
   history: DirectiveSettingsChange[];
+  offices?: DirectiveRouteOffice[];
+  /** false cuando Core no respondió: la lista se ve sin personas y no se puede cambiar. */
+  offices_core?: boolean;
+  offices_max?: number;
+  offices_history?: DirectiveRouteOfficesChange[];
 }
 
 /** Una directiva que espera la firma de la persona, con el lugar que ocupa su oficina en la ruta. */
@@ -348,8 +391,14 @@ export class DirectivesService {
     return this.http.get<ApiData<DirectiveSettings>>(`${this.apiURL}/directives/settings`);
   }
 
-  updateSettings(values: Partial<DirectiveSettingsValues>): Observable<ApiData<DirectiveSettings>> {
+  /** Guarda las reglas y, si se manda, la lista entera de oficinas de la ruta (todo o nada). */
+  updateSettings(values: Partial<DirectiveSettingsValues> & { offices?: DirectiveRouteOfficeInput[] }): Observable<ApiData<DirectiveSettings>> {
     return this.http.patch<ApiData<DirectiveSettings>>(`${this.apiURL}/directives/settings`, values);
+  }
+
+  /** Las oficinas vigentes de Core, con de cuál depende cada una (solo el administrador). */
+  units(): Observable<ApiData<{ units: CoreUnit[]; max: number }>> {
+    return this.http.get<ApiData<{ units: CoreUnit[]; max: number }>>(`${this.apiURL}/directives/settings/units`);
   }
 
   /** Lo que le toca firmar hoy a la persona; viene de la ruta que se envió, no del rol. */

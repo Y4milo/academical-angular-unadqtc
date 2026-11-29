@@ -1,0 +1,169 @@
+<p-confirmpopup></p-confirmpopup>
+
+<div class="offices-layout">
+  <p-card styleClass="settings-card" data-testid="offices-panel">
+    <div class="card-body">
+      <div>
+        <strong id="offices-title">Rol de cada oficina</strong>
+        <p class="hint">El nombre, el cargo y la condición (titular o encargado) de quien firma por cada oficina salen de Core: aquí no se escriben. Cada oficina firma por sí misma. Arrastra las tarjetas para cambiar el orden jerárquico; una principal arrastra consigo a las oficinas que dependen de ella, y de cuál depende cada una lo dice Core. El rol se fija al enviar: los documentos que ya están en firma no cambian.</p>
+      </div>
+
+      @if (coreDown()) {
+        <p-message severity="error" data-testid="offices-core-down">
+          <div class="message-body">
+            <span><strong>Core no responde.</strong> No se puede leer quién firma por cada oficina ni el catálogo de oficinas. La lista se muestra como está guardada y no se puede cambiar hasta que Core responda.</span>
+            <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" data-testid="offices-retry" (onClick)="retry.emit()">
+              <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="14" /></ng-template>
+            </p-button>
+          </div>
+        </p-message>
+      } @else if (full()) {
+        <p-message severity="warn" data-testid="offices-full"><strong>La ruta tiene {{ rows().length }} de {{ max() }} oficinas.</strong>&nbsp;La hoja de firmas tiene 12 lugares y la oficina de origen firma siempre: para agregar otra, quita una.</p-message>
+      } @else {
+        <p class="hint" data-testid="offices-count">{{ rows().length }} de {{ max() }} oficinas.</p>
+      }
+
+      @if (!rows().length) {
+        <div class="offices-empty" data-testid="offices-empty">
+          <strong>No hay oficinas en la ruta</strong>
+          <span class="hint">Así, cada documento lo firma solo la oficina de origen.</span>
+          @if (!coreDown()) {
+            <p-button label="Agregar la primera oficina" size="small" (onClick)="openAdd()">
+              <ng-template #icon><app-lucide-icon name="plus" [size]="16" /></ng-template>
+            </p-button>
+          }
+        </div>
+      }
+
+      <div class="offices" cdkDropList [cdkDropListData]="blocks()" [cdkDropListDisabled]="coreDown()" (cdkDropListDropped)="dropBlock($event)" aria-labelledby="offices-title" data-testid="offices-list">
+        @for (block of blocks(); track block.principal.unit) {
+          <div class="office-block" cdkDrag [cdkDragData]="block">
+            <ng-container [ngTemplateOutlet]="office" [ngTemplateOutletContext]="{ $implicit: block.principal }"></ng-container>
+            @if (block.children.length) {
+              <div class="office-children" cdkDropList [cdkDropListData]="block.children" [cdkDropListDisabled]="coreDown()" (cdkDropListDropped)="dropChild(block.principal.unit, $event)">
+                @for (child of block.children; track child.unit) {
+                  <div cdkDrag [cdkDragData]="child">
+                    <ng-container [ngTemplateOutlet]="office" [ngTemplateOutletContext]="{ $implicit: child }"></ng-container>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="office office--origin" data-testid="office-origin">
+        <span class="order">{{ rows().length + 1 }}</span>
+        <div class="office-main">
+          <strong>Origen</strong>
+          <span class="hint">La oficina de quien crea el documento: cambia en cada documento (puede ser cualquiera). Firma primero y sale al final de la hoja.</span>
+        </div>
+        <p-tag value="Autor del documento" severity="info"></p-tag>
+      </div>
+    </div>
+  </p-card>
+
+  <p-card styleClass="settings-card sheet-card" data-testid="sheet-panel">
+    <div class="card-body">
+      <div>
+        <strong>Cómo queda en la hoja</strong>
+        <p class="hint">Orden jerárquico de arriba abajo, con el origen al final. <strong>La firma va al revés:</strong> firma primero el origen y después la lista de abajo hacia arriba, así que la primera de la lista firma al final.</p>
+      </div>
+      <div class="field">
+        <label for="origin-sim">Simular la oficina de origen</label>
+        <p-select inputId="origin-sim" [options]="originOptions()" optionLabel="label" optionValue="value" [ngModel]="origin()" (ngModelChange)="origin.set($event ?? '')" appendTo="body" data-testid="origin-sim"></p-select>
+        <span class="hint">En cada documento el origen es la oficina de quien lo crea; puede ser una de la lista.</span>
+      </div>
+      <p-timeline [value]="sheet()" align="left" styleClass="sheet-timeline" data-testid="sheet-order">
+        <ng-template #marker let-item><span class="sheet-marker">{{ item.n }}</span></ng-template>
+        <ng-template #content let-item>
+          <div class="sheet-item"><strong>{{ item.label }}</strong>@if (item.hint) {<span class="hint">{{ item.hint }}</span>}</div>
+        </ng-template>
+      </p-timeline>
+      <p-message severity="info">Si el origen es una oficina de la lista, firma <strong>una sola vez</strong>: vale el sello de autor del documento y no repite su visto bueno.</p-message>
+      <p-message severity="info">La dependencia viene de Core y solo agrupa y ordena: cada oficina es una firma distinta, con su visto bueno o aprobación.</p-message>
+    </div>
+  </p-card>
+</div>
+
+@if (!coreDown()) {
+  <div class="fab-slot">
+    <p-button label="Agregar oficina" [rounded]="true" [raised]="true" [disabled]="full()" styleClass="fab" data-testid="add-office" (onClick)="openAdd()">
+      <ng-template #icon><app-lucide-icon name="plus" [size]="18" /></ng-template>
+    </p-button>
+  </div>
+}
+
+<ng-template #office let-row>
+  <!-- Three bands (owner chose design A, 2026-11-29): name and remove; who signs; role and «solo calidad». -->
+  <div class="office" [class.office--child]="!!row.parent" [class.office--new]="row.isNew" [attr.data-testid]="'office-' + row.unit">
+    <div class="office-top">
+      <span cdkDragHandle class="grip" [attr.data-testid]="'grip-' + row.unit" (keydown.alt.arrowup)="step(row, -1, $event)" (keydown.alt.arrowdown)="step(row, 1, $event)">
+        <p-button [text]="true" severity="secondary" size="small" [disabled]="coreDown()" [ariaLabel]="'Mover ' + row.acronym + ' (arrastra o usa Alt + flechas)'">
+          <ng-template #icon><app-lucide-icon name="grip-vertical" [size]="16" /></ng-template>
+        </p-button>
+      </span>
+      <span class="order">{{ numbers().get(row.unit) }}</span>
+      <span class="office-title"><strong [id]="'office-name-' + row.unit">{{ row.acronym }}</strong><span class="hint" [title]="row.label">{{ row.label }}</span></span>
+      <p-button [text]="true" severity="danger" size="small" [disabled]="coreDown()" [ariaLabel]="'Quitar ' + row.acronym" [attr.data-testid]="'remove-' + row.unit" (onClick)="confirmRemove(row, $event)">
+        <ng-template #icon><app-lucide-icon name="trash-2" [size]="16" /></ng-template>
+      </p-button>
+    </div>
+    @if (row.parent || row.isNew || origin() === row.unit) {
+      <div class="office-tags office-indent">
+        @if (row.parent) { <p-tag [value]="'Depende de ' + acronym(row.parent) + ' (según Core)'" severity="secondary"></p-tag> }
+        @if (row.isNew) { <p-tag value="Nueva · sin guardar" severity="info"></p-tag> }
+        @if (origin() === row.unit) { <p-tag value="Es el origen en este ejemplo" severity="info"></p-tag> }
+      </div>
+    }
+    @if (coreDown()) {
+      <div class="office-who office-indent"><span class="holder"><p-tag value="Sin datos de Core" severity="secondary"></p-tag></span><span class="hint">No se sabe quién firma hasta que Core responda.</span></div>
+    } @else if (row.isNew) {
+      <div class="office-who office-indent" data-testid="holder-pending"><span class="hint">Al guardar se lee de Core quién firma por esta oficina.</span></div>
+    } @else if (row.holder) {
+      <div class="office-who office-indent" data-testid="holder">
+        <span class="holder"><p-tag [value]="condition(row.holder).label" [severity]="condition(row.holder).severity"></p-tag><strong>{{ row.holder.name }}</strong></span>
+        @if (row.holder.title) { <span class="hint">{{ row.holder.title }}</span> }
+      </div>
+    } @else {
+      <div class="office-who office-who--none office-indent" data-testid="holder-none">
+        <span class="holder"><p-tag value="Sin titular en Core" severity="danger"></p-tag></span>
+        <span class="hint">Core no tiene a nadie designado: no se puede enviar un documento por esta ruta.</span>
+      </div>
+    }
+    <div class="office-foot">
+      <p-selectbutton [options]="roleOptions" optionLabel="label" optionValue="value" [ngModel]="row.role" (ngModelChange)="setRole(row.unit, $event)" [allowEmpty]="false" size="small" [disabled]="coreDown()" [ariaLabelledBy]="'office-name-' + row.unit" [attr.data-testid]="'role-' + row.unit"></p-selectbutton>
+      <div class="quality">
+        <p-toggleswitch [inputId]="'quality-' + row.unit" [ngModel]="row.only_if_quality" (ngModelChange)="setQuality(row.unit, $event)" [disabled]="coreDown()"></p-toggleswitch>
+        <label [for]="'quality-' + row.unit">Solo calidad</label>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<p-dialog header="Agregar oficina" [visible]="adding()" (visibleChange)="adding.set($event)" [modal]="true" [draggable]="false" [resizable]="false" [style]="{ width: 'min(36rem, 96vw)' }" data-testid="add-dialog">
+  <div class="dialog-body">
+    <div class="field">
+      <label id="add-unit-label">Oficina (de Core)</label>
+      <p-listbox [options]="unitOptions()" optionLabel="label" optionValue="code" optionDisabled="inRoute" [filter]="true" filterPlaceHolder="Buscar por sigla o nombre" [ngModel]="addUnit()" (ngModelChange)="addUnit.set($event)" [listStyle]="{ 'max-height': '14rem' }" ariaLabel="Oficina de Core" data-testid="add-unit">
+        <ng-template #item let-option>
+          <span>{{ option.label }}@if (option.inRoute) {<span class="hint"> (ya está en la ruta)</span>}</span>
+        </ng-template>
+      </p-listbox>
+      <span class="hint">Las oficinas vigentes de Core. Las que ya están en la ruta no se pueden elegir otra vez.</span>
+    </div>
+    <p-message severity="info" data-testid="add-dependency">{{ dependency() }}</p-message>
+    <div class="field">
+      <label id="add-role-label">Rol</label>
+      <p-selectbutton [options]="roleOptions" optionLabel="label" optionValue="value" [ngModel]="addRole()" (ngModelChange)="$event && addRole.set($event)" [allowEmpty]="false" ariaLabelledBy="add-role-label"></p-selectbutton>
+    </div>
+    <div class="quality">
+      <p-toggleswitch inputId="add-quality" [ngModel]="addQuality()" (ngModelChange)="addQuality.set($event)"></p-toggleswitch>
+      <label for="add-quality">Solo en procesos de calidad <span class="hint">Si el documento no es de calidad, esta oficina no firma.</span></label>
+    </div>
+  </div>
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="adding.set(false)"></p-button>
+    <p-button label="Agregar oficina" [disabled]="!addUnit()" data-testid="add-confirm" (onClick)="confirmAdd()"></p-button>
+  </ng-template>
+</p-dialog>
