@@ -159,6 +159,12 @@ describe('DirectiveFormComponent', () => {
     expect(text('route-blocked')).toContain('Core no tiene a nadie designado');
   });
 
+  it('explains the quality option without promising an order that the administrator can change', async () => {
+    await create();
+
+    expect(text('quality-hint')).toBe('Si lo activas, firman también las oficinas que solo participan en procesos de calidad. El orden se ve en «Ruta de firmas».');
+  });
+
   it('requires the title, the office and both PDF, and says which is missing', async () => {
     await create();
     fixture.componentInstance.save();

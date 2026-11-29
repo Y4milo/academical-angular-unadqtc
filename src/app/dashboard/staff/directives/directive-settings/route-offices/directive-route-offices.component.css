@@ -1,10 +1,11 @@
 :host { display: block; }
 .offices-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-.card-body { display: grid; gap: var(--space-4); min-width: 0; }
+/* minmax(0, 1fr): without it a long option of a p-select (one line) widens the column past its card (seen from 901 px to about 1040 px). */
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
 .card-body > div > .hint { margin-top: var(--space-1); }
 .message-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.field { display: grid; gap: var(--space-2); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .field label { font-weight: var(--weight-strong); font-size: var(--text-small); }
 
 .offices, .office-children { display: grid; gap: var(--space-3); }
