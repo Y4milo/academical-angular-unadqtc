@@ -1,0 +1,91 @@
+<div class="tab">
+  <app-seal-scope [store]="store()"></app-seal-scope>
+
+  @if (values(); as current) {
+    <div class="columns columns--sheet">
+      <p-card styleClass="settings-card" data-testid="preview-card">
+        <div class="card-body">
+          <div>
+            <strong>Hoja de firmas del sistema</strong>
+            <p class="hint" data-testid="sheet-place-text">{{ placeText() }}</p>
+          </div>
+          @if (current.sheet) {
+            <div><p-tag [value]="layoutTag().label" [severity]="layoutTag().severity" data-testid="sheet-columns"></p-tag></div>
+            <div class="field">
+              <span class="label" id="sim-count">Firmas (simulación)</span>
+              <p-selectbutton [options]="countOptions()" optionLabel="label" optionValue="value" [ngModel]="count()" (ngModelChange)="chosen.set($event)" [allowEmpty]="false" size="small" ariaLabelledBy="sim-count" data-testid="sim-count"></p-selectbutton>
+            </div>
+            <div class="field">
+              <span class="label" id="sim-stamps">Estado de los sellos</span>
+              <p-selectbutton [options]="stampOptions" optionLabel="label" optionValue="value" [ngModel]="stamped()" (ngModelChange)="stamped.set($event)" [allowEmpty]="false" size="small" ariaLabelledBy="sim-stamps"></p-selectbutton>
+            </div>
+            <div class="field">
+              <span class="label" id="sim-names">Nombres y cargos</span>
+              <p-selectbutton [options]="nameOptions" optionLabel="label" optionValue="value" [ngModel]="longNames()" (ngModelChange)="longNames.set($event)" [allowEmpty]="false" size="small" ariaLabelledBy="sim-names"></p-selectbutton>
+            </div>
+            @if (missing().length) {
+              <p-message severity="warn" data-testid="sheet-missing"><strong>Sin titular en Core:</strong> {{ missing().join(', ') }}. Mientras no haya alguien designado, no se puede enviar un documento por esta ruta.</p-message>
+            }
+            <app-seal-sheet-preview [values]="current" [signers]="signers()" [stamped]="stamped()"></app-seal-sheet-preview>
+            <span class="hint">Vista referencial: el PDF que genera el Firmador es el único válido.</span>
+          }
+        </div>
+      </p-card>
+
+      <div class="stack">
+        <div class="editable" [class.editable--off]="store().inherits()" [attr.inert]="store().inherits() ? '' : null" data-testid="sheet-editable">
+          <p-card styleClass="settings-card" data-testid="place-card">
+            <div class="card-body">
+              <strong>Dónde va la hoja</strong>
+              <div class="switch-row">
+                <p-toggleswitch inputId="seal-sheet-on" [ngModel]="current.sheet" (ngModelChange)="store().patch({ sheet: $event })" [disabled]="store().inherits()"></p-toggleswitch>
+                <div>
+                  <label for="seal-sheet-on">Agregar la hoja de firmas</label>
+                  <span class="hint">Solo al documento principal; los anexos no la llevan.</span>
+                </div>
+              </div>
+              @if (current.sheet) {
+                <div class="field">
+                  <label for="seal-title">Título</label>
+                  <input pInputText id="seal-title" type="text" maxlength="60" [ngModel]="current.sheet_title" (ngModelChange)="store().patch({ sheet_title: $event })" [disabled]="store().inherits()" [attr.aria-invalid]="!current.sheet_title.trim()" data-testid="sheet-title" />
+                  <span class="hint">Hasta 60 caracteres. Se imprime en mayúsculas.</span>
+                  @if (!current.sheet_title.trim()) { <small class="field-error" role="alert">Escribe el título de la hoja de firmas.</small> }
+                </div>
+                <div class="field">
+                  <span class="label" id="seal-place">Lugar</span>
+                  <p-selectbutton [options]="places" optionLabel="label" optionValue="value" [ngModel]="current.sheet_pos" (ngModelChange)="store().patch({ sheet_pos: $event })" [allowEmpty]="false" size="small" [disabled]="store().inherits()" ariaLabelledBy="seal-place" data-testid="sheet-place"></p-selectbutton>
+                </div>
+                @if (current.sheet_pos === 'custom' || current.sheet_pos === 'replace') {
+                  <div class="field">
+                    <label for="seal-page">Página n.°</label>
+                    <p-inputnumber inputId="seal-page" [ngModel]="current.sheet_page" (ngModelChange)="$event !== null && store().patch({ sheet_page: $event })" [min]="2" [max]="99" [useGrouping]="false" [showButtons]="true" [disabled]="store().inherits()" data-testid="sheet-page"></p-inputnumber>
+                    <span class="hint">{{ current.sheet_pos === 'replace' ? 'Esa página del documento se quita y la hoja ocupa su lugar: el total no cambia. Si el documento tiene menos páginas, la hoja va al final.' : 'La hoja se inserta como esa página (contando la hoja). Si el documento tiene menos páginas, va al final.' }}</span>
+                  </div>
+                }
+                @if (current.sheet_pos === 'replace') {
+                  <p-message severity="warn" data-testid="replace-warning"><strong>La página {{ current.sheet_page }} de cada documento{{ store().scope() === general ? '' : ' de este tipo' }} se quita</strong> y la hoja de firmas ocupa su lugar. Úsalo solo si esa página está reservada para las firmas. Al crear cada documento se pide confirmarlo.</p-message>
+                }
+                <div class="field">
+                  <span class="label" id="seal-numbering">Numeración de las filas</span>
+                  <p-selectbutton [options]="numberingOptions()" optionLabel="label" optionValue="value" [ngModel]="current.sheet_numbering" (ngModelChange)="store().patch({ sheet_numbering: $event })" [allowEmpty]="false" size="small" [disabled]="store().inherits()" ariaLabelledBy="seal-numbering" data-testid="sheet-numbering"></p-selectbutton>
+                  <span class="hint">Solo cambia el número que se imprime: el orden de las filas y el de firma no cambian.</span>
+                </div>
+              }
+            </div>
+          </p-card>
+        </div>
+
+        <p-card styleClass="settings-card" data-testid="sheet-rules">
+          <div class="card-body">
+            <strong>Reglas de la hoja</strong>
+            <p-timeline [value]="rules" align="left" styleClass="sheet-rules">
+              <ng-template #content let-item>
+                <div class="field"><strong class="label">{{ item.title }}</strong><span class="hint">{{ item.text }}</span></div>
+              </ng-template>
+            </p-timeline>
+          </div>
+        </p-card>
+      </div>
+    </div>
+  }
+</div>

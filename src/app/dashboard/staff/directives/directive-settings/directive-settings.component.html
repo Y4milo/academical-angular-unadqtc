@@ -5,7 +5,7 @@
     <div>
       <p class="caption">Administración · Documentos de gestión</p>
       <h2>Configuración de documentos</h2>
-      <p>Qué ve cada oficina, quién firma y en qué orden. La visibilidad aplica a todos los documentos; las oficinas, a los que se envíen desde ahora: los que ya están en firma no cambian.</p>
+      <p>Qué ve cada oficina, quién firma y en qué orden, cómo se sella el PDF y cómo se arma la hoja de firmas. La visibilidad aplica a todos los documentos; lo demás, a los que se envíen desde ahora: los que ya están en firma no cambian.</p>
     </div>
     <div class="header-actions">
       <app-directive-log-drawer label="Registro de cambios" [count]="historyCount()" [(open)]="historyOpen" testId="history">
@@ -36,6 +36,19 @@
               </ng-template>
             </p-timeline>
           }
+          @if (seal.saved()?.history?.length) {
+            <strong class="history-heading">Sellado del PDF y hoja de firmas</strong>
+            <p-timeline [value]="seal.saved()!.history" align="left" styleClass="history-timeline">
+              <ng-template pTemplate="marker"><span class="history-marker" aria-hidden="true"></span></ng-template>
+              <ng-template pTemplate="content" let-change>
+                <div class="history-item" data-testid="seal-history-row">
+                  <strong>{{ change.scope_label }}</strong>
+                  <span>{{ sealChangeText(change.before, change.after) }}</span>
+                  <span class="hint">{{ change.by || 'Sistema' }} · {{ change.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+              </ng-template>
+            </p-timeline>
+          }
           @if (!historyCount()) {
             <p class="hint" data-testid="history-empty">Todavía no se cambió nada: rigen los valores predeterminados.</p>
           }
@@ -60,7 +73,8 @@
         <p-tablist>
           <p-tab value="visibility" data-testid="tab-visibility">Visibilidad</p-tab>
           <p-tab value="offices" data-testid="tab-offices"><span class="tab-label">Oficinas y roles <p-tag [value]="'' + (offices().length + 1)" severity="secondary"></p-tag></span></p-tab>
-          <p-tab value="pdf" data-testid="tab-pdf">PDF y hoja de firmas</p-tab>
+          <p-tab value="stamp" data-testid="tab-stamp">Sellado del PDF</p-tab>
+          <p-tab value="sheet" data-testid="tab-sheet">Hoja de firmas</p-tab>
         </p-tablist>
         <p-tabpanels>
           <p-tabpanel value="visibility">
@@ -119,16 +133,24 @@
             <app-directive-route-offices [(rows)]="offices" [catalog]="catalog()" [coreDown]="coreDown()" [max]="officesMax()" (retry)="retryCore()"></app-directive-route-offices>
           </p-tabpanel>
 
-          <p-tabpanel value="pdf">
-            <p-card styleClass="settings-card" data-testid="pdf-panel">
-              <div class="card-body">
-                <div>
-                  <strong>Sellado del PDF y hoja de firmas</strong>
-                  <p class="hint">En qué páginas va el sello con el QR, qué texto lo acompaña y cómo se arma la hoja de firmas.</p>
-                </div>
-                <p-message severity="info">Se configuran en el Firmador, en el perfil de firma de Academical, y los cambia su administrador. Academical manda a cada firmante con su nombre, su cargo y su lugar en la hoja, en el orden de la pestaña «Oficinas y roles».</p-message>
-              </div>
-            </p-card>
+          <p-tabpanel value="stamp">
+            @if (tab() === 'stamp') {
+              @if (seal.ready()) {
+                <app-seal-rules-tab [store]="seal"></app-seal-rules-tab>
+              } @else {
+                <ng-container [ngTemplateOutlet]="sealUnavailable"></ng-container>
+              }
+            }
+          </p-tabpanel>
+
+          <p-tabpanel value="sheet">
+            @if (tab() === 'sheet') {
+              @if (seal.ready()) {
+                <app-seal-sheet-tab [store]="seal" [offices]="offices()" [coreDown]="coreDown()"></app-seal-sheet-tab>
+              } @else {
+                <ng-container [ngTemplateOutlet]="sealUnavailable"></ng-container>
+              }
+            }
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -141,7 +163,7 @@
         </ng-template>
         <ng-template #end>
           <span class="actions">
-            <p-button label="Valores predeterminados" severity="secondary" [text]="true" [disabled]="saving()" data-testid="reset-settings" (onClick)="reset()"></p-button>
+            <p-button label="Valores predeterminados" severity="secondary" [text]="true" [disabled]="saving() || tab() === 'offices'" data-testid="reset-settings" (onClick)="reset()"></p-button>
             <p-button label="Descartar" severity="secondary" [outlined]="true" [disabled]="!dirty() || saving()" data-testid="discard-settings" (onClick)="discard()"></p-button>
             <p-button label="Guardar cambios" [disabled]="!dirty()" [loading]="saving()" data-testid="save-settings" (onClick)="save()">
               <ng-template #icon><app-lucide-icon name="save" [size]="16" /></ng-template></p-button>
@@ -151,3 +173,16 @@
     }
   }
 </div>
+
+<ng-template #sealUnavailable>
+  @if (seal.failed()) {
+    <div class="unavailable">
+      <p-message severity="error" data-testid="seal-error">{{ seal.failed() }}</p-message>
+      <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" data-testid="seal-retry" (onClick)="loadSeal()"></p-button>
+    </div>
+  } @else if (seal.saved()) {
+    <p-message severity="warn" data-testid="seal-not-stored">Falta actualizar la base de datos de Academical para configurar el sellado y la hoja de firmas. Mientras tanto, cada documento se sella como diga el perfil del Firmador.</p-message>
+  } @else {
+    <div class="settings-skeleton" aria-busy="true"><p-skeleton height="6rem"></p-skeleton><p-skeleton height="12rem"></p-skeleton></div>
+  }
+</ng-template>

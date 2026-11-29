@@ -19,7 +19,10 @@ import { NotificationService } from '../../../../services/notification.service';
 import { DirectiveRouteStepsComponent } from '../directive-route-steps/directive-route-steps.component';
 import { DirectiveTrackingComponent } from '../directive-tracking/directive-tracking.component';
 import { formatBytes } from '../directive-status';
-import { PageCount, countPdfPages, pagesLabel, pagesTag } from '../pdf-pages';
+import { PageCount, readPdf, pagesLabel, pagesTag } from '../pdf-pages';
+import { DocumentSealComponent } from '../seal/document-seal.component';
+import { DocumentSealState, SealPdf } from '../seal/document-seal.state';
+import { adjustmentOf } from '../seal/seal.util';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
 import {LucideClassPipe} from '../../../../core/pipes/lucide-class.pipe';
 
@@ -38,11 +41,12 @@ export const MAX_PDF_BYTES = 20 * 1024 * 1024;
  * Crear una directiva (o corregir su borrador): el título, si es de un proceso de calidad y los dos PDF, la directiva sin firmar y la resolución
  * que la aprueba, que son obligatorios. La oficina de origen viene del perfil que Core le dio a la persona: con una sola no se pregunta (se
  * muestra como dato), con varias se elige (tarjetas hasta 4, desplegable desde 5) y al corregir un borrador queda fija. A un lado se ve la ruta de firmas con la persona designada en
- * cada oficina, que cambia con la oficina y con la opción de calidad.
+ * cada oficina, que cambia con la oficina y con la opción de calidad. El paso 4 muestra la hoja de firmas y el sellado de su tipo, que se pueden
+ * ajustar para este documento.
  */
 @Component({
   selector: 'app-directive-form',
-  imports: [LucideClassPipe, AppLucideIconComponent, FormsModule, ButtonModule, FileUploadModule, InputTextModule, MessageModule, PanelModule, SelectModule, SelectButtonModule, SkeletonModule, TagModule, ToggleSwitchModule, ToolbarModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent],
+  imports: [LucideClassPipe, AppLucideIconComponent, FormsModule, ButtonModule, FileUploadModule, InputTextModule, MessageModule, PanelModule, SelectModule, SelectButtonModule, SkeletonModule, TagModule, ToggleSwitchModule, ToolbarModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DocumentSealComponent],
   templateUrl: './directive-form.component.html',
   styleUrl: './directive-form.component.css',
 })
@@ -66,6 +70,10 @@ export class DirectiveFormComponent implements OnInit {
   /** Las páginas de cada PDF elegido, contadas en el navegador. */
   readonly directivePages = signal<PageCount>(undefined);
   readonly resolutionPages = signal<PageCount>(undefined);
+  /** Las páginas horizontales del documento elegido, para dibujar sus miniaturas. */
+  readonly directiveLandscape = signal<number[]>([]);
+  /** La hoja de firmas y el sellado del documento (paso 4). */
+  readonly seal = new DocumentSealState(type => this.service.sealForType(type), () => this.sealPdf());
   readonly submitted = signal(false);
   readonly saving = signal(false);
   readonly serverError = signal('');
@@ -204,6 +212,9 @@ export class DirectiveFormComponent implements OnInit {
             this.title.set(directive.title);
             this.documentType.set(directive.document_type?.code ?? null);
             this.documentSubtype.set(directive.document_subtype?.code ?? null);
+            this.seal.setType(directive.document_type?.code ?? null);
+            if (directive.seal?.adjusted) this.seal.adjustment.set(adjustmentOf(directive.seal.values));
+            if (directive.seal?.confirmed) this.seal.confirmedPage.set(directive.seal.replaces_page);
             this.quality.set(directive.is_quality);
             this.origin.set(directive.origin.code);
           },
@@ -228,6 +239,19 @@ export class DirectiveFormComponent implements OnInit {
   selectType(code: string | null): void {
     if (code !== this.documentType()) this.documentSubtype.set(null);
     this.documentType.set(code);
+    this.seal.setType(code);
+  }
+
+  /** El PDF del documento para el paso de la hoja: el elegido (contado aquí) o, al corregir, el guardado. */
+  private sealPdf(): SealPdf | null {
+    if (this.directiveFile()) {
+      const pages = this.directivePages();
+
+      return pages === 'reading' || pages === undefined ? null : { pages, reliable: pages !== null, landscape: this.directiveLandscape() };
+    }
+    const saved = this.existing()?.files?.directive;
+
+    return saved ? { pages: saved.pages, reliable: false, landscape: [] } : null;
   }
 
   /** La oficina por la que la persona pidió la última vez, si sigue autorizada; es solo comodidad, así que no falla si el navegador no deja guardar. */
@@ -291,11 +315,20 @@ export class DirectiveFormComponent implements OnInit {
     const pages = kind === 'directive' ? this.directivePages : this.resolutionPages;
     chosen.set(problem ? null : file);
     pages.set(undefined);
+    if (kind === 'directive') {
+      // Con otro documento hay que revisar otra vez la página que la hoja reemplaza.
+      this.seal.confirmedPage.set(null);
+      this.directiveLandscape.set([]);
+    }
 
     if (!problem && file) {
       pages.set('reading');
       // Si mientras se contaba se eligió otro archivo, ese resultado ya no vale.
-      void countPdfPages(file).then(count => { if (chosen() === file) pages.set(count); });
+      void readPdf(file).then(shape => {
+        if (chosen() !== file) return;
+        if (kind === 'directive') this.directiveLandscape.set(shape.landscape);
+        pages.set(shape.pages);
+      });
     }
   }
 
@@ -332,6 +365,7 @@ export class DirectiveFormComponent implements OnInit {
     if (!this.editing()) body.append('origin', this.origin()!);
     if (this.directiveFile()) body.append('directive', this.directiveFile()!);
     if (this.resolutionFile()) body.append('resolution', this.resolutionFile()!);
+    this.seal.appendTo(body, this.editing());
 
     this.saving.set(true);
     const request = this.editing() ? this.service.update(this.id()!, body) : this.service.create(body);

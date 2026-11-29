@@ -6,7 +6,7 @@ import { ConfirmationService } from 'primeng/api';
 import { of, Subject, throwError } from 'rxjs';
 import { DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
-import { detail, ok, route } from '../testing/directive-fixtures';
+import { detail, ok, route, sealValues } from '../testing/directive-fixtures';
 import { DirectiveDetailComponent } from './directive-detail.component';
 
 describe('DirectiveDetailComponent', () => {
@@ -109,6 +109,31 @@ describe('DirectiveDetailComponent', () => {
     expect(text('directive-status')).toBe('En firma');
     expect(html().querySelector('[data-testid="send-directive"]')).toBeNull();
     expect(notifications.notifyApiData).toHaveBeenCalled();
+  });
+
+  it('does not send a draft whose sheet replaces a page until that page is confirmed', async () => {
+    const seal = { adjusted: false, values: sealValues({ sheet_pos: 'replace' }), sent: null, replaces_page: 6, confirmed: false };
+    service.detail.and.returnValue(of(ok(detail({ seal }))));
+    service.route.and.returnValue(of(ok(route({ can_send: true, issues: [] }))));
+    service.send.and.returnValue(of(ok(detail({ status: 'in_signature', status_label: 'En firma', can_edit: false }))));
+    await create();
+    const button = () => html().querySelector('[data-testid="send-directive"] button') as HTMLButtonElement;
+
+    expect(text('send-sheet-warning')).toContain('Se quitará la página 6');
+    expect(button().disabled).toBeTrue();
+    expect(fixture.componentInstance.sendBlockedReason()).toContain('Confirma la página');
+
+    fixture.componentInstance.confirmSheet(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(button().disabled).toBeFalse();
+
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const confirm = spyOn(confirmation, 'confirm').and.callFake(options => { options.accept?.(); return confirmation; });
+    fixture.componentInstance.askSend();
+
+    expect(confirm.calls.mostRecent().args[0].message).toContain('reemplazará la página 6');
+    expect(service.send).toHaveBeenCalledWith(7, 6);
   });
 
   it('shows what the server answers when it cannot send, and keeps the draft', async () => {

@@ -1,0 +1,15 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.field label, .label { font-weight: var(--weight-strong); font-size: var(--text-small); }
+.switch-row, .confirm { display: flex; align-items: flex-start; gap: var(--space-3); }
+.switch-row label { font-weight: var(--weight-strong); font-size: var(--text-small); cursor: pointer; }
+.confirm label { cursor: pointer; font-size: var(--text-small); }
+.hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
+.field-error { color: var(--p-red-500); font-size: var(--text-small); }
+:host ::ng-deep p-selectbutton { display: flex; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  /* Wrapped options would look like a staircase: one per row, all the same width. */
+  :host ::ng-deep p-selectbutton .p-togglebutton { flex: 1 1 100%; }
+}

@@ -21,6 +21,10 @@ import { DirectiveRouteStepsComponent } from '../directive-route-steps/directive
 import { MAX_PDF_BYTES } from '../directive-form/directive-form.component';
 import { documentTypeColor, documentTypeText } from '../document-type';
 import { formatBytes } from '../directive-status';
+import { PageCount, readPdf } from '../pdf-pages';
+import { DocumentSealComponent } from '../seal/document-seal.component';
+import { DocumentSealState, SealPdf } from '../seal/document-seal.state';
+import { adjustmentOf } from '../seal/seal.util';
 import { DirectiveLogDrawerComponent } from '../directive-tracking/directive-log-drawer.component';
 import { DirectiveTrackingComponent } from '../directive-tracking/directive-tracking.component';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
@@ -29,11 +33,12 @@ import {LucideClassPipe} from '../../../../core/pipes/lucide-class.pipe';
 /**
  * La oficina de origen corrige una directiva devuelta y la reenvía: sube la directiva corregida (obligatoria), conserva la resolución salvo que suba
  * otra (opcional) y la ruta empieza de cero con la versión siguiente. A un lado se ve el motivo de la devolución y la ruta con las personas que Core
- * tiene designadas hoy. Si el envío falla, la directiva sigue devuelta con su versión anterior.
+ * tiene designadas hoy. La hoja de firmas y el sellado se pueden ajustar para la versión nueva, y la página que la hoja reemplace en el PDF nuevo se
+ * confirma antes de enviar. Si el envío falla, la directiva sigue devuelta con su versión anterior.
  */
 @Component({
   selector: 'app-directive-resubmit',
-  imports: [LucideClassPipe, AppLucideIconComponent, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, TimelineModule, ToggleSwitchModule, ToolbarModule, FileUploadModule, InputTextModule, MessageModule, SkeletonModule, TagModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent],
+  imports: [LucideClassPipe, AppLucideIconComponent, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, TimelineModule, ToggleSwitchModule, ToolbarModule, FileUploadModule, InputTextModule, MessageModule, SkeletonModule, TagModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent, DocumentSealComponent],
   templateUrl: './directive-resubmit.component.html',
   styleUrl: './directive-resubmit.component.css',
 })
@@ -57,6 +62,9 @@ export class DirectiveResubmitComponent implements OnInit {
   readonly submitted = signal(false);
   readonly sending = signal(false);
   readonly serverError = signal('');
+  /** Las páginas del documento corregido, contadas en el navegador. */
+  private readonly pdfShape = signal<{ pages: PageCount; landscape: number[] }>({ pages: undefined, landscape: [] });
+  readonly seal = new DocumentSealState(type => this.service.sealForType(type), () => this.sealPdf());
 
   readonly nextVersion = computed(() => (this.directive()?.version ?? 1) + 1);
   readonly errors = computed<Record<string, string>>(() => {
@@ -65,6 +73,7 @@ export class DirectiveResubmitComponent implements OnInit {
     if (!this.directiveFile()) errors['directive'] = 'Sube el documento corregido en PDF.';
     if (this.fileError().directive) errors['directive'] = this.fileError().directive;
     if (this.fileError().resolution) errors['resolution'] = this.fileError().resolution;
+    if (!this.seal.confirmed()) errors['seal'] = 'Confirma la página antes de enviar.';
 
     return errors;
   });
@@ -127,6 +136,8 @@ export class DirectiveResubmitComponent implements OnInit {
         this.directive.set(directive);
         this.title.set(directive.title);
         this.loadRoute(directive);
+        this.seal.setType(directive.document_type.code);
+        if (directive.seal?.adjusted) this.seal.adjustment.set(adjustmentOf(directive.seal.values));
       },
       error: () => {
         this.loading.set(false);
@@ -171,6 +182,21 @@ export class DirectiveResubmitComponent implements OnInit {
 
     this.fileError.update(current => ({ ...current, [kind]: problem }));
     (kind === 'directive' ? this.directiveFile : this.resolutionFile).set(problem ? null : file);
+    if (kind === 'directive') this.readDirective(problem ? null : file);
+  }
+
+  private readDirective(file: File | null): void {
+    // Con otro documento hay que revisar otra vez la página que la hoja reemplaza.
+    this.seal.confirmedPage.set(null);
+    this.pdfShape.set({ pages: file ? 'reading' : undefined, landscape: [] });
+    // Si mientras se contaba se eligió otro archivo, ese resultado ya no vale.
+    if (file) void readPdf(file).then(shape => { if (this.directiveFile() === file) this.pdfShape.set(shape); });
+  }
+
+  private sealPdf(): SealPdf | null {
+    const { pages, landscape } = this.pdfShape();
+
+    return !this.directiveFile() || pages === 'reading' || pages === undefined ? null : { pages, reliable: pages !== null, landscape };
   }
 
   keepResolution(): void {
@@ -188,6 +214,7 @@ export class DirectiveResubmitComponent implements OnInit {
     body.append('title', this.title().trim());
     body.append('directive', this.directiveFile()!);
     if (this.resolutionFile()) body.append('resolution', this.resolutionFile()!);
+    this.seal.appendTo(body, true);
 
     this.sending.set(true);
     this.service.resubmit(this.id, body).subscribe({
@@ -203,6 +230,8 @@ export class DirectiveResubmitComponent implements OnInit {
       error: error => {
         this.sending.set(false);
         const firstValidation = error?.error?.errors ? (Object.values(error.error.errors) as string[][])[0]?.[0] : null;
+        // La configuración del tipo pudo cambiar mientras se corregía: se vuelve a leer para confirmar la página que corresponda.
+        if (error?.status === 409) this.seal.reload();
         this.serverError.set(error?.error?.payload?.message || firstValidation || 'No se pudo reenviar el documento. Inténtalo nuevamente.');
       },
     });

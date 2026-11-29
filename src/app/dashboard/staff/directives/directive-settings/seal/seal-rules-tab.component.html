@@ -1,0 +1,80 @@
+<div class="tab">
+  <app-seal-scope [store]="store()"></app-seal-scope>
+
+  @if (values(); as current) {
+    <div class="editable" [class.editable--off]="store().inherits()" [attr.inert]="store().inherits() ? '' : null" data-testid="seal-editable">
+      <p-card styleClass="settings-card" data-testid="rules-card">
+        <div class="card-body">
+          <div>
+            <strong>Reglas del QR por página</strong>
+            <p class="hint">Arrastra para cambiar el orden: se evalúan de arriba abajo y la primera que coincide gana. «QR» es siempre el QR con su contenido (mensaje legal y datos de verificación). Las páginas que ninguna regla toma usan la última fila. Como mucho {{ maxRules() }} reglas.</p>
+          </div>
+          <app-seal-rules-editor [rules]="current.rules" (rulesChange)="store().patch({ rules: $event })" [layout]="current.layout" (layoutChange)="store().patch({ layout: $event })" [replacedPage]="replacedPage()" [disabled]="store().inherits()" [max]="maxRules()" [addButton]="false"></app-seal-rules-editor>
+        </div>
+      </p-card>
+    </div>
+
+    <p-card styleClass="settings-card" data-testid="sample-card">
+      <div class="card-body">
+        <div>
+          <strong>Así quedaría un PDF de ejemplo</strong>
+          <p class="hint">{{ sample.pages }} páginas, {{ sample.landscape.length }} horizontales. Es un dibujo: cambia con las reglas de arriba.</p>
+        </div>
+        <app-seal-thumbnails [values]="current" [pages]="sample.pages" [landscape]="sample.landscape" [covers]="sample.covers"></app-seal-thumbnails>
+        <p-message severity="warn"><strong>Qué comprueba el Firmador y qué no:</strong> mide que el QR con su texto quepa en el borde de cada página; si no cabe, rechaza el PDF y dice qué páginas (el QR nunca se achica). No detecta si el sello pisa texto o tablas que llegan al margen.</p-message>
+      </div>
+    </p-card>
+
+    <div class="columns editable" [class.editable--off]="store().inherits()" [attr.inert]="store().inherits() ? '' : null">
+      <p-card styleClass="settings-card" data-testid="content-card">
+        <div class="card-body">
+          <strong>Contenido que acompaña al QR</strong>
+          <div class="field">
+            <label id="seal-content-label">Si el bloque completo no cabe en una página</label>
+            <p-select [options]="levels" optionLabel="label" optionValue="value" [ngModel]="current.content_min" (ngModelChange)="store().patch({ content_min: $event })" [disabled]="store().inherits()" ariaLabelledBy="seal-content-label" appendTo="body" [fluid]="true" data-testid="content-level"></p-select>
+            <span class="hint">Siempre se intenta primero el bloque completo; el QR nunca se achica.</span>
+          </div>
+          <div class="switch-row">
+            <p-toggleswitch inputId="seal-page-text" [ngModel]="current.page_text" (ngModelChange)="store().patch({ page_text: $event })" [disabled]="store().inherits()"></p-toggleswitch>
+            <div>
+              <label for="seal-page-text">Añadir «Página X de N» al final del texto</label>
+              <span class="hint">Como hoy.</span>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Datos de verificación</span>
+            <div class="tags">
+              <p-tag value="Dirección del portal" severity="info"></p-tag>
+              <p-tag value="Clave" severity="info"></p-tag>
+              @if (current.page_text) { <p-tag value="Página X de N" severity="info"></p-tag> }
+            </div>
+          </div>
+        </div>
+      </p-card>
+
+      <p-card styleClass="settings-card" data-testid="block-card">
+        <div class="card-body">
+          <strong>Vista previa del bloque</strong>
+          <span class="hint">Al costado: el QR abajo y el texto de abajo hacia arriba.</span>
+          <div class="stamp-block stamp-block--side" role="img" aria-label="QR al pie de la franja lateral, con el texto de abajo hacia arriba">
+            <div class="stamp-block__text"><i></i><i></i><i></i></div>
+            <app-lucide-icon name="qr-code" [size]="40" />
+          </div>
+          <span class="hint">Abajo: el QR y su texto en una banda.</span>
+          <div class="stamp-block stamp-block--band" role="img" aria-label="Banda inferior con el QR a la izquierda y su texto">
+            <app-lucide-icon name="qr-code" [size]="40" />
+            <div class="stamp-block__text"><i></i><i></i><i></i>@if (current.page_text) { <span>Página 1 de {{ sample.pages }}</span> }</div>
+          </div>
+        </div>
+      </p-card>
+    </div>
+
+    <p-message severity="info">El mensaje legal, las medidas del QR y de la franja, los márgenes, la línea, la alineación y el logo se configuran en el Firmador, en el perfil de firma de Academical.</p-message>
+
+    <div class="fab-slot">
+      <p-button label="Agregar regla" [rounded]="true" [raised]="true" [disabled]="store().inherits() || current.rules.length >= maxRules()" data-testid="seal-add-rule" (onClick)="editor()?.openAdd()">
+        <ng-template #icon><app-lucide-icon name="plus" [size]="18" /></ng-template>
+      </p-button>
+    </div>
+  }
+</div>

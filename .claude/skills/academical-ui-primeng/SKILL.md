@@ -148,6 +148,10 @@ One scale, defined once in `src/styles.css` and shown in the catalog (`/admin/co
 
 Antes de dar un cambio de UI por terminado: probarlo en el navegador en tema claro y oscuro (quitando o poniendo la clase `app-dark` en `<html>`; emular `prefers-color-scheme` no sirve), a ancho de escritorio y de móvil (375 px), con datos reales o de prueba, y revisar la consola sin errores.
 
+Ojo con las clases de primeflex: `.block`, `.hidden`, `.flex`, `.grid`, `.field` ya existen (algunas con `!important`); una clase propia con ese nombre se pisa (así se rompió un dibujo con `.block`, 2026-11-29). Para piezas que viven en columnas angostas en pantallas anchas, plegar con `container-type: inline-size` y `@container`, no con el ancho de la ventana.
+
+Hoja de firmas y sellado (2026-11-29): piezas compartidas en `dashboard/staff/directives/seal/` (editor de reglas, miniaturas, paso del documento con su estado) y pestañas en `directive-settings/seal/`; detalle en `docs/frontend-components.md`.
+
 Medidas de pantalla: revisar siempre a 375, 768 y 1440 px, en claro y oscuro, con `scrollWidth === innerWidth` y nada fuera de su tarjeta. Si la pantalla tiene columnas lado a lado, revisar además **entre 900 y 1100 px** (con el menú abierto y sin apilar, las columnas quedan en su punto más angosto; así se escapó el desborde de «Oficinas y roles», 2026-11-29). Una rejilla que contiene campos declara `grid-template-columns: minmax(0, 1fr)`: con la columna implícita `auto`, la etiqueta de una línea de un `p-select` ensancha la columna más allá de la tarjeta y arrastra todos sus textos. En teléfono (≤ 640 px): paddings menores, filas de formulario con `flex-wrap` (nunca `flex-direction: column` con un `flex-basis` en rem: el basis se vuelve alto y deja un bloque vacío enorme), menú de secciones en una fila que se desliza, esqueleto de carga corto y tablas de texto como tarjetas etiqueta/valor (`data-label`).
 
 Comprobación de tema, paso a paso (con `javascript_tool` en el navegador integrado):

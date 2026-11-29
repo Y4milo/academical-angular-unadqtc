@@ -152,6 +152,19 @@
         </div>
       </section>
 
+      @if (documentType() && seal.available()) {
+        <section class="panel" aria-labelledby="seal-title" data-testid="seal-section">
+          <span class="step-num" aria-hidden="true">4</span>
+          <div class="step-body">
+            <div>
+              <h3 id="seal-title">Hoja de firmas y sellado</h3>
+              <p class="field-hint">Viene del tipo de documento. Puedes ajustarlo solo para este; después de enviarlo a firma ya no cambia.</p>
+            </div>
+            <app-document-seal [state]="seal"></app-document-seal>
+          </div>
+        </section>
+      }
+
       @if (serverError()) {
         <p-message severity="error" data-testid="server-error">{{ serverError() }}</p-message>
       }
@@ -193,7 +206,7 @@
 
     <p-toolbar styleClass="action-bar" data-testid="action-bar">
       <ng-template #start>
-        <span class="field-hint action-bar__note">{{ editing() ? 'Los cambios quedan en el seguimiento.' : 'Se guarda como borrador: aún no se envía a nadie.' }}</span>
+        <span class="field-hint action-bar__note">{{ !seal.confirmed() ? 'Se puede guardar el borrador; para enviarlo a firma falta confirmar la página.' : editing() ? 'Los cambios quedan en el seguimiento.' : 'Se guarda como borrador: aún no se envía a nadie.' }}</span>
       </ng-template>
       <ng-template #end>
         <span class="actions">

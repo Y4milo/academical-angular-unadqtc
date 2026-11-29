@@ -1,0 +1,66 @@
+@if (state().loading()) {
+  <p-skeleton height="3rem"></p-skeleton>
+  <p-skeleton height="6rem"></p-skeleton>
+} @else if (state().failed()) {
+  <div class="stack">
+    <p-message severity="warn" data-testid="document-seal-error">{{ state().failed() }} El documento se puede guardar igual: se sellará como diga su tipo.</p-message>
+    <div><p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="state().reload()"></p-button></div>
+  </div>
+} @else if (state().effective(); as values) {
+  <div class="stack">
+    <p-selectbutton [options]="adjustOptions" optionLabel="label" optionValue="value" [ngModel]="state().adjustment() !== null" (ngModelChange)="state().setAdjusted($event)" [allowEmpty]="false" ariaLabel="Hoja y sellado de este documento" data-testid="seal-adjust"></p-selectbutton>
+
+    <div class="tags" data-testid="seal-summary">
+      @for (text of summary(); track text) { <p-tag [value]="text" severity="secondary"></p-tag> }
+    </div>
+
+    @if (state().adjustment(); as adjustment) {
+      <div class="switch-row">
+        <p-toggleswitch [inputId]="id + '-sheet'" [ngModel]="adjustment.sheet" (ngModelChange)="state().patch({ sheet: $event })"></p-toggleswitch>
+        <label [for]="id + '-sheet'">Agregar la hoja de firmas</label>
+      </div>
+      @if (adjustment.sheet) {
+        <div class="field">
+          <span class="label" [id]="id + '-place'">Lugar de la hoja</span>
+          <p-selectbutton [options]="places" optionLabel="label" optionValue="value" [ngModel]="adjustment.sheet_pos" (ngModelChange)="state().patch({ sheet_pos: $event })" [allowEmpty]="false" size="small" [ariaLabelledBy]="id + '-place'" data-testid="document-place"></p-selectbutton>
+        </div>
+        @if (adjustment.sheet_pos === 'custom' || adjustment.sheet_pos === 'replace') {
+          <div class="field">
+            <label [for]="id + '-page'">Página n.°</label>
+            <p-inputnumber [inputId]="id + '-page'" [ngModel]="adjustment.sheet_page" (ngModelChange)="$event !== null && state().patch({ sheet_page: $event })" [min]="2" [max]="99" [useGrouping]="false" [showButtons]="true" data-testid="document-page"></p-inputnumber>
+          </div>
+        }
+      }
+      <div class="field">
+        <span class="label">Reglas del QR de este documento</span>
+        <app-seal-rules-editor [rules]="adjustment.rules" (rulesChange)="state().patch({ rules: $event })" [layout]="adjustment.layout" (layoutChange)="state().patch({ layout: $event })" [replacedPage]="state().replacing()" [max]="state().maxRules()"></app-seal-rules-editor>
+      </div>
+    }
+
+    @if (state().pageToConfirm(); as page) {
+      <p-message severity="warn" data-testid="seal-replace-warning">
+        @if (state().pdf()?.reliable && state().pdf()?.pages) {
+          <strong>Se quitará la página {{ page }} de tu PDF</strong> y la hoja de firmas ocupará su lugar.
+        } @else {
+          <strong>La hoja de firmas ocupa la página {{ page }}:</strong> si tu PDF la tiene, se quita.
+        }
+      </p-message>
+      <div class="confirm">
+        <p-checkbox [inputId]="id + '-confirm'" [binary]="true" [ngModel]="state().confirmed()" (ngModelChange)="state().confirm($event)" [invalid]="showError() && !state().confirmed()" data-testid="seal-confirm"></p-checkbox>
+        <label [for]="id + '-confirm'">Revisé mi PDF: la página {{ page }} es la reservada para las firmas.</label>
+      </div>
+      @if (showError() && !state().confirmed()) { <small class="field-error" role="alert" data-testid="error-seal">Confirma la página antes de enviar.</small> }
+    } @else if (state().beyondPdf()) {
+      <p-message severity="info" data-testid="seal-beyond">Tu PDF tiene {{ state().pdf()!.pages }} páginas: no existe la {{ state().replacing() }}, así que <strong>la hoja irá al final</strong> y no se quita nada.</p-message>
+    }
+
+    @if (state().pdf()?.pages; as pages) {
+      <app-seal-thumbnails [values]="values" [pages]="pages" [landscape]="state().pdf()!.landscape"></app-seal-thumbnails>
+      @if (!state().pdf()!.reliable) { <span class="hint">Las páginas horizontales se reconocen en el dibujo al elegir de nuevo el PDF.</span> }
+    } @else {
+      <span class="hint" data-testid="seal-no-pages">{{ state().pdf() ? 'No se pudieron contar las páginas del PDF para dibujarlas.' : 'Elige el PDF del documento para ver cómo quedan sus páginas.' }}</span>
+    }
+  </div>
+} @else {
+  <p class="hint" data-testid="seal-pick-type">Elige el tipo de documento para ver su hoja de firmas y su sellado.</p>
+}

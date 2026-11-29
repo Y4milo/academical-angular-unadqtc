@@ -86,6 +86,17 @@ export class DirectiveDetailComponent implements OnInit {
   readonly deleting = signal(false);
   readonly sending = signal(false);
   readonly sendError = signal('');
+  /** La página que la hoja de firmas quitaría del PDF del borrador y todavía no está confirmada; null si no hay que confirmar nada. */
+  readonly sheetPage = computed(() => {
+    const current = this.directive();
+
+    return current?.status === 'draft' && current.seal && !current.seal.confirmed ? current.seal.replaces_page : null;
+  });
+  /** La casilla «Revisé mi PDF»: vale para la página que se muestra. */
+  private readonly checkedPage = signal<number | null>(null);
+  readonly sheetChecked = computed(() => this.sheetPage() !== null && this.checkedPage() === this.sheetPage());
+  /** El número de páginas guardado alcanza esa página: se puede decir con seguridad que se quita. */
+  readonly sheetPageInPdf = computed(() => (this.directive()?.files?.directive.pages ?? 0) >= (this.sheetPage() ?? Infinity));
 
   /** El PDF nuevo elegido para reemplazar a uno del borrador; no se guarda hasta pulsar «Guardar cambio». */
   readonly staged = signal<{ directive: StagedPdf | null; resolution: StagedPdf | null }>({ directive: null, resolution: null });
@@ -129,11 +140,12 @@ export class DirectiveDetailComponent implements OnInit {
 
     return items;
   });
-  readonly canSend = computed(() => this.isDraft() && this.route()?.can_send === true);
+  readonly canSend = computed(() => this.isDraft() && this.route()?.can_send === true && (this.sheetPage() === null || this.sheetChecked()));
   readonly sendBlockedReason = computed(() => {
     if (!this.isDraft() || this.canSend()) return '';
     if (this.routeLoading()) return 'Consultando a Core quién firma en cada oficina.';
     if (this.route() && !this.route()!.can_send) return 'Core no tiene a alguien designado en toda la ruta.';
+    if (this.route()?.can_send && this.sheetPage() !== null) return 'Confirma la página que la hoja de firmas reemplaza.';
 
     return 'No se pudo comprobar la ruta de firmas.';
   });
@@ -419,6 +431,8 @@ export class DirectiveDetailComponent implements OnInit {
           this.notificationService.notifyApiData(response);
           this.directive.set(response.payload.data);
           this.setStaged(kind, null);
+          // El PDF nuevo hay que revisarlo otra vez.
+          this.checkedPage.set(null);
         } else {
           this.replaceError.set(response.payload?.message || 'No se pudo reemplazar el PDF.');
         }
@@ -435,10 +449,15 @@ export class DirectiveDetailComponent implements OnInit {
     this.staged.update(current => ({ ...current, [kind]: value }));
   }
 
+  confirmSheet(checked: boolean): void {
+    this.checkedPage.set(checked ? this.sheetPage() : null);
+  }
+
   askSend(): void {
+    const replaced = this.directive()?.seal?.replaces_page;
     this.confirmation.confirm({
       header: 'Enviar a firma',
-      message: `${this.hasStaged() ? 'Elegiste un PDF nuevo que no guardaste: NO se enviará. ' : ''}Se enviará el documento con su resolución a ${this.route()?.steps.filter(step => !step.skipped).length ?? 0} oficinas, en orden. Después de enviarla ya no se puede corregir.`,
+      message: `${this.hasStaged() ? 'Elegiste un PDF nuevo que no guardaste: NO se enviará. ' : ''}Se enviará el documento con su resolución a ${this.route()?.steps.filter(step => !step.skipped).length ?? 0} oficinas, en orden. ${replaced ? `La hoja de firmas reemplazará la página ${replaced} del PDF. ` : ''}Después de enviarla ya no se puede corregir.`,
       acceptLabel: 'Enviar a firma',
       rejectLabel: 'Cancelar',
       rejectButtonProps: { severity: 'secondary', outlined: true },
@@ -449,7 +468,9 @@ export class DirectiveDetailComponent implements OnInit {
   private send(): void {
     this.sending.set(true);
     this.sendError.set('');
-    this.service.send(this.directive()!.id).subscribe({
+    const id = this.directive()!.id;
+    const page = this.sheetChecked() ? this.sheetPage() : null;
+    (page === null ? this.service.send(id) : this.service.send(id, page)).subscribe({
       next: response => {
         this.sending.set(false);
         if (response.status === STATUS.success) {
@@ -463,6 +484,8 @@ export class DirectiveDetailComponent implements OnInit {
       error: error => {
         this.sending.set(false);
         this.sendError.set(error?.error?.payload?.message || 'No se pudo enviar el documento. Inténtalo nuevamente.');
+        // La configuración de la hoja pudo cambiar: se vuelve a leer el documento para pedir la confirmación que corresponda.
+        if (error?.status === 409) this.refresh();
       },
     });
   }
