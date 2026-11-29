@@ -68,7 +68,8 @@ One definition, in `src/styles.css`, shown live in the catalog (section Escalas)
 
 - Spacing: `--space-1..6` (4, 8, 12, 16, 24, 32 px). Text and weights: see Typography below.
 - Breakpoints: 640 px (phone), 900 px (tablet), 1200 px (desktop). Phone first.
-- Check every screen at **375, 768 and 1440 px, in both themes**, with no horizontal page scroll (`scrollWidth === innerWidth`) and nothing outside its card.
+- Check every screen at **375, 768 and 1440 px, in both themes**, with no horizontal page scroll (`scrollWidth === innerWidth`) and nothing outside its card. A screen with side-by-side columns is also checked **between 900 and 1100 px**, where the columns are narrowest (the side menu is open and the columns have not stacked yet).
+- A grid that holds fields declares `grid-template-columns: minmax(0, 1fr)` (cards and field wrappers): with the implicit `auto` column, the one-line label of a `p-select` widens the column past its card and drags every text of the card with it.
 - A container separates its children with one `gap`. A form row is `display: flex; flex-wrap: wrap`; never `flex-direction: column` together with a `flex-basis` in `rem` (the basis becomes a height and leaves a huge empty block on phones).
 - Phone spacing: below 640 px the page, panels and rows use less padding; the loading skeleton must not be taller than what it replaces.
 - Section menus: a vertical list on desktop; below 900 px a single row that slides, so the content is not pushed down.

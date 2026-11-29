@@ -246,6 +246,19 @@ describe('DirectiveSettingsComponent', () => {
       expect(fixture.componentInstance.dirty()).toBeFalse();
     });
 
+    it('keeps the origin field inside its card when the column is narrower than its longest option', async () => {
+      await openOffices();
+      html().style.width = '240px';
+      fixture.detectChanges();
+
+      const body = html().querySelector('[data-testid="sheet-panel"] .card-body') as HTMLElement;
+      const select = html().querySelector('[data-testid="origin-sim"]') as HTMLElement;
+
+      expect(body.clientWidth).toBeGreaterThan(0);
+      expect(select.getBoundingClientRect().right).toBeLessThanOrEqual(body.getBoundingClientRect().right + 1);
+      expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+    });
+
     it('adds an office from the Core catalog at the end, marked as new, and saves the whole list without the old role keys', async () => {
       const offices = await openOffices();
       service.updateSettings.and.returnValue(of(ok(settings())));

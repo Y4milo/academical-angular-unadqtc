@@ -92,7 +92,7 @@
             <p-toggleswitch inputId="directive-quality" [ngModel]="quality()" (ngModelChange)="quality.set($event)"></p-toggleswitch>
             <div>
               <label for="directive-quality">Proceso de calidad</label>
-              <small class="field-hint">Si lo activas, la Oficina de Gestión de la Calidad firma antes de Asesoría Jurídica.</small>
+              <small class="field-hint" data-testid="quality-hint">Si lo activas, firman también las oficinas que solo participan en procesos de calidad. El orden se ve en «Ruta de firmas».</small>
             </div>
           </div>
         </div>
