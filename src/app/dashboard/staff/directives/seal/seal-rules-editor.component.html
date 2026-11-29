@@ -1,0 +1,77 @@
+@if (replacedPage(); as page) {
+  <div class="rule rule--fixed" data-testid="seal-rule-replaced">
+    <span class="rule__spacer"></span>
+    <span class="order" aria-hidden="true">·</span>
+    <strong class="rule__name">Página {{ page }}</strong>
+    <span class="rule__note hint">La reemplaza la hoja de firmas: nunca se sella.</span>
+    <p-tag value="Hoja de firmas" severity="info" class="rule__tag"></p-tag>
+  </div>
+}
+
+<div class="rules" cdkDropList [cdkDropListData]="rules()" [cdkDropListDisabled]="disabled()" (cdkDropListDropped)="drop($event)" aria-label="Reglas del sello, en orden">
+  @for (rule of rules(); track $index) {
+    <div class="rule" cdkDrag [attr.data-testid]="'seal-rule-row'">
+      <span cdkDragHandle class="grip" [attr.data-testid]="id + '-grip-' + $index" (keydown.alt.arrowup)="step($index, -1, $event)" (keydown.alt.arrowdown)="step($index, 1, $event)">
+        <p-button [text]="true" severity="secondary" size="small" [disabled]="disabled()" [ariaLabel]="'Mover la regla ' + ($index + 1) + ' (arrastra o usa Alt + flechas)'">
+          <ng-template #icon><app-lucide-icon name="grip-vertical" [size]="16" /></ng-template>
+        </p-button>
+      </span>
+      <span class="order">{{ $index + 1 }}</span>
+      <strong class="rule__name" [id]="id + '-name-' + $index">{{ label(rule.pages) }}</strong>
+      <p-select class="rule__action" [options]="actions" optionLabel="label" optionValue="value" [ngModel]="rule.action" (ngModelChange)="setAction($index, $event)" [disabled]="disabled()" [ariaLabelledBy]="id + '-name-' + $index" appendTo="body" size="small" [fluid]="true" data-testid="seal-rule-action"></p-select>
+      <p-button class="rule__remove" [text]="true" severity="danger" size="small" [disabled]="disabled()" [ariaLabel]="'Quitar la regla: ' + label(rule.pages)" data-testid="seal-rule-remove" (onClick)="remove($index)">
+        <ng-template #icon><app-lucide-icon name="trash-2" [size]="16" /></ng-template>
+      </p-button>
+    </div>
+  }
+</div>
+
+<div class="rule rule--fixed" data-testid="seal-rule-rest">
+  <span class="rule__spacer"></span>
+  <span class="order">{{ rules().length + 1 }}</span>
+  <strong class="rule__name" [id]="id + '-rest'">Todas las demás</strong>
+  <p-select class="rule__action" [options]="baseOptions" optionLabel="label" optionValue="value" [ngModel]="layout()" (ngModelChange)="layout.set($event)" [disabled]="disabled()" [ariaLabelledBy]="id + '-rest'" appendTo="body" size="small" [fluid]="true" data-testid="seal-rule-base"></p-select>
+  <p-tag value="Siempre al final" severity="secondary" class="rule__tag"></p-tag>
+</div>
+
+@if (full()) {
+  <p class="hint" data-testid="rules-full">Llegaste a {{ max() }} reglas: para agregar otra, quita una.</p>
+}
+@if (addButton()) {
+  <div>
+    <p-button label="Agregar regla" severity="secondary" [outlined]="true" size="small" [disabled]="disabled() || full()" data-testid="seal-rule-add" (onClick)="openAdd()">
+      <ng-template #icon><app-lucide-icon name="plus" [size]="16" /></ng-template>
+    </p-button>
+  </div>
+}
+
+<p-dialog header="Agregar regla" [visible]="adding()" (visibleChange)="adding.set($event)" [modal]="true" [draggable]="false" [resizable]="false" [style]="{ width: 'min(32rem, 94vw)' }" appendTo="body">
+  <div class="dialog-body" data-testid="seal-rule-dialog">
+    <div class="field">
+      <label [id]="id + '-kind'">Qué páginas</label>
+      <p-select [options]="kinds" optionLabel="label" optionValue="value" [ngModel]="kind()" (ngModelChange)="kind.set($event)" [ariaLabelledBy]="id + '-kind'" appendTo="body" [fluid]="true" data-testid="seal-rule-kind"></p-select>
+    </div>
+    @if (kind() === 'numbers') {
+      <div class="field">
+        <label [for]="id + '-pages'">Páginas</label>
+        <input pInputText [id]="id + '-pages'" type="text" maxlength="60" placeholder="Ej.: 5, 8-10" [ngModel]="text()" (ngModelChange)="text.set($event)" (keydown.enter)="confirmAdd()" data-testid="seal-rule-pages" />
+        <span class="hint">Números o rangos separados por comas: 5, 8-10, 3-última.</span>
+        @if (text().trim() && !selector()) { <small class="field-error" role="alert">No se entienden esas páginas: usa números o rangos, como 5, 8-10.</small> }
+      </div>
+    } @else if (kind() === 'last-n') {
+      <div class="field">
+        <label [for]="id + '-count'">Cuántas</label>
+        <p-inputnumber [inputId]="id + '-count'" [ngModel]="count()" (ngModelChange)="count.set($event)" (onInput)="count.set($any($event.value))" [min]="1" [max]="999" [showButtons]="true"></p-inputnumber>
+        <span class="hint">Por ejemplo, 2: las dos últimas.</span>
+      </div>
+    }
+    <div class="field">
+      <label [id]="id + '-action'">Cómo se sellan</label>
+      <p-select [options]="actions" optionLabel="label" optionValue="value" [ngModel]="action()" (ngModelChange)="action.set($event)" [ariaLabelledBy]="id + '-action'" appendTo="body" [fluid]="true" data-testid="seal-rule-new-action"></p-select>
+    </div>
+  </div>
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="adding.set(false)"></p-button>
+    <p-button label="Agregar regla" [disabled]="!selector()" data-testid="seal-rule-confirm" (onClick)="confirmAdd()"></p-button>
+  </ng-template>
+</p-dialog>

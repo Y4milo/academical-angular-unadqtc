@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, Subject, throwError } from 'rxjs';
 import { DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
-import { detail, ok, route } from '../testing/directive-fixtures';
+import { detail, ok, route, sealForType } from '../testing/directive-fixtures';
 import { DirectiveResubmitComponent } from './directive-resubmit.component';
 
 describe('DirectiveResubmitComponent', () => {
@@ -31,7 +31,8 @@ describe('DirectiveResubmitComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['detail', 'route', 'resubmit']);
+    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['detail', 'route', 'resubmit', 'sealForType']);
+    service.sealForType.and.returnValue(of(ok(sealForType({}, false))));
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['notifyApiData', 'error']);
     service.detail.and.returnValue(of(ok(returned())));
     service.route.and.returnValue(of(ok(route({ can_send: true, issues: [] }))));
@@ -78,6 +79,30 @@ describe('DirectiveResubmitComponent', () => {
 
     expect(service.resubmit).not.toHaveBeenCalled();
     expect(text('error-directive')).toContain('Sube el documento corregido');
+  });
+
+  it('asks to confirm the page the sheet replaces in the new PDF before sending the new version', async () => {
+    service.sealForType.and.returnValue(of(ok(sealForType({ sheet_pos: 'replace', sheet_page: 6 }))));
+    service.resubmit.and.returnValue(of(ok(detail({ status: 'in_signature', version: 2 }))));
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    await create();
+    const component = fixture.componentInstance;
+    const { PDFDocument } = await import('pdf-lib');
+    const document = await PDFDocument.create();
+    for (let index = 0; index < 8; index++) document.addPage();
+    component.pick('directive', new File([(await document.save()) as BlobPart], 'v2.pdf', { type: 'application/pdf' }));
+    for (let attempt = 0; attempt < 150 && component.seal.pageToConfirm() === null; attempt++) await new Promise(resolve => setTimeout(resolve, 20));
+
+    component.send();
+    fixture.detectChanges();
+    expect(service.resubmit).not.toHaveBeenCalled();
+    expect(text('error-seal')).toContain('Confirma la página');
+
+    component.seal.confirm(true);
+    component.send();
+    const body = service.resubmit.calls.mostRecent().args[1] as FormData;
+    expect(body.get('confirm_sheet_page')).toBe('6');
+    expect(body.get('seal')).toBe('');
   });
 
   it('rejects what is not a PDF and what is too big', async () => {

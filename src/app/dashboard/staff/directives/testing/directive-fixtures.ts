@@ -1,5 +1,5 @@
 import { ApiData } from '../../../../models/api/api-data.model';
-import { DirectiveAccess, DirectiveDetail, DirectiveRoute, DirectiveSummary, DocumentTypeOption, RouteHolder } from '../../../../services/directives.service';
+import { DirectiveAccess, DirectiveDetail, DirectiveRoute, DirectiveSummary, DocumentTypeOption, RouteHolder, SealSettings, SealTypeValues, SealValues } from '../../../../services/directives.service';
 
 export const access: DirectiveAccess = {
   can_request: true, request_units: ['adm', 'adm_sub'], request_unit_names: { adm: 'Oficina de Administración', adm_sub: 'Unidad de Logística' }, can_sign: false, sign_units: [],
@@ -10,6 +10,24 @@ export const documentTypes: DocumentTypeOption[] = [
   { code: 'gestion_institucional', label: 'Documentos de gestión institucional', subtypes: ['Estatuto', 'POI', 'PEI', 'ROF', 'MCC', 'TUPA', 'MAPRO', 'CAP', 'PAP', 'PIA'].map(label => ({ code: label.toLowerCase(), label })) },
   ...['Reglamentos', 'Políticas', 'Directivas', 'Planes', 'Manuales'].map(label => ({ code: label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), label, subtypes: [] })),
 ];
+
+/** Los valores generales del sellado, como los da el servidor mientras no se cambian. */
+export function sealValues(overrides: Partial<SealValues> = {}): SealValues {
+  return { layout: 'strip', rules: [{ pages: 'first', action: 'none' }], content_min: 'full', page_text: true, sheet: true, sheet_pos: 'end', sheet_page: 6, sheet_title: 'Hoja de firmas', sheet_numbering: 'position', ...overrides };
+}
+
+/** Lo que usaría un documento de un tipo; con `stored: false` el servidor todavía no configura el sellado. */
+export function sealForType(values: Partial<SealValues> = {}, stored = true): SealTypeValues {
+  return { stored, type: 'directivas', own: false, values: sealValues(values), max_rules: 20 };
+}
+
+export function sealSettings(overrides: Partial<SealSettings> = {}): SealSettings {
+  return {
+    stored: true, general: sealValues(), defaults: sealValues(), max_rules: 20, history: [],
+    types: [{ code: 'directivas', label: 'Directivas', own: false, values: sealValues() }, { code: 'planes', label: 'Planes', own: true, values: sealValues({ sheet_pos: 'second' }) }],
+    ...overrides,
+  };
+}
 
 export function ok<T>(data: T): ApiData<T> {
   return { status: 'success', encoded: false, decoded: true, payload: { iat: 0, exp: 0, message: 'OK', title: 'OK', data, log: data, error: '' } };

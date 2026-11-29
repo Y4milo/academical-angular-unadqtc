@@ -98,6 +98,18 @@
           </div>
         </p-card>
 
+        @if (seal.available()) {
+          <p-card styleClass="resubmit-card" data-testid="seal-card">
+            <div class="card-body">
+              <div class="field">
+                <strong>Hoja de firmas y sellado de la versión {{ nextVersion() }}</strong>
+                <small class="field-hint">Viene del tipo de documento. Puedes ajustarlo solo para este.</small>
+              </div>
+              <app-document-seal [state]="seal" [showError]="submitted()"></app-document-seal>
+            </div>
+          </p-card>
+        }
+
         @if (serverError()) {
           <p-message severity="error" data-testid="server-error">{{ serverError() }}</p-message>
         }

@@ -1,8 +1,9 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MenuItem, PrimeTemplate } from 'primeng/api';
+import { Observable } from 'rxjs';
 import { BreadcrumbModule } from 'primeng/breadcrumb';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -16,7 +17,12 @@ import { TimelineModule } from 'primeng/timeline';
 import { ToolbarModule } from 'primeng/toolbar';
 import { PATHS } from '../../../../core/constants/app-paths.constants';
 import { STATUS } from '../../../../core/constants/api-status.constants';
-import { CoreUnit, DirectiveSettings, DirectiveSettingsValues, DirectivesService } from '../../../../services/directives.service';
+import { CoreUnit, DirectiveSettings, DirectiveSettingsValues, DirectivesService, SealSettings } from '../../../../services/directives.service';
+import { ApiData } from '../../../../models/api/api-data.model';
+import { sealChangeText } from '../seal/seal.util';
+import { SealRulesTabComponent } from './seal/seal-rules-tab.component';
+import { SealSettingsStore } from './seal/seal-settings.store';
+import { SealSheetTabComponent } from './seal/seal-sheet-tab.component';
 import { NotificationService } from '../../../../services/notification.service';
 import { DirectiveLogDrawerComponent } from '../directive-tracking/directive-log-drawer.component';
 import { AppLucideIconComponent } from '../../../../core/components/lucide-icon/lucide-icon.component';
@@ -24,7 +30,15 @@ import { DirectiveRouteOfficesComponent } from './route-offices/directive-route-
 import { MAX_ROUTE_OFFICES, regroup, RouteOfficeRow, rowsFrom, sameRoute, toInput } from './route-offices/route-offices.util';
 
 type Option<T extends string> = { label: string; value: T };
-export type SettingsTab = 'visibility' | 'offices' | 'pdf';
+export type SettingsTab = 'visibility' | 'offices' | 'stamp' | 'sheet';
+
+/** Un guardado de la barra: lo que se pide y qué hacer con la respuesta. */
+interface SaveStep {
+  /** Con qué empieza el mensaje si falla; vacío para las reglas y las oficinas. */
+  label: string;
+  run: () => Observable<ApiData<unknown>>;
+  done: (data: unknown) => void;
+}
 
 /** Las tres reglas de visibilidad con su texto; la clave es la del servidor. */
 export const SETTING_RULES: { key: keyof DirectiveSettingsValues; title: string; hint: string; options: Option<string>[] }[] = [
@@ -68,13 +82,13 @@ const KEY_LABELS: Record<string, string> = {
 const VALUE_LABELS: Record<string, string> = { yes: 'Pueden ver los PDF', no: 'Solo el estado', own: 'Solo la que firmaron', all: 'Todas las versiones', origin: 'Origen y quien devolvió', route: 'Toda la ruta', visto_bueno: 'Visto bueno', aprobacion: 'Aprueba' };
 
 /**
- * La configuración de los documentos de gestión, solo para el administrador, en tres pestañas: la visibilidad (qué ve cada oficina de la ruta y
- * los avisos por correo; aplica también a los documentos en curso), las oficinas de la ruta con su rol (aplica a los que se envíen desde ahora) y
- * el PDF y la hoja de firmas (se configuran en el Firmador). Una sola barra guarda todo; cada cambio queda registrado con quién y cuándo.
+ * La configuración de los documentos de gestión, solo para el administrador, en cuatro pestañas: la visibilidad (qué ve cada oficina de la ruta y
+ * los avisos por correo; aplica también a los documentos en curso), las oficinas de la ruta con su rol, las reglas del sello del PDF y la hoja de
+ * firmas, estas tres para los documentos que se envíen desde ahora. Una sola barra guarda todo; cada cambio queda registrado con quién y cuándo.
  */
 @Component({
   selector: 'app-directive-settings',
-  imports: [AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, ToolbarModule, MessageModule, SelectButtonModule, SkeletonModule, TabsModule, TagModule, TimelineModule, ToggleSwitchModule, DirectiveLogDrawerComponent, DirectiveRouteOfficesComponent],
+  imports: [AppLucideIconComponent, DatePipe, NgTemplateOutlet, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, ToolbarModule, MessageModule, SelectButtonModule, SkeletonModule, TabsModule, TagModule, TimelineModule, ToggleSwitchModule, DirectiveLogDrawerComponent, DirectiveRouteOfficesComponent, SealRulesTabComponent, SealSheetTabComponent],
   templateUrl: './directive-settings.component.html',
   styleUrl: './directive-settings.component.css',
 })
@@ -110,9 +124,12 @@ export class DirectiveSettingsComponent implements OnInit {
     return !!saved && !!current && SAVED_KEYS.some(key => saved[key] !== current[key]);
   });
   readonly officesDirty = computed(() => !sameRoute(this.offices(), this.savedOffices()));
-  readonly dirty = computed(() => this.valuesDirty() || this.officesDirty());
-  /** Cuántos cambios hay en el registro: los de las reglas y los de la lista de oficinas. */
-  readonly historyCount = computed(() => (this.saved()?.history?.length ?? 0) + (this.saved()?.offices_history?.length ?? 0));
+  /** La hoja de firmas y el sellado por tipo de documento, de las dos últimas pestañas. */
+  readonly seal = new SealSettingsStore();
+  readonly dirty = computed(() => this.valuesDirty() || this.officesDirty() || this.seal.dirty());
+  /** Cuántos cambios hay en el registro: los de las reglas, los de la lista de oficinas y los del sellado. */
+  readonly historyCount = computed(() => (this.saved()?.history?.length ?? 0) + (this.saved()?.offices_history?.length ?? 0) + (this.seal.saved()?.history?.length ?? 0));
+  readonly sealChangeText = sealChangeText;
   readonly preview = computed(() => {
     const current = this.values();
     if (!current) return null;
@@ -131,6 +148,18 @@ export class DirectiveSettingsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadSeal();
+  }
+
+  loadSeal(): void {
+    this.seal.failed.set('');
+    this.service.sealSettings().subscribe({
+      next: response => {
+        if (response.status === STATUS.success) this.seal.apply(response.payload.data);
+        else this.seal.failed.set(response.payload?.message || 'No se pudo consultar la hoja de firmas y el sellado.');
+      },
+      error: () => this.seal.failed.set('No se pudo consultar la hoja de firmas y el sellado. Inténtalo nuevamente.'),
+    });
   }
 
   load(): void {
@@ -197,44 +226,82 @@ export class DirectiveSettingsComponent implements OnInit {
     this.values.update(current => (current ? ({ ...current, [key]: value } as DirectiveSettingsValues) : current));
   }
 
-  /** Descarta lo elegido y vuelve a lo último que se guardó, también la lista de oficinas. */
+  /** Descarta lo elegido y vuelve a lo último que se guardó, también la lista de oficinas y el sellado. */
   discard(): void {
     const saved = this.saved();
     if (saved) this.values.set({ ...saved.values });
     this.offices.set(this.savedOffices());
+    this.seal.discard();
     this.saveError.set('');
   }
 
-  /** Vuelve las reglas y los avisos a sus valores predeterminados; la lista de oficinas no tiene uno. */
+  /**
+   * Vuelve a los valores predeterminados lo de la pestaña abierta: las reglas y los avisos, o la hoja y el sellado del ámbito elegido (un tipo vuelve a
+   * usar los generales). La lista de oficinas no tiene un predeterminado.
+   */
   reset(): void {
+    if (this.tab() === 'stamp' || this.tab() === 'sheet') {
+      this.seal.reset();
+
+      return;
+    }
     const defaults = this.saved()?.defaults;
     if (defaults) this.values.update(current => (current ? ({ ...current, ...Object.fromEntries(SAVED_KEYS.map(key => [key, defaults[key]])) } as DirectiveSettingsValues) : current));
   }
 
+  /** Guarda lo que cambió, una cosa tras otra; si una falla, lo anterior queda guardado y lo demás sigue pendiente. */
   save(): void {
     const current = this.values();
     if (!current || !this.dirty() || this.saving()) return;
+    if (this.seal.problem()) {
+      this.saveError.set(this.seal.problem());
 
-    const body: Partial<DirectiveSettingsValues> & { offices?: ReturnType<typeof toInput> } = Object.fromEntries(SAVED_KEYS.map(key => [key, current[key]]));
-    if (this.officesDirty()) body.offices = toInput(this.offices());
+      return;
+    }
+
+    const steps: SaveStep[] = [];
+    if (this.valuesDirty() || this.officesDirty()) {
+      const body: Partial<DirectiveSettingsValues> & { offices?: ReturnType<typeof toInput> } = Object.fromEntries(SAVED_KEYS.map(key => [key, current[key]]));
+      if (this.officesDirty()) body.offices = toInput(this.offices());
+      steps.push({ label: '', run: () => this.service.updateSettings(body), done: data => this.apply(data as DirectiveSettings) });
+    }
+    for (const change of this.seal.changes()) {
+      steps.push({
+        label: `${change.label}: `,
+        run: () => (change.values ? this.service.saveSeal(change.scope, change.values) : this.service.removeSeal(change.scope)),
+        done: data => this.seal.savedScope(change.scope, data as SealSettings),
+      });
+    }
 
     this.saving.set(true);
     this.saveError.set('');
-    this.service.updateSettings(body).subscribe({
+    this.runStep(steps, 0);
+  }
+
+  private runStep(steps: SaveStep[], index: number): void {
+    const step = steps[index];
+    step.run().subscribe({
       next: response => {
-        this.saving.set(false);
-        if (response.status === STATUS.success) {
-          this.apply(response.payload.data);
-          this.notificationService.notifyApiData(response);
+        if (response.status !== STATUS.success) {
+          this.saveFailed(step.label + (response.payload?.message || 'No se pudo guardar la configuración.'));
+
+          return;
+        }
+        step.done(response.payload.data);
+        if (index + 1 < steps.length) {
+          this.runStep(steps, index + 1);
         } else {
-          this.saveError.set(response.payload?.message || 'No se pudo guardar la configuración.');
+          this.saving.set(false);
+          this.notificationService.notifyApiData(response);
         }
       },
-      error: error => {
-        this.saving.set(false);
-        this.saveError.set(error?.error?.payload?.message || 'No se pudo guardar la configuración. Inténtalo nuevamente.');
-      },
+      error: error => this.saveFailed(step.label + (error?.error?.payload?.message || 'No se pudo guardar la configuración. Inténtalo nuevamente.')),
     });
+  }
+
+  private saveFailed(message: string): void {
+    this.saving.set(false);
+    this.saveError.set(message);
   }
 
   keyLabel(key: string): string {

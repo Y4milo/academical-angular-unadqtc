@@ -6,16 +6,41 @@
  */
 export type PageCount = 'reading' | number | null | undefined;
 
-export async function countPdfPages(file: File): Promise<number | null> {
+export interface PdfShape {
+  pages: number | null;
+  /** Los números de las páginas más anchas que altas, tal como se ven (contando su giro). */
+  landscape: number[];
+}
+
+export async function readPdf(file: File): Promise<PdfShape> {
   try {
     const { PDFDocument } = await import('pdf-lib');
     const document = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
     const pages = document.getPageCount();
+    if (!Number.isFinite(pages) || pages <= 0) return { pages: null, landscape: [] };
 
-    return Number.isFinite(pages) && pages > 0 ? pages : null;
+    return { pages, landscape: landscapePages(document.getPages()) };
   } catch {
-    return null;
+    return { pages: null, landscape: [] };
   }
+}
+
+/** Si una página no se puede medir, se toma como vertical: solo cambia el dibujo. */
+function landscapePages(pages: { getSize(): { width: number; height: number }; getRotation(): { angle: number } }[]): number[] {
+  return pages.flatMap((page, index) => {
+    try {
+      const { width, height } = page.getSize();
+      const turned = Math.abs(page.getRotation().angle % 180) === 90;
+
+      return (turned ? height > width : width > height) ? [index + 1] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export async function countPdfPages(file: File): Promise<number | null> {
+  return (await readPdf(file)).pages;
 }
 
 export const pagesLabel = (pages: number): string => (pages === 1 ? '1 página' : `${pages} páginas`);

@@ -79,6 +79,24 @@
       <p-message severity="info" data-testid="viewer-note">{{ viewerNote() }}</p-message>
     }
 
+    @if (sheetPage(); as page) {
+      <p-message severity="warn" data-testid="send-sheet-warning">
+        <div class="banner">
+          @if (sheetPageInPdf()) {
+            <strong>Se quitará la página {{ page }} de tu PDF</strong>
+            <span>La hoja de firmas ocupará su lugar. Confírmalo antes de enviar.</span>
+          } @else {
+            <strong>La hoja de firmas ocupa la página {{ page }}</strong>
+            <span>Si tu PDF la tiene, se quita. Revísalo y confírmalo antes de enviar.</span>
+          }
+          <div class="sheet-confirm">
+            <p-checkbox inputId="send-sheet-confirm" [binary]="true" [ngModel]="sheetChecked()" (ngModelChange)="confirmSheet($event)" data-testid="send-sheet-confirm"></p-checkbox>
+            <label for="send-sheet-confirm">Revisé mi PDF: la página {{ page }} es la reservada para las firmas.</label>
+          </div>
+        </div>
+      </p-message>
+    }
+
     @if (isDraft()) {
       <p-message severity="info" data-testid="draft-banner">
         <div class="banner"><strong>Es un borrador</strong><span>Todavía no se avisó a nadie. Revisa la ruta de firmas y, cuando esté todo listo, envíalo a firma.</span></div>

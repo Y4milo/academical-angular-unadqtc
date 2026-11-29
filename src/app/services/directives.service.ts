@@ -160,6 +160,8 @@ export interface DirectiveDetail extends DirectiveSummary {
   can_sign: boolean;
   active_office: string | null;
   my_step?: DirectiveMyStep | null;
+  /** La hoja de firmas y el sellado; null o ausente si el servidor todavía no los configura. */
+  seal?: DirectiveSeal | null;
 }
 
 /** Lo que el administrador decide sobre qué ve cada oficina de la ruta; aplica a todas las directivas. */
@@ -233,6 +235,79 @@ export interface DirectiveSettings {
   offices_core?: boolean;
   offices_max?: number;
   offices_history?: DirectiveRouteOfficesChange[];
+}
+
+/** Cómo se sella una página: sin sello, QR al costado o QR abajo (con o sin su línea). */
+export type SealAction = 'none' | 'strip_left' | 'strip_right' | 'footer' | 'footer_plain';
+
+/** Cómo se sellan las páginas que ninguna regla toma. */
+export type SealLayout = 'footer' | 'strip' | 'none';
+
+export type SheetPlace = 'end' | 'second' | 'custom' | 'replace';
+
+/** Una regla del sello: qué páginas (`first`, `last:2`, `3`, `8-10`, `landscape`...) y cómo se sellan. La primera que coincide gana. */
+export interface SealRule {
+  pages: string;
+  action: SealAction;
+}
+
+/** La hoja de firmas y las reglas del sello de un documento, como se envían al Firmador. */
+export interface SealValues {
+  layout: SealLayout;
+  rules: SealRule[];
+  /** Qué se puede quitar del texto del QR si no cabe en una página. */
+  content_min: 'full' | 'compact' | 'minimal';
+  page_text: boolean;
+  sheet: boolean;
+  sheet_pos: SheetPlace;
+  sheet_page: number;
+  sheet_title: string;
+  sheet_numbering: 'position' | 'signing';
+}
+
+/** Lo que un documento puede ajustar para sí; lo demás sigue siendo lo de su tipo. */
+export type SealAdjustment = Pick<SealValues, 'layout' | 'rules' | 'sheet' | 'sheet_pos' | 'sheet_page'>;
+
+export interface SealChange {
+  scope: string;
+  scope_label: string;
+  by: string | null;
+  at: string | null;
+  before: SealValues | null;
+  after: SealValues | null;
+}
+
+/** La configuración que ve el administrador: los valores generales y cada tipo de documento, con los suyos o los generales. */
+export interface SealSettings {
+  /** false mientras la base de datos no tiene las tablas: no se puede guardar. */
+  stored: boolean;
+  general: SealValues;
+  defaults: SealValues;
+  types: { code: string; label: string; own: boolean; values: SealValues }[];
+  max_rules: number;
+  history: SealChange[];
+}
+
+/** Lo que usaría un documento nuevo de un tipo. */
+export interface SealTypeValues {
+  stored: boolean;
+  type: string;
+  own: boolean;
+  values: SealValues;
+  max_rules: number;
+}
+
+export interface DirectiveSeal {
+  /** ¿Este documento tiene un ajuste propio? */
+  adjusted: boolean;
+  /** Lo que se enviaría hoy: lo de su tipo y su ajuste. */
+  values: SealValues;
+  /** Lo que se envió con la versión actual; null en un borrador. */
+  sent: SealValues | null;
+  /** En un borrador, la página del PDF que la hoja de firmas quitaría. */
+  replaces_page: number | null;
+  /** ¿Ya se confirmó esa página (o no se quita ninguna)? */
+  confirmed: boolean;
 }
 
 /** Una directiva que espera la firma de la persona, con el lugar que ocupa su oficina en la ruta. */
@@ -362,9 +437,32 @@ export class DirectivesService {
     return this.http.post<ApiData<DirectiveDetail>>(`${this.apiURL}/directives/${id}`, body);
   }
 
-  /** Envía el borrador al firmador con la ruta que Core tiene hoy; el servidor explica qué falta si no se puede. */
-  send(id: number): Observable<ApiData<DirectiveDetail>> {
-    return this.http.post<ApiData<DirectiveDetail>>(`${this.apiURL}/directives/${id}/send`, {});
+  /**
+   * Envía el borrador al firmador con la ruta que Core tiene hoy; el servidor explica qué falta si no se puede. `confirmedPage` es la página que quien
+   * envía confirma que la hoja de firmas puede reemplazar.
+   */
+  send(id: number, confirmedPage?: number | null): Observable<ApiData<DirectiveDetail>> {
+    return this.http.post<ApiData<DirectiveDetail>>(`${this.apiURL}/directives/${id}/send`, confirmedPage ? { confirm_sheet_page: confirmedPage } : {});
+  }
+
+  /** La hoja de firmas y el sellado: los valores generales y los de cada tipo (solo el administrador). */
+  sealSettings(): Observable<ApiData<SealSettings>> {
+    return this.http.get<ApiData<SealSettings>>(`${this.apiURL}/directives/settings/seal`);
+  }
+
+  /** Guarda los valores completos de un ámbito: `general` o un tipo de documento. */
+  saveSeal(scope: string, values: SealValues): Observable<ApiData<SealSettings>> {
+    return this.http.put<ApiData<SealSettings>>(`${this.apiURL}/directives/settings/seal/${encodeURIComponent(scope)}`, { values });
+  }
+
+  /** El tipo vuelve a usar los valores generales. */
+  removeSeal(type: string): Observable<ApiData<SealSettings>> {
+    return this.http.delete<ApiData<SealSettings>>(`${this.apiURL}/directives/settings/seal/${encodeURIComponent(type)}`);
+  }
+
+  /** Lo que usaría un documento nuevo de ese tipo. */
+  sealForType(type: string): Observable<ApiData<SealTypeValues>> {
+    return this.http.get<ApiData<SealTypeValues>>(`${this.apiURL}/directives/seal`, { params: new HttpParams().set('type', type) });
   }
 
   /** Las directivas ya enviadas en cuya ruta de firmas está la persona, para seguirlas aunque no las pida. */

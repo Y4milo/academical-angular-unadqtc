@@ -34,7 +34,8 @@ export function eventAuthor(event: DirectiveEvent): string {
 
 /** Lo que el hecho cuenta además: la oficina, la persona y, si la devolvió, su motivo. */
 export function eventDetail(event: DirectiveEvent): string {
-  const data = event.data as { office?: string; person?: string; reason?: string; notice?: string; signatures?: number };
+  const data = event.data as { office?: string; person?: string; reason?: string; notice?: string; signatures?: number; replaced_page?: number };
+  if (event.type === 'sent' && data.replaced_page) return `La hoja de firmas reemplazó la página ${data.replaced_page}`;
   if (event.type === 'signed_copy_saved') return data.signatures ? `${data.signatures} firmas` : '';
   if (event.type === 'signed_copy_failed') return 'se vuelve a intentar al pulsar «Descargar firmada»';
   if (event.type.startsWith('notice_')) {
@@ -54,7 +55,7 @@ export function eventChanges(event: DirectiveEvent): EventChange[] {
     changes?: Record<string, { before: unknown; after: unknown }>;
     directive_before?: string | null; directive_after?: string | null; resolution_before?: string | null; resolution_after?: string | null;
   };
-  const labels: Record<string, string> = { title: 'Título', is_quality: 'Proceso de calidad', document_type: 'Tipo de documento', document_subtype: 'Subtipo' };
+  const labels: Record<string, string> = { title: 'Título', is_quality: 'Proceso de calidad', document_type: 'Tipo de documento', document_subtype: 'Subtipo', seal: 'Hoja de firmas y sellado' };
   const show = (value: unknown): string => (value === null || value === undefined || value === '' ? '—' : typeof value === 'boolean' ? (value ? 'Sí' : 'No') : String(value));
   const rows = Object.entries(data.changes ?? {}).map(([field, change]) => ({ label: labels[field] ?? field, before: show(change.before), after: show(change.after) }));
   if (data.directive_before && data.directive_after) rows.push({ label: 'Documento', before: data.directive_before, after: data.directive_after });

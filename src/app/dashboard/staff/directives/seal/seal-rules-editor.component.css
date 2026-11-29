@@ -1,0 +1,38 @@
+/* container-type: the rows fold according to the width of the card, not of the window (the form card is narrow on wide screens too). */
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); container-type: inline-size; }
+.rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.rules:empty { display: none; }
+.rule {
+  display: grid; grid-template-columns: 2.5rem auto minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--p-content-border-color); border-radius: var(--radius-md); background: var(--p-content-background);
+}
+.rule--fixed { background: var(--p-content-hover-background); }
+.rule__name { font-size: var(--text-small); min-width: 0; overflow-wrap: anywhere; }
+.rule__note { grid-column: 4; }
+.rule__action { min-width: 0; }
+.rule__tag { justify-self: center; grid-column: 5; }
+.rule--fixed { grid-template-columns: 2.5rem auto minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+.grip { display: inline-flex; cursor: grab; }
+.order {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--space-1);
+  border-radius: 999px; background: var(--p-highlight-background); color: var(--p-highlight-color); font-size: var(--text-caption); font-weight: var(--weight-title);
+}
+.hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
+.dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.field label { font-weight: var(--weight-strong); font-size: var(--text-small); }
+.field-error { color: var(--p-red-500); font-size: var(--text-small); }
+.cdk-drag-preview { box-shadow: 0 8px 24px rgb(0 0 0 / 18%); }
+.cdk-drag-placeholder { opacity: .35; }
+.cdk-drag-animating, .rules.cdk-drop-list-dragging .rule:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
+
+@container (max-width: 44rem) {
+  .rule, .rule--fixed { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .rule__spacer { display: none; }
+  .rule--fixed { grid-template-columns: auto minmax(0, 1fr); }
+  .rule__action { grid-column: 1 / -1; grid-row: 2; }
+  .rule__remove { grid-column: 4; grid-row: 1; }
+  .rule__note { grid-column: 1 / -1; grid-row: 2; }
+  .rule__tag { grid-column: 1 / -1; justify-self: start; }
+  :host ::ng-deep .rule__action .p-select-label { white-space: normal; }
+}

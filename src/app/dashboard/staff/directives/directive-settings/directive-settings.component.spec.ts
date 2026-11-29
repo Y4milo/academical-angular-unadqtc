@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { CoreUnit, DirectiveRouteOffice, DirectiveSettings, DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
-import { ok } from '../testing/directive-fixtures';
+import { ok, sealSettings, sealValues } from '../testing/directive-fixtures';
 import { DirectiveSettingsComponent } from './directive-settings.component';
 import { DirectiveRouteOfficesComponent } from './route-offices/directive-route-offices.component';
 
@@ -46,7 +46,8 @@ describe('DirectiveSettingsComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['settings', 'updateSettings', 'units']);
+    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['settings', 'updateSettings', 'units', 'sealSettings', 'saveSeal', 'removeSeal']);
+    service.sealSettings.and.returnValue(of(ok(sealSettings())));
     service.units.and.returnValue(of(ok({ units: catalog, max: 11 })));
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['notifyApiData', 'error']);
     service.settings.and.returnValue(of(ok(settings())));
@@ -217,6 +218,143 @@ describe('DirectiveSettingsComponent', () => {
       fixture.detectChanges();
       expect(component.dirty()).toBeFalse();
       expect(component.values()?.pending_docs).toBe('yes');
+    });
+  });
+
+  describe('seal and sheet', () => {
+    async function open(tab: 'stamp' | 'sheet' = 'stamp') {
+      await create();
+      fixture.componentInstance.tab.set(tab);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('shows the general values, which can be changed, with the thumbnails of a sample PDF', async () => {
+      await open();
+
+      expect(find('seal-inherits')).toBeNull();
+      expect(find('seal-editable')!.getAttribute('inert')).toBeNull();
+      expect(html().querySelectorAll('[data-testid="seal-rule-row"]').length).toBe(1);
+      expect(find('seal-thumbnails')!.children.length).toBe(28);
+      expect(find('thumb-1')!.getAttribute('data-mark')).toBe('none');
+      expect(find('thumb-2')!.getAttribute('data-mark')).toBe('strip_left');
+    });
+
+    it('a type without values of its own shows the general ones, switched off, until «Propios» is chosen', async () => {
+      await open();
+      const store = fixture.componentInstance.seal;
+
+      store.scope.set('directivas');
+      fixture.detectChanges();
+      expect(text('seal-inherits')).toContain('usa los valores generales');
+      expect(find('seal-editable')!.getAttribute('inert')).toBe('');
+      store.patch({ layout: 'footer' });
+      expect(store.dirty()).toBeFalse();
+
+      store.setOwn(true);
+      store.patch({ layout: 'footer' });
+      fixture.detectChanges();
+      expect(find('seal-inherits')).toBeNull();
+      expect(store.scopeOptions().find(option => option.value === 'directivas')!.label).toBe('Directivas · propio');
+      expect(saveButton().disabled).toBeFalse();
+    });
+
+    it('saves each changed scope, the general values first, without touching the rules of visibility', async () => {
+      const calls: string[] = [];
+      service.saveSeal.and.callFake((scope, values) => {
+        calls.push(scope);
+
+        return of(ok(sealSettings({ general: scope === 'general' ? values : sealValues({ sheet_pos: 'second' }) })));
+      });
+      service.removeSeal.and.callFake(scope => { calls.push('remove ' + scope); return of(ok(sealSettings())); });
+      await open();
+      const store = fixture.componentInstance.seal;
+
+      store.scope.set('planes');
+      store.setOwn(false);
+      store.scope.set('general');
+      store.patch({ sheet_pos: 'second' });
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(calls).toEqual(['general', 'remove planes']);
+      expect(service.updateSettings).not.toHaveBeenCalled();
+      expect(store.dirty()).toBeFalse();
+      expect(notifications.notifyApiData).toHaveBeenCalledTimes(1);
+    });
+
+    it('says which scope failed and keeps it pending', async () => {
+      service.saveSeal.and.returnValue(throwError(() => ({ status: 422, error: { payload: { message: 'La página va de 2 a 99.' } } })));
+      await open('sheet');
+
+      fixture.componentInstance.seal.patch({ sheet_pos: 'custom' });
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(text('save-error')).toContain('Todos los tipos (valores generales): La página va de 2 a 99.');
+      expect(fixture.componentInstance.seal.dirty()).toBeTrue();
+    });
+
+    it('does not save a sheet without title', async () => {
+      await open('sheet');
+
+      fixture.componentInstance.seal.patch({ sheet_title: '  ' });
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(service.saveSeal).not.toHaveBeenCalled();
+      expect(text('save-error')).toContain('título de la hoja');
+    });
+
+    it('warns that a replacing sheet removes a page and draws the sheet with the offices of the route', async () => {
+      await open('sheet');
+
+      fixture.componentInstance.seal.patch({ sheet_pos: 'replace' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(text('replace-warning')).toContain('La página 6 de cada documento se quita');
+      expect(html().querySelectorAll('[data-testid="sheet-signer"]').length).toBe(5);
+      expect(text('sheet-missing')).toContain('OPP');
+    });
+
+    it('goes back to the defaults of the scope shown and discards what was chosen', async () => {
+      await open();
+      const component = fixture.componentInstance;
+      component.seal.patch({ layout: 'none' });
+      component.reset();
+      expect(component.seal.dirty()).toBeFalse();
+
+      component.seal.patch({ layout: 'none' });
+      component.discard();
+      expect(component.seal.current()!.layout).toBe('strip');
+      expect(component.values()).toEqual(jasmine.objectContaining({ pending_docs: 'yes' }));
+    });
+
+    it('says the database is missing when the server cannot store it yet', async () => {
+      service.sealSettings.and.returnValue(of(ok(sealSettings({ stored: false }))));
+      await open();
+
+      expect(text('seal-not-stored')).toContain('Falta actualizar la base de datos');
+    });
+
+    it('offers to try again when it cannot be read', async () => {
+      service.sealSettings.and.returnValue(throwError(() => ({ status: 500 })));
+      await open();
+      expect(text('seal-error')).toContain('No se pudo consultar');
+
+      service.sealSettings.and.returnValue(of(ok(sealSettings())));
+      fixture.componentInstance.loadSeal();
+      fixture.detectChanges();
+      expect(find('seal-scope')).not.toBeNull();
+    });
+
+    it('counts and tells the changes of the seal in the change log', async () => {
+      service.sealSettings.and.returnValue(of(ok(sealSettings({ history: [{ scope: 'planes', scope_label: 'Planes', by: 'admin', at: '2026-11-29T10:00:00Z', before: null, after: sealValues({ sheet_pos: 'second' }) }] }))));
+      await create();
+
+      expect(fixture.componentInstance.historyCount()).toBe(1);
+      expect(text('seal-history-row')).toContain('Pasó a tener valores propios');
     });
   });
 

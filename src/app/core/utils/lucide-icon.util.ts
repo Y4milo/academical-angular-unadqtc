@@ -117,6 +117,7 @@ import {
   LucideSmartphone,
   LucideTablet,
   LucideMonitorSmartphone,
+  LucideQrCode,
 } from '@lucide/angular';
 
 const LUCIDE_ICONS: Record<string, LucideIcon> = {
@@ -245,6 +246,7 @@ const LUCIDE_ICONS: Record<string, LucideIcon> = {
   smartphone: LucideSmartphone,
   tablet: LucideTablet,
   'monitor-smartphone': LucideMonitorSmartphone,
+  'qr-code': LucideQrCode,
 };
 
 const FONT_AWESOME_ALIASES: Record<string, string> = {

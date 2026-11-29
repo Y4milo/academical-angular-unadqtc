@@ -1,0 +1,43 @@
+/* Compartido por las pestañas «Sellado del PDF» y «Hoja de firmas». */
+:host { display: block; }
+.tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
+.card-body > div > .hint { margin-top: var(--space-1); }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.columns--sheet { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+/* Un tipo que usa los valores generales: se ven apagados y no se pueden cambiar. */
+.editable { min-width: 0; }
+.editable--off { opacity: .55; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.field label, .label { font-weight: var(--weight-strong); font-size: var(--text-small); }
+.switch-row { display: flex; align-items: flex-start; gap: var(--space-3); }
+.switch-row > div { display: grid; gap: var(--space-1); }
+.switch-row label { font-weight: var(--weight-strong); font-size: var(--text-small); cursor: pointer; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.field-error { color: var(--p-red-500); font-size: var(--text-small); }
+/* El bloque del sello, dibujado: siempre sobre papel blanco, como en el PDF. */
+.stamp-block { background: #fff; color: #27272a; border: 1px dashed var(--p-primary-color); border-radius: var(--radius-md); padding: var(--space-3); }
+.stamp-block__text { display: grid; gap: var(--space-2); flex: 1 1 auto; min-width: 0; font-size: var(--text-label); }
+.stamp-block__text i { display: block; height: 4px; border-radius: 4px; background: #d4d4d8; }
+.stamp-block__text i:nth-child(3) { width: 70%; }
+.stamp-block--band { display: flex; align-items: center; gap: var(--space-3); }
+.stamp-block--side { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); justify-self: center; width: 5.5rem; }
+.stamp-block--side .stamp-block__text { display: flex; justify-content: center; gap: var(--space-2); height: 9rem; width: 100%; flex: 0 0 auto; }
+.stamp-block--side .stamp-block__text i { width: 4px; height: 100%; }
+.stamp-block--side .stamp-block__text i:nth-child(3) { height: 70%; align-self: flex-end; }
+.fab-slot { position: sticky; bottom: 5.5rem; display: flex; justify-content: flex-end; pointer-events: none; z-index: 2; }
+.fab-slot p-button { pointer-events: auto; }
+:host ::ng-deep p-selectbutton { display: flex; flex-wrap: wrap; }
+:host ::ng-deep .sheet-rules .p-timeline-event-opposite { flex: 0; padding: 0; }
+:host ::ng-deep .sheet-rules .p-timeline-event-content { padding-bottom: var(--space-3); }
+
+/* Side by side only on wide screens: with the menu open, between 900 and 1200 px each column is too narrow for its fields. */
+@media (max-width: 1200px) {
+  .columns, .columns--sheet { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  /* On a phone the action bar takes two rows: the floating button goes above it. */
+  .fab-slot { bottom: 8.5rem; }
+}

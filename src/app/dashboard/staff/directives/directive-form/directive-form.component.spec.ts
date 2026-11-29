@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, throwError } from 'rxjs';
 import { DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
-import { access, detail, documentTypes, ok, route } from '../testing/directive-fixtures';
+import { access, detail, documentTypes, ok, route, sealForType } from '../testing/directive-fixtures';
 import { DirectiveFormComponent, MAX_PDF_BYTES } from './directive-form.component';
 
 describe('DirectiveFormComponent', () => {
@@ -52,7 +52,8 @@ describe('DirectiveFormComponent', () => {
 
   beforeEach(() => {
     localStorage.removeItem('directives.lastOrigin');
-    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['access', 'detail', 'route', 'create', 'update', 'types']);
+    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['access', 'detail', 'route', 'create', 'update', 'types', 'sealForType']);
+    service.sealForType.and.returnValue(of(ok(sealForType({}, false))));
     service.access.and.returnValue(of(ok(access)));
     service.types.and.returnValue(of(ok(documentTypes)));
     service.route.and.returnValue(of(ok(route())));
@@ -277,6 +278,119 @@ describe('DirectiveFormComponent', () => {
     expect(body.has('origin')).toBeFalse();
     expect(body.has('directive')).toBeFalse();
     expect(navigate).toHaveBeenCalledWith('documentos-de-gestion/7');
+  });
+
+  describe('signature sheet and seal', () => {
+    const replacing = () => service.sealForType.and.returnValue(of(ok(sealForType({ sheet_pos: 'replace', sheet_page: 6 }))));
+    const fill = async (pages: number) => {
+      const form = fixture.componentInstance;
+      form.origin.set('adm');
+      form.title.set('Directiva de logística interna');
+      form.selectType('directivas');
+      form.pick('directive', { files: [await realPdf('directiva.pdf', pages)] });
+      form.pick('resolution', { files: [await realPdf('resolucion.pdf', 1)] });
+      await until(() => typeof form.directivePages() === 'number');
+    };
+    const sent = () => service.create.calls.mostRecent().args[0] as FormData;
+    const save = () => {
+      service.create.and.returnValue(of(ok(detail({ id: 9 }))));
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      fixture.componentInstance.save();
+    };
+
+    it('shows no step while the server does not configure it, and sends nothing about it', async () => {
+      await create();
+      await fill(2);
+
+      expect(find('seal-section')).toBeNull();
+      save();
+      expect(sent().has('seal')).toBeFalse();
+      expect(sent().has('confirm_sheet_page')).toBeFalse();
+    });
+
+    it('shows what the type says, with a thumbnail per page, and sends no adjustment when it is left as the type', async () => {
+      service.sealForType.and.returnValue(of(ok(sealForType())));
+      await create();
+      await fill(3);
+
+      expect(service.sealForType).toHaveBeenCalledWith('directivas');
+      expect(text('seal-summary')).toContain('Hoja: al final');
+      expect(findAll('seal-thumbnails')[0].children.length).toBe(3);
+      save();
+      expect(sent().has('seal')).toBeFalse();
+      expect(sent().has('confirm_sheet_page')).toBeFalse();
+    });
+
+    it('sends the adjustment of this document', async () => {
+      service.sealForType.and.returnValue(of(ok(sealForType())));
+      await create();
+      await fill(3);
+      const seal = fixture.componentInstance.seal;
+
+      seal.setAdjusted(true);
+      seal.patch({ layout: 'footer', sheet_pos: 'second' });
+      fixture.detectChanges();
+      save();
+
+      expect(JSON.parse(sent().get('seal') as string)).toEqual({ layout: 'footer', rules: [{ pages: 'first', action: 'none' }], sheet: true, sheet_pos: 'second', sheet_page: 6 });
+    });
+
+    it('asks to confirm the page the sheet replaces, saves the draft without it and sends it once checked', async () => {
+      replacing();
+      await create();
+      await fill(8);
+
+      expect(text('seal-replace-warning')).toContain('Se quitará la página 6');
+      expect(text('action-bar')).toContain('falta confirmar la página');
+      save();
+      expect(sent().has('confirm_sheet_page')).toBeFalse();
+
+      fixture.componentInstance.seal.confirm(true);
+      fixture.componentInstance.save();
+      expect(sent().get('confirm_sheet_page')).toBe('6');
+    });
+
+    it('forgets the confirmation when another document is chosen', async () => {
+      replacing();
+      await create();
+      await fill(8);
+      fixture.componentInstance.seal.confirm(true);
+
+      fixture.componentInstance.pick('directive', { files: [await realPdf('otra.pdf', 9)] });
+
+      expect(fixture.componentInstance.seal.confirmedPage()).toBeNull();
+    });
+
+    it('says the sheet goes at the end when the PDF does not have that page, and confirms it by itself', async () => {
+      replacing();
+      await create();
+      await fill(4);
+
+      expect(find('seal-replace-warning')).toBeNull();
+      expect(text('seal-beyond')).toContain('4 páginas');
+      save();
+      expect(sent().get('confirm_sheet_page')).toBe('6');
+    });
+
+    it('when correcting a draft keeps its adjustment and its confirmation, and can go back to the type', async () => {
+      replacing();
+      const adjusted = sealForType({ layout: 'footer', sheet_pos: 'replace', sheet_page: 6 }).values;
+      service.detail.and.returnValue(of(ok(detail({ id: 7, seal: { adjusted: true, values: adjusted, sent: null, replaces_page: 6, confirmed: true } }))));
+      service.update.and.returnValue(of(ok(detail({ id: 7 }))));
+      await create('7');
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const form = fixture.componentInstance;
+
+      form.save();
+      expect(JSON.parse(service.update.calls.mostRecent().args[1].get('seal') as string).layout).toBe('footer');
+      expect(service.update.calls.mostRecent().args[1].get('confirm_sheet_page')).toBe('6');
+
+      form.seal.setAdjusted(false);
+      form.seal.confirm(false);
+      form.save();
+      expect(service.update.calls.mostRecent().args[1].get('seal')).toBe('');
+      expect(service.update.calls.mostRecent().args[1].get('confirm_sheet_page')).toBe('');
+    });
   });
 
   it('does not let correct a directive that is no longer a draft, nor request without Core', async () => {
