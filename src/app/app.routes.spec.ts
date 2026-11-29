@@ -35,7 +35,7 @@ describe('staff routes', () => {
     {url: '/users/profiles', allowed: ['admin', 'hr']},
     {url: '/users/profiles/new', allowed: ['admin', 'hr']},
     {url: '/documentos-de-gestion', allowed: ROLES},
-    {url: '/documentos-de-gestion/visibilidad', allowed: ['admin']},
+    {url: '/documentos-de-gestion/configuracion', allowed: ['admin']},
   ];
 
   beforeEach(() => {
@@ -343,7 +343,9 @@ describe('staff routes', () => {
 
     expect(await visit('/directivas')).toBe('/documentos-de-gestion');
     expect(await visit('/directivas/nueva')).toBe('/documentos-de-gestion/nueva');
-    expect(await visit('/directivas/configuracion')).toBe('/documentos-de-gestion/visibilidad');
+    expect(await visit('/directivas/configuracion')).toBe('/documentos-de-gestion/configuracion');
+    // The screen used to be «Visibilidad de documentos»: its old address leads to the configuration.
+    expect(await visit('/documentos-de-gestion/visibilidad')).toBe('/documentos-de-gestion/configuracion');
     expect(await visit('/directivas/7')).toBe('/documentos-de-gestion/7');
     expect(await visit('/directivas/7/firmar')).toBe('/documentos-de-gestion/7/firmar');
     expect(await visit('/directivas/7/corregir')).toBe('/documentos-de-gestion/7/corregir');

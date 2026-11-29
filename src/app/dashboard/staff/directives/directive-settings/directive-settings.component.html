@@ -4,13 +4,27 @@
   <div class="page-heading">
     <div>
       <p class="caption">Administración · Documentos de gestión</p>
-      <h2>Visibilidad de documentos</h2>
-      <p>Qué ve cada oficina de la ruta cuando un documento circula o es devuelto. Aplica a todos los documentos, nuevos y en curso.</p>
+      <h2>Configuración de documentos</h2>
+      <p>Qué ve cada oficina, quién firma y en qué orden. La visibilidad aplica a todos los documentos; las oficinas, a los que se envíen desde ahora: los que ya están en firma no cambian.</p>
     </div>
     <div class="header-actions">
-      <app-directive-log-drawer label="Registro de cambios" [count]="saved()?.history?.length ?? 0" [(open)]="historyOpen" testId="history">
+      <app-directive-log-drawer label="Registro de cambios" [count]="historyCount()" [(open)]="historyOpen" testId="history">
         <div data-testid="history-panel">
+          @if (saved()?.offices_history?.length) {
+            <strong class="history-heading">Oficinas de la ruta</strong>
+            <p-timeline [value]="saved()!.offices_history!" align="left" styleClass="history-timeline">
+              <ng-template pTemplate="marker"><span class="history-marker" aria-hidden="true"></span></ng-template>
+              <ng-template pTemplate="content" let-change>
+                <div class="history-item" data-testid="offices-history-row">
+                  <strong>Lista de oficinas</strong>
+                  <span>{{ officeList(change.before) }} → {{ officeList(change.after) }}</span>
+                  <span class="hint">{{ change.by || 'Sistema' }} · {{ change.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+              </ng-template>
+            </p-timeline>
+          }
           @if (saved()?.history?.length) {
+            <strong class="history-heading">Visibilidad y avisos</strong>
             <p-timeline [value]="saved()!.history" align="left" styleClass="history-timeline">
               <ng-template pTemplate="marker"><span class="history-marker" aria-hidden="true"></span></ng-template>
               <ng-template pTemplate="content" let-change>
@@ -21,7 +35,8 @@
                 </div>
               </ng-template>
             </p-timeline>
-          } @else {
+          }
+          @if (!historyCount()) {
             <p class="hint" data-testid="history-empty">Todavía no se cambió nada: rigen los valores predeterminados.</p>
           }
         </div>
@@ -35,82 +50,90 @@
     <div><p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()"></p-button></div>
   } @else if (loading()) {
     <div class="settings-skeleton" aria-busy="true" data-testid="settings-skeleton">
-      <p-skeleton height="6rem"></p-skeleton>
+      <p-skeleton height="2.5rem"></p-skeleton>
       <p-skeleton height="6rem"></p-skeleton>
       <p-skeleton height="6rem"></p-skeleton>
     </div>
   } @else {
     @if (values(); as current) {
-      <div class="layout">
-        <div class="column">
-          @for (rule of rules; track rule.key) {
-            <p-card styleClass="settings-card" [attr.data-testid]="'rule-' + rule.key">
+      <p-tabs [value]="tab()" (valueChange)="tab.set($any($event))" [scrollable]="true" data-testid="settings-tabs">
+        <p-tablist>
+          <p-tab value="visibility" data-testid="tab-visibility">Visibilidad</p-tab>
+          <p-tab value="offices" data-testid="tab-offices"><span class="tab-label">Oficinas y roles <p-tag [value]="'' + (offices().length + 1)" severity="secondary"></p-tag></span></p-tab>
+          <p-tab value="pdf" data-testid="tab-pdf">PDF y hoja de firmas</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="visibility">
+            <div class="layout">
+              <div class="column">
+                @for (rule of rules; track rule.key) {
+                  <p-card styleClass="settings-card" [attr.data-testid]="'rule-' + rule.key">
+                    <div class="card-body">
+                      <div>
+                        <strong [id]="'rule-' + rule.key">{{ rule.title }}</strong>
+                        <p class="hint">{{ rule.hint }}</p>
+                      </div>
+                      <p-selectbutton [options]="rule.options" optionLabel="label" optionValue="value" [ngModel]="current[rule.key]" (ngModelChange)="choose(rule.key, $event)" [allowEmpty]="false" size="small" [ariaLabelledBy]="'rule-' + rule.key"></p-selectbutton>
+                    </div>
+                  </p-card>
+                }
+
+                <p-card styleClass="settings-card" data-testid="notices-panel">
+                  <div class="card-body">
+                    <div>
+                      <strong id="notices-title">Avisos por correo</strong>
+                      <p class="hint">Al buzón institucional de la persona. Fuera de producción todo llega al buzón de prueba.</p>
+                    </div>
+                    @for (notice of notices; track notice.key) {
+                      <div class="switch-row" [attr.data-testid]="'notice-' + notice.key">
+                        <p-toggleswitch [inputId]="'switch-' + notice.key" [ngModel]="current[notice.key] === 'yes'" (ngModelChange)="toggleNotice(notice.key, $event)"></p-toggleswitch>
+                        <div>
+                          <label [for]="'switch-' + notice.key">{{ notice.title }}</label>
+                          <span class="hint">{{ notice.hint }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </p-card>
+              </div>
+
+              <div class="column column--side">
+                <p-card styleClass="settings-card settings-preview" data-testid="preview-panel">
+                  <div class="card-body">
+                    <div>
+                      <strong id="preview-title"><app-lucide-icon name="eye" size="1em" /> Así lo vería una oficina sin turno</strong>
+                      <p class="hint">Por ejemplo, Presidencia. Se actualiza al elegir.</p>
+                    </div>
+                    @if (preview(); as view) {
+                      <p-message severity="info" data-testid="preview-text">
+                        El documento no llegó a su turno. Ve su estado y que fue devuelto; {{ view.documents ? 'puede consultar los PDF' : 'no ve los PDF' }}{{ view.reason ? ' y ve el motivo.' : ', no el motivo.' }}
+                      </p-message>
+                    }
+                  </div>
+                </p-card>
+              </div>
+            </div>
+          </p-tabpanel>
+
+          <p-tabpanel value="offices">
+            <app-directive-route-offices [(rows)]="offices" [catalog]="catalog()" [coreDown]="coreDown()" [max]="officesMax()" (retry)="retryCore()"></app-directive-route-offices>
+          </p-tabpanel>
+
+          <p-tabpanel value="pdf">
+            <p-card styleClass="settings-card" data-testid="pdf-panel">
               <div class="card-body">
                 <div>
-                  <strong [id]="'rule-' + rule.key">{{ rule.title }}</strong>
-                  <p class="hint">{{ rule.hint }}</p>
+                  <strong>Sellado del PDF y hoja de firmas</strong>
+                  <p class="hint">En qué páginas va el sello con el QR, qué texto lo acompaña y cómo se arma la hoja de firmas.</p>
                 </div>
-                <p-selectbutton [options]="rule.options" optionLabel="label" optionValue="value" [ngModel]="current[rule.key]" (ngModelChange)="choose(rule.key, $event)" [allowEmpty]="false" size="small" [ariaLabelledBy]="'rule-' + rule.key"></p-selectbutton>
+                <p-message severity="info">Se configuran en el Firmador, en el perfil de firma de Academical, y los cambia su administrador. Academical manda a cada firmante con su nombre, su cargo y su lugar en la hoja, en el orden de la pestaña «Oficinas y roles».</p-message>
               </div>
             </p-card>
-          }
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
 
-          <p-card styleClass="settings-card" data-testid="roles-panel">
-            <div class="card-body">
-              <div>
-                <strong id="roles-title">Rol de cada oficina</strong>
-                <p class="hint">Por defecto todas dan su visto bueno. El rol se fija al enviar: los documentos que ya están en firma no cambian.</p>
-              </div>
-              <div class="role-row" data-testid="role-origin">
-                <span>Oficina de origen</span>
-                <p-tag value="Autor del documento · fijo" severity="info"></p-tag>
-              </div>
-              @for (rule of roleRules; track rule.key) {
-                <div class="role-row" [attr.data-testid]="'role-' + rule.key">
-                  <span [id]="'role-' + rule.key">{{ rule.office }}</span>
-                  <p-selectbutton [options]="roleOptions" optionLabel="label" optionValue="value" [ngModel]="current[rule.key]" (ngModelChange)="choose(rule.key, $event)" [allowEmpty]="false" size="small" [ariaLabelledBy]="'role-' + rule.key"></p-selectbutton>
-                </div>
-              }
-            </div>
-          </p-card>
-
-          <p-card styleClass="settings-card" data-testid="notices-panel">
-            <div class="card-body">
-              <div>
-                <strong id="notices-title">Avisos por correo</strong>
-                <p class="hint">Al buzón institucional de la persona. Fuera de producción todo llega al buzón de prueba.</p>
-              </div>
-              @for (notice of notices; track notice.key) {
-                <div class="switch-row" [attr.data-testid]="'notice-' + notice.key">
-                  <p-toggleswitch [inputId]="'switch-' + notice.key" [ngModel]="current[notice.key] === 'yes'" (ngModelChange)="toggleNotice(notice.key, $event)"></p-toggleswitch>
-                  <div>
-                    <label [for]="'switch-' + notice.key">{{ notice.title }}</label>
-                    <span class="hint">{{ notice.hint }}</span>
-                  </div>
-                </div>
-              }
-            </div>
-          </p-card>
-
-          @if (saveError()) { <p-message severity="error" data-testid="save-error">{{ saveError() }}</p-message> }
-        </div>
-
-        <div class="column column--side">
-          <p-card styleClass="settings-card settings-preview" data-testid="preview-panel">
-            <div class="card-body">
-              <div>
-                <strong id="preview-title"><app-lucide-icon name="eye" size="1em" /> Así lo vería una oficina sin turno</strong>
-                <p class="hint">Por ejemplo, Presidencia. Se actualiza al elegir.</p>
-              </div>
-              @if (preview(); as view) {
-                <p-message severity="info" data-testid="preview-text">
-                  El documento no llegó a su turno. Ve su estado y que fue devuelto; {{ view.documents ? 'puede consultar los PDF' : 'no ve los PDF' }}{{ view.reason ? ' y ve el motivo.' : ', no el motivo.' }}
-                </p-message>
-              }
-            </div>
-          </p-card>
-        </div>
-      </div>
+      @if (saveError()) { <p-message severity="error" data-testid="save-error">{{ saveError() }}</p-message> }
 
       <p-toolbar styleClass="action-bar" data-testid="action-bar">
         <ng-template #start>

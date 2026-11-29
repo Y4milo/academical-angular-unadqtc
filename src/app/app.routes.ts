@@ -311,9 +311,11 @@ export const routes: Routes = [
             path: 'nueva',
             loadComponent: () => import('./dashboard/staff/directives/directive-form/directive-form.component').then(m => m.DirectiveFormComponent)
           },
+          // La pantalla se llamaba «Visibilidad de documentos»: los favoritos de antes llevan a la configuración.
+          {path: 'visibilidad', pathMatch: 'full', redirectTo: 'configuracion'},
           {
-            // Qué ve cada oficina de la ruta: solo el administrador del sistema (el API también lo exige).
-            path: 'visibilidad',
+            // La configuración de los documentos (visibilidad, oficinas de la ruta, PDF): solo el administrador del sistema (el API también lo exige).
+            path: 'configuracion',
             canActivate: [AuthRoleGuard],
             data: {roles: [ROLE.admin], permissions: ['directives.settings']},
             loadComponent: () => import('./dashboard/staff/directives/directive-settings/directive-settings.component').then(m => m.DirectiveSettingsComponent)

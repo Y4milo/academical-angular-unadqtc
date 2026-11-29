@@ -4,7 +4,7 @@
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .page-heading h2 { margin: var(--space-1) 0; }
 .page-heading p { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
-.page-heading .caption { color: var(--p-primary-color); font-size: var(--text-caption); font-weight: 600; text-transform: uppercase; }
+.page-heading .caption { color: var(--p-primary-color); font-size: var(--text-caption); font-weight: var(--weight-strong); text-transform: uppercase; }
 .settings-skeleton { display: grid; gap: var(--space-3); max-width: 40rem; }
 .layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .column { display: grid; gap: var(--space-5); min-width: 0; }
@@ -19,7 +19,7 @@
 .hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }
 .switch-row { display: flex; align-items: flex-start; gap: var(--space-3); }
 .switch-row > div { display: grid; gap: var(--space-1); }
-.switch-row label { font-weight: 600; cursor: pointer; }
+.switch-row label { font-weight: var(--weight-strong); cursor: pointer; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .history-item { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); }
 .history-marker { display: block; width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--p-primary-color); background: var(--p-content-background); }
@@ -38,8 +38,7 @@
   :host ::ng-deep .settings-preview { position: static; }
   :host ::ng-deep p-selectbutton .p-togglebutton { flex: 1 1 100%; }
   :host ::ng-deep .settings-crumbs li:not(:first-child) { display: none; }
-  .role-row { flex-direction: column; align-items: stretch; gap: var(--space-2); text-align: left; }
-  .role-row p-tag { align-self: flex-start; }
-  .role-row > span { text-align: left; align-self: flex-start; }
 }
-.role-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.tab-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.history-heading { display: block; margin: var(--space-2) 0; }
+:host ::ng-deep .p-tabpanels { padding: var(--space-4) 0 0; background: transparent; }

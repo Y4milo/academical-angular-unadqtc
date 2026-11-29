@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
-import { DirectiveSettings, DirectivesService } from '../../../../services/directives.service';
+import { CoreUnit, DirectiveRouteOffice, DirectiveSettings, DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { ok } from '../testing/directive-fixtures';
 import { DirectiveSettingsComponent } from './directive-settings.component';
+import { DirectiveRouteOfficesComponent } from './route-offices/directive-route-offices.component';
 
 describe('DirectiveSettingsComponent', () => {
   let fixture: ComponentFixture<DirectiveSettingsComponent>;
@@ -11,7 +13,24 @@ describe('DirectiveSettingsComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
 
   const defaults = { pending_docs: 'yes', signed_versions: 'own', reason_visibility: 'origin', notify_turn: 'yes', notify_returned: 'yes', notify_void: 'yes', notify_completed: 'yes', notify_cancelled: 'yes', role_quality: 'visto_bueno', role_legal: 'visto_bueno', role_modernization: 'visto_bueno', role_presidency: 'visto_bueno' } as const;
-  const settings = (overrides: Partial<DirectiveSettings> = {}): DirectiveSettings => ({ values: { ...defaults }, defaults: { ...defaults }, history: [], ...overrides });
+  /** Lo que la pantalla manda al guardar: sin las claves `role_*` de antes (el rol va en la lista de oficinas). */
+  const { role_quality: _q, role_legal: _l, role_modernization: _m, role_presidency: _p, ...sent } = defaults;
+  /** Las oficinas de Core como las da el catálogo: PCO es la cabeza, UPME depende de OPP. */
+  const catalog: CoreUnit[] = [
+    { code: 'pco', acronym: 'PCO', name: 'Presidencia de la Comisión Organizadora', unit_type: 'alta_direccion', parent_code: null },
+    { code: 'oaj', acronym: 'OAJ', name: 'Oficina de Asesoría Jurídica', unit_type: 'oficina', parent_code: 'pco' },
+    { code: 'opp', acronym: 'OPP', name: 'Oficina de Planeamiento y Presupuesto', unit_type: 'oficina', parent_code: 'pco' },
+    { code: 'upme', acronym: 'UPME', name: 'Unidad de Planeamiento, Modernización y Estadística', unit_type: 'unidad', parent_code: 'opp' },
+    { code: 'ogc', acronym: 'OGC', name: 'Oficina de Gestión de la Calidad', unit_type: 'oficina', parent_code: 'pco' },
+  ];
+  const office = (unit: string, label: string, extra: Partial<DirectiveRouteOffice> = {}): DirectiveRouteOffice => ({ key: unit, unit, label, parent: null, role: 'visto_bueno', only_if_quality: false, holder: { name: 'Persona de ' + unit, title: 'Jefe de ' + label, condition: 'titular' }, ...extra });
+  const route = (): DirectiveRouteOffice[] => [
+    office('pco', 'Presidencia de la Comisión Organizadora', { role: 'aprobacion' }),
+    office('opp', 'Oficina de Planeamiento y Presupuesto', { holder: null }),
+    office('upme', 'Unidad de Planeamiento, Modernización y Estadística', { parent: 'opp', holder: { name: 'Persona de upme', title: 'Jefe encargado de la Unidad', condition: 'encargado' } }),
+    office('ogc', 'Oficina de Gestión de la Calidad', { only_if_quality: true }),
+  ];
+  const settings = (overrides: Partial<DirectiveSettings> = {}): DirectiveSettings => ({ values: { ...defaults }, defaults: { ...defaults }, history: [], offices: route(), offices_core: true, offices_max: 11, offices_history: [], ...overrides });
   const html = () => fixture.nativeElement as HTMLElement;
   /** El registro de cambios vive en un cajón de PrimeNG que se pega al `body`: se busca en la pantalla y, si no está, en la página. */
   const find = (testId: string) => html().querySelector(`[data-testid="${testId}"]`) ?? document.body.querySelector(`[data-testid="${testId}"]`);
@@ -27,7 +46,8 @@ describe('DirectiveSettingsComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['settings', 'updateSettings']);
+    service = jasmine.createSpyObj<DirectivesService>('DirectivesService', ['settings', 'updateSettings', 'units']);
+    service.units.and.returnValue(of(ok({ units: catalog, max: 11 })));
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['notifyApiData', 'error']);
     service.settings.and.returnValue(of(ok(settings())));
     await TestBed.configureTestingModule({
@@ -83,7 +103,7 @@ describe('DirectiveSettingsComponent', () => {
     fixture.componentInstance.save();
     fixture.detectChanges();
 
-    expect(service.updateSettings).toHaveBeenCalledOnceWith({ ...defaults, pending_docs: 'no' });
+    expect(service.updateSettings).toHaveBeenCalledOnceWith({ ...sent, pending_docs: 'no' });
     expect(notifications.notifyApiData).toHaveBeenCalled();
     expect(text('settings-state')).toBe('Sin cambios sin guardar.');
     expect(text('history-row')).toContain('Documentos sin turno');
@@ -118,7 +138,7 @@ describe('DirectiveSettingsComponent', () => {
     fixture.componentInstance.save();
     fixture.detectChanges();
 
-    expect(service.updateSettings).toHaveBeenCalledOnceWith({ ...defaults, notify_turn: 'no' });
+    expect(service.updateSettings).toHaveBeenCalledOnceWith({ ...sent, notify_turn: 'no' });
     expect(text('history-row')).toContain('Aviso: le toca firmar');
     expect(text('history-row')).toContain('Encendido → Apagado');
   });
@@ -170,7 +190,7 @@ describe('DirectiveSettingsComponent', () => {
       await create();
 
       expect(text('breadcrumb')).toContain('Documentos de gestión');
-      expect(text('breadcrumb')).toContain('Visibilidad de documentos');
+      expect(text('breadcrumb')).toContain('Configuración de documentos');
       expect(text('rule-pending_docs')).toContain('Oficinas que aún no les toca');
       expect(text('rule-reason_visibility')).toContain('Motivo de la devolución');
       expect(text('notice-notify_completed')).toContain('Documento firmado por todas');
@@ -200,16 +220,121 @@ describe('DirectiveSettingsComponent', () => {
     });
   });
 
-  it('lets the administrator choose visto bueno or approval per office, with the origin fixed as author, and saves it with the rest', async () => {
-    service.updateSettings.and.returnValue(of(ok(settings({ values: { ...defaults, role_presidency: 'aprobacion' } }))));
-    await create();
+  describe('offices and roles', () => {
+    async function openOffices(): Promise<DirectiveRouteOfficesComponent> {
+      await create();
+      fixture.componentInstance.historyOpen.set(false);
+      fixture.componentInstance.tab.set('offices');
+      await fixture.whenStable();
 
-    expect(text('role-origin')).toContain('Autor del documento');
-    expect(html().querySelectorAll('[data-testid^="role-role_"]').length).toBe(4);
-    fixture.componentInstance.choose('role_presidency', 'aprobacion');
-    expect(fixture.componentInstance.dirty()).toBeTrue();
-    fixture.componentInstance.save();
+      return fixture.debugElement.query(By.directive(DirectiveRouteOfficesComponent)).componentInstance;
+    }
 
-    expect(service.updateSettings).toHaveBeenCalledOnceWith({ ...defaults, role_presidency: 'aprobacion' });
+    it('shows the offices in the order of the sheet with who signs from Core, grouped as Core says, and the origin last', async () => {
+      await openOffices();
+
+      expect(text('tab-offices')).toContain('5');
+      expect(text('office-pco')).toContain('PCO');
+      expect(text('office-pco')).toContain('Persona de pco');
+      expect(text('office-pco')).toContain('Titular');
+      expect(text('office-upme')).toContain('Depende de OPP (según Core)');
+      expect(text('office-upme')).toContain('Encargado');
+      expect(text('office-opp')).toContain('Sin titular en Core');
+      expect(text('office-origin')).toContain('Firma primero y sale al final de la hoja');
+      expect(text('offices-count')).toBe('4 de 11 oficinas.');
+      expect(text('sheet-order')).toContain('Oficina de origen');
+      expect(fixture.componentInstance.dirty()).toBeFalse();
+    });
+
+    it('adds an office from the Core catalog at the end, marked as new, and saves the whole list without the old role keys', async () => {
+      const offices = await openOffices();
+      service.updateSettings.and.returnValue(of(ok(settings())));
+
+      offices.openAdd();
+      offices.addUnit.set('oaj');
+      offices.addRole.set('aprobacion');
+      fixture.detectChanges();
+      expect(offices.dependency()).toContain('PCO (la cabeza de la institución)');
+      expect(offices.unitOptions().find(option => option.code === 'pco')?.inRoute).toBeTrue();
+      offices.confirmAdd();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.offices().map(row => row.unit)).toEqual(['pco', 'opp', 'upme', 'ogc', 'oaj']);
+      expect(text('office-oaj')).toContain('Nueva · sin guardar');
+      expect(text('office-oaj')).toContain('Al guardar se lee de Core quién firma');
+      expect(fixture.componentInstance.dirty()).toBeTrue();
+
+      fixture.componentInstance.save();
+      expect(service.updateSettings).toHaveBeenCalledOnceWith({
+        ...sent,
+        offices: [
+          { unit: 'pco', role: 'aprobacion', only_if_quality: false },
+          { unit: 'opp', role: 'visto_bueno', only_if_quality: false },
+          { unit: 'upme', role: 'visto_bueno', only_if_quality: false },
+          { unit: 'ogc', role: 'visto_bueno', only_if_quality: true },
+          { unit: 'oaj', role: 'aprobacion', only_if_quality: false },
+        ],
+      });
+    });
+
+    it('puts a new office right under the one it depends on in Core', async () => {
+      service.settings.and.returnValue(of(ok(settings({ offices: [office('pco', 'Presidencia'), office('upme', 'Unidad'), office('ogc', 'Calidad')] }))));
+      const offices = await openOffices();
+
+      offices.addUnit.set('opp');
+      offices.confirmAdd();
+
+      expect(fixture.componentInstance.offices().map(row => row.unit + (row.parent ? '<' + row.parent : ''))).toEqual(['pco', 'ogc', 'opp', 'upme<opp']);
+    });
+
+    it('removing an office lets the ones that depended on it stand on their own', async () => {
+      const offices = await openOffices();
+
+      offices.remove('opp');
+
+      expect(fixture.componentInstance.offices().map(row => row.unit + (row.parent ? '<' + row.parent : ''))).toEqual(['pco', 'upme', 'ogc']);
+      expect(fixture.componentInstance.dirty()).toBeTrue();
+      fixture.componentInstance.discard();
+      expect(fixture.componentInstance.offices().length).toBe(4);
+    });
+
+    it('changes the role and the quality switch of an office as a change to save', async () => {
+      const offices = await openOffices();
+
+      offices.setRole('opp', 'aprobacion');
+      offices.setQuality('pco', true);
+
+      expect(fixture.componentInstance.offices().find(row => row.unit === 'opp')?.role).toBe('aprobacion');
+      expect(fixture.componentInstance.offices().find(row => row.unit === 'pco')?.only_if_quality).toBeTrue();
+      expect(fixture.componentInstance.officesDirty()).toBeTrue();
+    });
+
+    it('does not offer to add when the route is full', async () => {
+      const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'].map(unit => office(unit, 'Oficina ' + unit));
+      service.settings.and.returnValue(of(ok(settings({ offices: many }))));
+      await openOffices();
+
+      expect(text('offices-full')).toContain('11 de 11');
+      expect((html().querySelector('[data-testid="add-office"] button') as HTMLButtonElement).disabled).toBeTrue();
+    });
+
+    it('when Core does not answer it shows the list as saved, without people, and nothing can change', async () => {
+      service.units.and.returnValue(throwError(() => ({ status: 503 })));
+      service.settings.and.returnValue(of(ok(settings({ offices_core: false, offices: route().map(item => ({ ...item, holder: null })) }))));
+      await openOffices();
+
+      expect(text('offices-core-down')).toContain('Core no responde');
+      expect(text('office-pco')).toContain('Sin datos de Core');
+      expect(html().querySelector('[data-testid="add-office"]')).toBeNull();
+      expect((html().querySelector('[data-testid="remove-pco"] button') as HTMLButtonElement).disabled).toBeTrue();
+    });
+
+    it('counts the changes of the list in the change log', async () => {
+      service.settings.and.returnValue(of(ok(settings({ offices_history: [{ by: 'admin', at: '2026-11-29T09:00:00Z', before: [{ unit: 'pco', label: 'Presidencia' }], after: [{ unit: 'pco', label: 'Presidencia' }, { unit: 'oaj', label: 'Asesoría' }] }] }))));
+      await create();
+
+      expect(fixture.componentInstance.historyCount()).toBe(1);
+      expect(text('offices-history-row')).toContain('PCO → PCO, OAJ');
+    });
   });
 });

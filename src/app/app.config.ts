@@ -17,6 +17,8 @@ import {SessionSyncService} from './services/session-sync.service';
 const typography = {
   button: {root: {label: {fontWeight: 'var(--weight-strong)'}}},
   tag: {root: {fontSize: 'var(--text-label)', fontWeight: 'var(--weight-strong)', padding: '0.375rem 0.75rem'}},
+  /* Interruptor de un solo tamaño en toda la app (regla del dueño, 2026-11-29); que no se encoja lo dice styles.css. */
+  toggleswitch: {root: {width: '2.5rem', height: '1.5rem'}, handle: {size: '1rem'}},
   /* Relleno estándar de todo card (aprobado 2026-11-10): 24 px (16 px en teléfono, ver styles.css), 16 px del título al contenido. */
   card: {title: {fontSize: 'var(--text-card-title)', fontWeight: 'var(--weight-strong)'}, body: {padding: 'var(--space-5)', gap: 'var(--space-4)'}, caption: {gap: 'var(--space-4)'}},
   message: {text: {fontSize: 'var(--text-body)', fontWeight: 'var(--weight-regular)'}},

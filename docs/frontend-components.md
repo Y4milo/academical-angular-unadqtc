@@ -84,7 +84,7 @@ The staff entries come from the API (`RoleMenus.php` in the backend, one block p
 
 ## Fields
 
-No native `date`, `datetime-local` or `number` inputs: dates and date-times use `p-datepicker` (model is a `Date`, converted with `core/utils/date-input.util.ts`; `[showTime]="true" hourFormat="24"` for the time) and numbers use `p-inputnumber` with `min`, `max` and `suffix`. Switches are `p-toggleswitch`. A clickable summary tile is a `p-card` with `role="button"`. A module with a general switch is a row in a `p-table` (label/value cards on phones); what belongs to the module is configured per semester in its own screen.
+No native `date`, `datetime-local` or `number` inputs: dates and date-times use `p-datepicker` (model is a `Date`, converted with `core/utils/date-input.util.ts`; `[showTime]="true" hourFormat="24"` for the time) and numbers use `p-inputnumber` with `min`, `max` and `suffix`. Switches are `p-toggleswitch`, one size everywhere (40 x 24, handle 16; owner rule 2026-11-29): the preset sets it (`toggleswitch` in `app.config.ts`) and `styles.css` keeps it from shrinking next to long text in a flex row; never size one per screen. A clickable summary tile is a `p-card` with `role="button"`. A module with a general switch is a row in a `p-table` (label/value cards on phones); what belongs to the module is configured per semester in its own screen.
 
 ## File previews and pre-submit reviews
 
