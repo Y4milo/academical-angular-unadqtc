@@ -5,7 +5,7 @@ export const environment = {
   tokenKey: 'OtiProduction@2025.UNADQTC',
   baseUrl: 'https://academical.staging.unadqtc.edu.pe',
   storage: 'https://academical.staging.unadqtc.edu.pe/storage',
-  // Tiempo real: null hasta que el servidor tenga su Reverb (ver docs/design/reverb-academical-propuesta.md de la API). Al desplegarlo:
-  // realtime: { key: '<REVERB_APP_KEY pública del servidor>' }. Sin él, las pantallas se comportan como antes.
-  realtime: null,
+  // Tiempo real: el Reverb de staging (127.0.0.1:8083 detrás de nginx, `location /app`). La clave es PÚBLICA por diseño (viaja en el front);
+  // el secreto vive solo en el .env de la API del servidor. El host, el puerto y TLS salen de la página.
+  realtime: { key: 'djx1nzydevqolox1sp1r' },
 };
