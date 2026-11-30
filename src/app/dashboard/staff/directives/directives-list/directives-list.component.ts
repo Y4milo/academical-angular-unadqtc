@@ -25,6 +25,11 @@ import { SignatureStepView, SignatureStepsComponent } from '../signature-steps/s
 import { pagesLabel } from '../pdf-pages';
 import { SUBTYPE_DOCUMENT_TYPE, documentTypeColor, documentTypeText } from '../document-type';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { LiveStatusComponent } from '../../../../core/realtime/live-status.component';
+import { liveRefresh } from '../../../../core/realtime/live-refresh';
+import { bumpOnChange } from '../../../../core/realtime/live-marks';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
+import { LoginService } from '../../../../services/login.service';
 
 type StatusFilter = DirectiveStatus | 'all';
 type Section = 'mine' | 'pending' | 'route';
@@ -35,7 +40,7 @@ type Section = 'mine' | 'pending' | 'route';
  */
 @Component({
   selector: 'app-directives-list',
-  imports: [SignatureStepsComponent, AppLucideIconComponent, CardModule, DatePipe, NgTemplateOutlet, FormsModule, BadgeModule, ButtonModule, ChipModule, DialogModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectButtonModule, SkeletonModule, TableModule, TabsModule, TagModule],
+  imports: [SignatureStepsComponent, AppLucideIconComponent, CardModule, DatePipe, NgTemplateOutlet, FormsModule, BadgeModule, ButtonModule, ChipModule, DialogModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectButtonModule, SkeletonModule, TableModule, TabsModule, TagModule, LiveStatusComponent],
   templateUrl: './directives-list.component.html',
   styleUrl: './directives-list.component.css',
 })
@@ -199,8 +204,32 @@ export class DirectivesListComponent implements OnInit {
     inject(DestroyRef).onDestroy(() => this.media?.removeEventListener('change', onChange));
   }
 
+  private readonly realtime = inject(RealtimeService);
+  private readonly login = inject(LoginService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** El número de «Por firmar» rebota cuando cambia en vivo. */
+  readonly pendingBumped = bumpOnChange(() => this.pending().length);
+
   ngOnInit(): void {
     this.load();
+    // En vivo: lo que la persona tiene por firmar y los documentos que pidió o sigue cambian sin recargar.
+    const userId = this.login.getUser()?.id;
+    if (userId) liveRefresh(this.realtime, this.destroyRef, { channels: [{ name: `users.${userId}.directives`, event: '.changed' }], refresh: () => this.refresh() });
+  }
+
+  /** Vuelve a pedir las listas sin el esqueleto de carga y sin cambiar la pestaña que la persona mira. */
+  private refresh(): void {
+    const access = this.access();
+    if (this.loading() || this.loadError() || !access) return;
+    if (access.can_sign) this.loadPending(false);
+    if (access.can_sign || access.can_request) this.loadParticipating();
+    if (!access.can_request) return;
+    this.service.list().subscribe({
+      next: list => {
+        if (list.status === STATUS.success) this.directives.set(list.payload.data);
+      },
+      error: () => undefined,
+    });
   }
 
   load(): void {
@@ -242,13 +271,13 @@ export class DirectivesListComponent implements OnInit {
     });
   }
 
-  private loadPending(): void {
+  private loadPending(chooseSection = true): void {
     this.service.pending().subscribe({
       next: response => {
         if (response.status === STATUS.success) {
           this.pending.set(response.payload.data);
           // Quien tiene algo por firmar y nada propio empieza por lo que le toca.
-          if (response.payload.data.length > 0 && this.directives().length === 0) this.section.set('pending');
+          if (chooseSection && response.payload.data.length > 0 && this.directives().length === 0) this.section.set('pending');
         }
       },
       error: () => undefined,

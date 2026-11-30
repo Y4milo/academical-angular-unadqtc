@@ -6,6 +6,7 @@ import { DirectivesService, OpenSigningSession, SigningSession } from '../../../
 import { FirmaPeruSignerService, SignerHandlers } from '../../../../services/firma-peru-signer.service';
 import { detail, ok } from '../testing/directive-fixtures';
 import { DirectiveSignComponent } from './directive-sign.component';
+import { realtimeOff } from '../../../../core/realtime/realtime-off';
 
 describe('DirectiveSignComponent', () => {
   let fixture: ComponentFixture<DirectiveSignComponent>;
@@ -62,7 +63,7 @@ describe('DirectiveSignComponent', () => {
     spyOn(URL, 'createObjectURL').and.returnValue('blob:pdf');
     await TestBed.configureTestingModule({
       imports: [DirectiveSignComponent],
-      providers: [
+      providers: [realtimeOff, 
         provideRouter([]), { provide: DirectivesService, useValue: service },
         { provide: FirmaPeruSignerService, useValue: signer },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '7' }) } } },

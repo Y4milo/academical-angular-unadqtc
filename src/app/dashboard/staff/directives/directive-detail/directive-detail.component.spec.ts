@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { of, Subject, throwError } from 'rxjs';
+import { realtimeOff } from '../../../../core/realtime/realtime-off';
 import { DirectivesService } from '../../../../services/directives.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { detail, ok, route, sealValues } from '../testing/directive-fixtures';
@@ -42,6 +43,7 @@ describe('DirectiveDetailComponent', () => {
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: DirectivesService, useValue: service },
         { provide: NotificationService, useValue: notifications },
+        realtimeOff,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '7' }) } } },
       ],
     }).compileComponents();

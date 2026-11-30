@@ -63,3 +63,4 @@
 .pending-card__head .muted { margin-inline-start: var(--space-2); font-size: var(--text-small); }
 .pending-card__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 @media (max-width: 40rem) { .pending-card__actions { width: 100%; } .pending-card__actions p-button { flex: 1 1 0; } :host ::ng-deep .pending-card__actions .p-button { width: 100%; } }
+.list-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }

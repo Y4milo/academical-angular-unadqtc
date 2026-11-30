@@ -23,6 +23,7 @@ import {buildStudentMenu, StudentMenuStore} from '../../../student/student-menu/
 import {StaffChangePasswordDialogComponent} from '../staff-change-password-dialog/staff-change-password-dialog.component';
 import {StaffMenuStore} from '../staff-menu/staff-menu.store';
 import {buildStaffMenu, initialsOf} from '../staff-menu/staff-menu.util';
+import {DirectiveInboxBadgeComponent} from '../../directives/directive-inbox-badge.component';
 
 @Component({
   selector: 'app-staff-role-layout',
@@ -35,6 +36,7 @@ import {buildStaffMenu, initialsOf} from '../staff-menu/staff-menu.util';
     ButtonModule,
     Drawer,
     Message,
+    DirectiveInboxBadgeComponent,
     PanelMenu,
     Skeleton,
     AppLucideIconComponent,
@@ -112,6 +114,11 @@ export class StaffRoleLayoutComponent implements OnInit {
     } else if (this.loadRemoteMenu()) {
       this.menuStore.load();
     }
+  }
+
+  /** «Documentos de gestión» lleva al lado cuántos documentos esperan la firma de la persona. */
+  isDirectives(item: MenuItem): boolean {
+    return String(item.routerLink ?? '').replace(/^\//, '') === PATHS.directives.link;
   }
 
   retryMenu(): void {

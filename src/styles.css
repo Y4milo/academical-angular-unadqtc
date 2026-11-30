@@ -425,3 +425,20 @@ label:has(input, textarea, p-select, p-datepicker, p-inputnumber) .p-datepicker 
     animation-duration: 3s;
   }
 }
+
+/* Tiempo real (docs/design/directivas-en-vivo-mock): lo que llega por socket se ve donde ocurre, sin avisos emergentes ni saltos de foco.
+   Entra bajando y queda teñido unos segundos; un estado que cambia rebota; el turno nuevo marca un anillo; un contador que cambia rebota.
+   Con «reducir movimiento» no hay movimiento: solo queda el tinte de lo nuevo. */
+@keyframes live-enter { from { opacity: 0; transform: translateY(-.6rem); } to { opacity: 1; transform: none; } }
+@keyframes live-glow { 0%, 60% { background: color-mix(in srgb, var(--p-green-500) 14%, transparent); } 100% { background: transparent; } }
+@keyframes live-pop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes live-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-primary-color) 45%, transparent); } 100% { box-shadow: 0 0 0 .6rem transparent; } }
+@keyframes live-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.live-fresh { border-radius: var(--radius-md); animation: live-enter .3s ease-out, live-glow 4s ease-out; }
+.live-pop { animation: live-pop .35s ease-out; }
+.live-ring { animation: live-ring .9s ease-out 2; }
+.live-bump { display: inline-block; animation: live-pop .3s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .live-fresh, .live-pop, .live-ring, .live-bump { animation: none; }
+  .live-fresh { background: color-mix(in srgb, var(--p-green-500) 14%, transparent); }
+}

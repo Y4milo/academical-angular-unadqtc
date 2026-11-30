@@ -10,6 +10,7 @@ import {CoreSsoService} from '../../core-sso/core-sso.service';
 import {UsersService} from '../../../../services/users.service';
 import {StaffMenuStore} from '../staff-menu/staff-menu.store';
 import {StaffRoleLayoutComponent} from './staff-role-layout.component';
+import { realtimeOff } from '../../../../core/realtime/realtime-off';
 
 @Component({template: ''})
 class BlankComponent {}
@@ -34,7 +35,7 @@ describe('StaffRoleLayoutComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [StaffRoleLayoutComponent],
-      providers: [
+      providers: [realtimeOff, 
         provideRouter([{path: 'hr/staff/reports', component: BlankComponent}, {path: '**', component: BlankComponent}]),
         providePrimeNG({theme: {preset: InstitutionalPreset, options: {darkModeSelector: '.app-dark'}}}),
         {provide: UsersService, useValue: {getStaffMenu, logoutStaff}},

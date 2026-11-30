@@ -71,6 +71,7 @@
               <app-lucide-icon class="shell__link-icon" [name]="item.icon" [size]="18"></app-lucide-icon>
             }
             <span class="shell__link-label">{{ item.label }}</span>
+            @if (isDirectives(item)) { <app-directive-inbox-badge /> }
           </a>
         } @else {
           <span class="shell__link shell__link--group" [class.is-open]="item.expanded">
