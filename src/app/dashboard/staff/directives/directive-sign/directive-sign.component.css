@@ -65,3 +65,5 @@
 @media (max-width: 640px) {
   .open-elsewhere__actions > p-button, :host ::ng-deep .open-elsewhere__actions .p-button { width: 100%; }
 }
+.test-mode-note { display: inline-flex; gap: var(--space-2); align-items: flex-start; }
+.test-mode-note app-lucide-icon { flex: none; margin-top: 2px; }
