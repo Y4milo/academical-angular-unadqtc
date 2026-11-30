@@ -1,7 +1,7 @@
 <div class="directives">
   <div class="page-heading">
     <div>
-      <h2>Documentos de gestión</h2>
+      <h2 class="list-title">Documentos de gestión <app-live-status /></h2>
       <p>Documentos que pasan por la firma de las oficinas que Core tiene designadas, en orden.</p>
     </div>
     @if (canRequest() && section() === 'mine' && directives().length > 0) {
@@ -21,7 +21,7 @@
         <p-tablist>
           @for (option of sectionOptions(); track option.value) {
             <p-tab [value]="option.value" [attr.data-testid]="'section-' + option.value">
-              <span class="tab-label">{{ option.label }}@if (option.count > 0) { <p-badge [value]="option.count" severity="secondary" size="small"></p-badge> }</span>
+              <span class="tab-label">{{ option.label }}@if (option.count > 0) { <p-badge [value]="option.count" severity="secondary" size="small" [class.live-bump]="option.value === 'pending' && pendingBumped()"></p-badge> }</span>
             </p-tab>
           }
         </p-tablist>

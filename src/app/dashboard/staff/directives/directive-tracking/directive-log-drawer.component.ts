@@ -1,6 +1,7 @@
 import { Component, input, model } from '@angular/core';
 import { DrawerModule } from 'primeng/drawer';
 import { AppLucideIconComponent } from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { bumpOnChange } from '../../../../core/realtime/live-marks';
 
 /**
  * El botón pequeño y en negrita de las pantallas de directivas (con el número de movimientos) y el cajón que entra por la derecha con lo que
@@ -20,4 +21,6 @@ export class DirectiveLogDrawerComponent {
   /** Abierto o cerrado; la pantalla puede abrirlo y leer su estado. */
   readonly open = model(false);
   readonly testId = input('tracking');
+  /** El número rebota cuando cambia en vivo. */
+  readonly bumped = bumpOnChange(() => this.count());
 }

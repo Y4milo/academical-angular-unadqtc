@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { DirectiveEvent } from '../../../../services/directives.service';
 import { DirectiveTrackingComponent } from './directive-tracking.component';
 
@@ -55,5 +56,64 @@ describe('DirectiveTrackingComponent', () => {
 
     expect(find('tracking-count')!.textContent!.trim()).toBe('0');
     expect(find('tracking-empty')!.textContent).toContain('Sin movimientos aún.');
+  });
+
+  describe('live marks', () => {
+    const instance = () => fixture.debugElement.query(By.directive(DirectiveTrackingComponent)).componentInstance as DirectiveTrackingComponent;
+    const at = (type: string, when: string) => ({ ...event(type), at: when });
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('marks nothing in what the screen first shows, and only what arrives afterwards', () => {
+      const created = at('created', '2026-11-10T18:00:00Z');
+      const signed = at('signed', '2026-11-10T18:05:00Z');
+      fixture.componentInstance.events.set([created]);
+      fixture.detectChanges();
+      expect(instance().isFresh(created)).toBeFalse();
+
+      fixture.componentInstance.events.set([created, signed]);
+      fixture.detectChanges();
+
+      expect(instance().isFresh(signed)).toBeTrue();
+      expect(instance().isFresh(created)).toBeFalse();
+    });
+
+    it('fades the tint after four and a half seconds', () => {
+      const created = at('created', '2026-11-10T18:00:00Z');
+      const signed = at('signed', '2026-11-10T18:05:00Z');
+      fixture.componentInstance.events.set([created]);
+      fixture.detectChanges();
+      fixture.componentInstance.events.set([created, signed]);
+      fixture.detectChanges();
+
+      jasmine.clock().tick(4499);
+      expect(instance().isFresh(signed)).toBeTrue();
+      jasmine.clock().tick(1);
+      expect(instance().isFresh(signed)).toBeFalse();
+    });
+
+    it('does not tint what was already there when the same list is loaded again', () => {
+      const created = at('created', '2026-11-10T18:00:00Z');
+      fixture.componentInstance.events.set([created]);
+      fixture.detectChanges();
+      fixture.componentInstance.events.set([{ ...created }]);
+      fixture.detectChanges();
+
+      expect(instance().isFresh(created)).toBeFalse();
+    });
+
+    it('puts the class on the entry of the open drawer', async () => {
+      const created = at('created', '2026-11-10T18:00:00Z');
+      fixture.componentInstance.events.set([created]);
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.events.set([created, at('signed', '2026-11-10T18:05:00Z')]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.body.querySelectorAll('[data-testid="directive-event"].live-fresh').length).toBe(1);
+    });
   });
 });

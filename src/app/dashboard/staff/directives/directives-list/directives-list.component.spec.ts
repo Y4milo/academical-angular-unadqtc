@@ -5,6 +5,7 @@ import { DirectiveProgressStep, DirectivesService } from '../../../../services/d
 import { NotificationService } from '../../../../services/notification.service';
 import { access, ok, summary } from '../testing/directive-fixtures';
 import { DirectivesListComponent } from './directives-list.component';
+import { realtimeOff } from '../../../../core/realtime/realtime-off';
 
 describe('DirectivesListComponent', () => {
   let fixture: ComponentFixture<DirectivesListComponent>;
@@ -35,7 +36,7 @@ describe('DirectivesListComponent', () => {
     service.list.and.returnValue(of(ok([summary(), summary({ id: 8, title: 'Directiva de viáticos', status: 'in_signature', status_label: 'En firma' })])));
     await TestBed.configureTestingModule({
       imports: [DirectivesListComponent],
-      providers: [provideRouter([]), { provide: DirectivesService, useValue: service }, { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['notifyApiData', 'error']) }],
+      providers: [realtimeOff, provideRouter([]), { provide: DirectivesService, useValue: service }, { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['notifyApiData', 'error']) }],
     }).compileComponents();
     router = TestBed.inject(Router);
   });

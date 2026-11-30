@@ -20,6 +20,7 @@
           <p-tag [value]="statuses[current.status].label" [severity]="statuses[current.status].severity" data-testid="directive-status"></p-tag>
           <span>Versión {{ current.version }}</span>
           @if (current.is_quality) { <p-tag value="Proceso de calidad" severity="info"></p-tag> }
+          @if (current.status !== 'draft') { <app-live-status /> }
         </p>
       </div>
       <div class="header-actions">

@@ -1,4 +1,4 @@
-import { Component, HostListener, NgZone, OnDestroy, OnInit, computed, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -25,6 +25,9 @@ import { SignatureSheetViewComponent } from '../signature-sheet-view/signature-s
 import { STEP_ROLE } from '../directive-status';
 import { documentTypeColor, documentTypeText } from '../document-type';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { LiveStatusComponent } from '../../../../core/realtime/live-status.component';
+import { liveRefresh } from '../../../../core/realtime/live-refresh';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
 
 /** En qué va la firma: nada empezado, abriendo la sesión, esperando al firmador local, confirmando con el servidor o terminada. */
 export type SignPhase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
@@ -35,6 +38,8 @@ export const REASON_MAX = 1000;
 
 const CONFIRM_TRIES = 10;
 const CONFIRM_EVERY_MS = 3000;
+/** Con el socket abierto la firma llega en vivo: la consulta solo queda de respaldo, mucho más espaciada. */
+const CONFIRM_LIVE_EVERY_MS = 10_000;
 const REFUSAL_TRIES = 5;
 const REFUSAL_EVERY_MS = 1500;
 
@@ -45,7 +50,7 @@ const REFUSAL_EVERY_MS = 1500;
  */
 @Component({
   selector: 'app-directive-sign',
-  imports: [AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, ConfirmDialogModule, DialogModule, MessageModule, SelectButtonModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, DirectiveTrackingComponent, SignatureSheetViewComponent],
+  imports: [AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, ConfirmDialogModule, DialogModule, MessageModule, SelectButtonModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, DirectiveTrackingComponent, SignatureSheetViewComponent, LiveStatusComponent],
   providers: [ConfirmationService],
   templateUrl: './directive-sign.component.html',
   styleUrl: './directive-sign.component.css',
@@ -160,9 +165,36 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
     return Number(this.activatedRoute.snapshot.paramMap.get('id'));
   }
 
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** La consulta que espera su turno (confirmar la firma o buscar un rechazo): un aviso en vivo la adelanta. */
+  private pendingCheck: (() => void) | null = null;
+
   ngOnInit(): void {
     this.environment.set(this.signer.environment());
     this.load();
+    liveRefresh(this.realtime, this.destroyRef, { channels: [{ name: `directives.${this.id}`, event: '.changed' }], refresh: () => this.onLiveNotice() });
+  }
+
+  /** Llegó un aviso del documento: si se esperaba la confirmación, se consulta ya; si no, se actualiza la ruta y el seguimiento sin recargar. */
+  private onLiveNotice(): void {
+    if (this.destroyed || this.loading() || !this.directive()) return;
+    if (this.poll && this.pendingCheck) {
+      clearTimeout(this.poll);
+      this.poll = null;
+      const check = this.pendingCheck;
+      this.pendingCheck = null;
+      check();
+
+      return;
+    }
+    if (this.phase() !== 'idle' && this.phase() !== 'done') return;
+    this.service.detail(this.id).subscribe({
+      next: response => {
+        if (!this.destroyed && response.status === STATUS.success) this.directive.set(response.payload.data);
+      },
+      error: () => undefined,
+    });
   }
 
   ngOnDestroy(): void {
@@ -450,23 +482,27 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
   private checkRefusal(triesLeft: number): void {
     if (triesLeft <= 0 || this.destroyed) return;
 
-    this.poll = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => {
-      this.service.detail(this.id).subscribe({
-        next: response => {
-          if (this.destroyed) return;
-          const data = response.status === STATUS.success ? response.payload.data : null;
-          const refused = (data?.events ?? []).filter(event => event.type === 'signature_invalid');
-          if (data && refused.length > this.refusalsBefore) {
-            this.directive.set(data);
-            this.notice.set('');
-            this.refusal.set({ reason: String(refused[refused.length - 1].data?.['reason'] ?? '') });
-          } else {
-            this.checkRefusal(triesLeft - 1);
-          }
-        },
-        error: () => this.checkRefusal(triesLeft - 1),
-      });
-    }), REFUSAL_EVERY_MS));
+    this.pendingCheck = () => this.checkRefusalNow(triesLeft);
+    this.poll = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => this.checkRefusalNow(triesLeft)), REFUSAL_EVERY_MS));
+  }
+
+  private checkRefusalNow(triesLeft: number): void {
+    this.pendingCheck = null;
+    this.service.detail(this.id).subscribe({
+      next: response => {
+        if (this.destroyed) return;
+        const data = response.status === STATUS.success ? response.payload.data : null;
+        const refused = (data?.events ?? []).filter(event => event.type === 'signature_invalid');
+        if (data && refused.length > this.refusalsBefore) {
+          this.directive.set(data);
+          this.notice.set('');
+          this.refusal.set({ reason: String(refused[refused.length - 1].data?.['reason'] ?? '') });
+        } else {
+          this.checkRefusal(triesLeft - 1);
+        }
+      },
+      error: () => this.checkRefusal(triesLeft - 1),
+    });
   }
 
   private onTimeout(): void {
@@ -486,10 +522,13 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
 
   /** La firma la confirma el firmador al servidor; se consulta unos segundos hasta que la directiva deje de esperar a esta persona. */
   private confirm(triesLeft: number): void {
-    this.poll = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => this.checkConfirmation(triesLeft)), CONFIRM_EVERY_MS));
+    this.pendingCheck = () => this.checkConfirmation(triesLeft);
+    const every = this.realtime.connected() ? CONFIRM_LIVE_EVERY_MS : CONFIRM_EVERY_MS;
+    this.poll = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => this.checkConfirmation(triesLeft)), every));
   }
 
   private checkConfirmation(triesLeft: number): void {
+    this.pendingCheck = null;
     this.service.detail(this.id).subscribe({
       next: response => {
         if (this.destroyed) return;
@@ -542,5 +581,6 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
     if (this.poll) clearTimeout(this.poll);
     this.timer = null;
     this.poll = null;
+    this.pendingCheck = null;
   }
 }

@@ -1,7 +1,7 @@
 <ol class="steps" aria-label="Avance de las firmas">
   @for (step of steps(); track step.key) {
     <li class="step" [attr.data-state]="step.state" data-testid="signature-step">
-      <span class="node" aria-hidden="true"><app-lucide-icon [name]="icon(step.state)" [size]="18" /></span>
+      <span class="node" [class.live-pop]="movedAs(step) === 'pop'" [class.live-ring]="movedAs(step) === 'ring'" aria-hidden="true"><app-lucide-icon [name]="icon(step.state)" [size]="18" /></span>
       <div class="body">
         <strong class="name" data-testid="step-person">{{ step.person }}</strong>
         <small class="office">{{ step.office }}</small>

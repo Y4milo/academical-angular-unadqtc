@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { TagModule } from 'primeng/tag';
 import { AppLucideIconComponent } from '../../../../core/components/lucide-icon/lucide-icon.component';
 import { ProgressState } from '../../../../services/directives.service';
@@ -32,6 +32,36 @@ const ICONS: Record<ProgressState, string> = { signed: 'check', active: 'pencil'
 })
 export class SignatureStepsComponent {
   readonly steps = input.required<SignatureStepView[]>();
+
+  /** Lo que cambió en vivo después de abrir la pantalla: la oficina que firmó rebota a verde y la que sigue marca su turno con un anillo. */
+  private readonly moved = signal<ReadonlyMap<string, 'pop' | 'ring'>>(new Map());
+  private states: Map<string, ProgressState> | null = null;
+  private movedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      const steps = this.steps();
+      const before = this.states;
+      this.states = new Map(steps.map(step => [step.key, step.state]));
+      if (before === null) return;
+      const moved = new Map<string, 'pop' | 'ring'>();
+      for (const step of steps) {
+        const was = before.get(step.key);
+        if (was === undefined || was === step.state) continue;
+        if (step.state === 'signed') moved.set(step.key, 'pop');
+        else if (step.state === 'active') moved.set(step.key, 'ring');
+      }
+      if (moved.size === 0) return;
+      this.moved.set(moved);
+      if (this.movedTimer) clearTimeout(this.movedTimer);
+      this.movedTimer = setTimeout(() => this.moved.set(new Map()), 2000);
+    });
+    inject(DestroyRef).onDestroy(() => this.movedTimer && clearTimeout(this.movedTimer));
+  }
+
+  movedAs(step: SignatureStepView): 'pop' | 'ring' | null {
+    return this.moved().get(step.key) ?? null;
+  }
 
   icon(state: ProgressState): string {
     return ICONS[state];

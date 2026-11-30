@@ -5,7 +5,7 @@
     <p-timeline [value]="events()" align="left" styleClass="events-timeline">
       <ng-template pTemplate="marker"><span class="event-marker" aria-hidden="true"></span></ng-template>
       <ng-template pTemplate="content" let-event>
-        <div class="event" data-testid="directive-event">
+        <div class="event" [class.live-fresh]="isFresh(event)" data-testid="directive-event">
           <strong>{{ label(event) }}</strong>
           @if (detail(event); as text) { <span data-testid="event-detail">{{ text }}</span> }
           @if (changes(event); as rows) {

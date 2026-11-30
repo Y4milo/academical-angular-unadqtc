@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MenuItem, PrimeTemplate } from 'primeng/api';
@@ -27,6 +27,9 @@ import { NotificationService } from '../../../../services/notification.service';
 import { DirectiveRouteStepsComponent } from '../directive-route-steps/directive-route-steps.component';
 import { DirectiveLogDrawerComponent } from '../directive-tracking/directive-log-drawer.component';
 import { DirectiveTrackingComponent } from '../directive-tracking/directive-tracking.component';
+import { LiveStatusComponent } from '../../../../core/realtime/live-status.component';
+import { liveRefresh } from '../../../../core/realtime/live-refresh';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import { MAX_PDF_BYTES } from '../directive-form/directive-form.component';
 import { PageCount, countPdfPages, pagesLabel, pagesTag } from '../pdf-pages';
 import { documentTypeColor, documentTypeText } from '../document-type';
@@ -47,7 +50,7 @@ interface StagedPdf {
  */
 @Component({
   selector: 'app-directive-detail',
-  imports: [SignatureStepsComponent, LucideClassPipe, AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, MenuModule, PanelModule, ConfirmDialogModule, DialogModule, FileUploadModule, MessageModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, TooltipModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent],
+  imports: [SignatureStepsComponent, LucideClassPipe, AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, MenuModule, PanelModule, ConfirmDialogModule, DialogModule, FileUploadModule, MessageModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, TooltipModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent, LiveStatusComponent],
   providers: [ConfirmationService],
   templateUrl: './directive-detail.component.html',
   styleUrl: './directive-detail.component.css',
@@ -159,8 +162,13 @@ export class DirectiveDetailComponent implements OnInit {
     private sanitizer: DomSanitizer,
   ) {}
 
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
+
   ngOnInit(): void {
     this.load();
+    // En vivo: cuando firma una oficina, le toca a otra, la devuelven o se anula, la pantalla vuelve a pedir el detalle sin recargar.
+    liveRefresh(this.realtime, this.destroyRef, { channels: [{ name: `directives.${this.id}`, event: '.changed' }], refresh: () => !this.loading() && this.directive() && this.refresh() });
   }
 
   private get id(): number {

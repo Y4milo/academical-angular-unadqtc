@@ -1,11 +1,19 @@
 import { DatePipe } from '@angular/common';
-import { Component, input, model } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, model, signal } from '@angular/core';
 import { PrimeTemplate } from 'primeng/api';
 import { TimelineModule } from 'primeng/timeline';
 import { DirectiveEvent } from '../../../../services/directives.service';
 import { DirectiveLogDrawerComponent } from './directive-log-drawer.component';
 import { eventAuthor, eventChanges, eventDetail, eventLabel } from './directive-events';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+
+/** Cuánto dura el tinte de un hecho que llegó en vivo. */
+const FRESH_MS = 4500;
+
+/** Un hecho se reconoce por lo que dice y cuándo: así se sabe cuáles llegaron después. */
+function eventKey(event: DirectiveEvent): string {
+  return `${event.type}|${event.at}|${event.version}|${JSON.stringify(event.data ?? {})}`;
+}
 
 /**
  * El seguimiento de una directiva: un botón pequeño y en negrita con el número de movimientos y, al pulsarlo, un cajón que entra por la derecha con la
@@ -28,4 +36,31 @@ export class DirectiveTrackingComponent {
   readonly author = eventAuthor;
   readonly detail = eventDetail;
   readonly changes = eventChanges;
+
+  /** Los hechos que llegaron en vivo después de abrir la pantalla: entran bajando y quedan teñidos unos segundos (ver `.live-fresh`). */
+  private readonly fresh = signal<ReadonlySet<string>>(new Set());
+  private seen: Set<string> | null = null;
+  private freshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      const keys = this.events().map(eventKey);
+      if (this.seen === null) {
+        if (keys.length > 0) this.seen = new Set(keys);
+
+        return;
+      }
+      const added = keys.filter(key => !this.seen!.has(key));
+      keys.forEach(key => this.seen!.add(key));
+      if (added.length === 0) return;
+      this.fresh.set(new Set(added));
+      if (this.freshTimer) clearTimeout(this.freshTimer);
+      this.freshTimer = setTimeout(() => this.fresh.set(new Set()), FRESH_MS);
+    });
+    inject(DestroyRef).onDestroy(() => this.freshTimer && clearTimeout(this.freshTimer));
+  }
+
+  isFresh(event: DirectiveEvent): boolean {
+    return this.fresh().has(eventKey(event));
+  }
 }
