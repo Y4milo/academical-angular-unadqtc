@@ -25,6 +25,11 @@ export function eventLabel(event: DirectiveEvent): string {
   return DIRECTIVE_EVENT_LABELS[event.type] ?? event.type;
 }
 
+/** Una firma que hizo el simulador del firmador (solo en entornos de prueba). */
+export function eventSimulated(event: DirectiveEvent): boolean {
+  return event.type === 'signed' && (event.data as { simulated?: boolean }).simulated === true;
+}
+
 /** Los avisos los envía Academical; los demás hechos los cuenta el firmador o una persona. */
 export function eventAuthor(event: DirectiveEvent): string {
   if (event.by) return [event.by.name ?? 'Usuario de Academical', event.by.office].filter(Boolean).join(' · ');

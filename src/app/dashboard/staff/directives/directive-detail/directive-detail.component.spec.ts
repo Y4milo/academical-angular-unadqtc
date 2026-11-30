@@ -159,9 +159,9 @@ describe('DirectiveDetailComponent', () => {
     await create();
 
     const events = findAll('directive-event');
-    expect(events[1].textContent).toContain('Devolvió el documento con observaciones');
-    expect(events[1].querySelector('[data-testid="event-detail"]')?.textContent).toBe('Oficina de Asesoría Jurídica · Carlos Paucar · Falta el anexo de costos');
-    expect(events[1].textContent).toContain('Firmador');
+    expect(events[0].textContent).toContain('Devolvió el documento con observaciones');
+    expect(events[0].querySelector('[data-testid="event-detail"]')?.textContent).toBe('Oficina de Asesoría Jurídica · Carlos Paucar · Falta el anexo de costos');
+    expect(events[0].textContent).toContain('Firmador');
   });
 
   it('offers to correct and delete only the draft the person can edit', async () => {
@@ -615,7 +615,7 @@ describe('DirectiveDetailComponent', () => {
 
     it('records in the timeline when the signed copy was saved and why it could not be fetched', async () => {
       const event = (type: string, data: Record<string, unknown>) => ({ type, version: 2, at: '2026-11-18T10:25:00Z', by: null, data });
-      service.detail.and.returnValue(of(ok(completed({ events: [event('signed_copy_failed', { reason: 'hash_mismatch' }), event('signed_copy_saved', { signatures: 4 })] }))));
+      service.detail.and.returnValue(of(ok(completed({ events: [event('signed_copy_saved', { signatures: 4 }), event('signed_copy_failed', { reason: 'hash_mismatch' })] }))));
       await create();
 
       const events = findAll('directive-event').map(row => row.textContent);
@@ -765,8 +765,8 @@ describe('DirectiveDetailComponent', () => {
 
   it('says in the timeline which file replaced which', async () => {
     service.detail.and.returnValue(of(ok(detail({ events: [
-      { type: 'edited', version: 1, at: '2026-11-10T18:52:00Z', by: { id: 5, nick: 'ana', name: 'Ana María Quispe Rojas', office: null }, data: { directive_replaced: true, resolution_replaced: false, directive_before: 'vieja.pdf', directive_after: 'nueva.pdf' } },
       { type: 'created', version: 1, at: '2026-11-10T18:37:00Z', by: { id: 5, nick: 'ana', name: 'Ana María Quispe Rojas', office: null }, data: {} },
+      { type: 'edited', version: 1, at: '2026-11-10T18:52:00Z', by: { id: 5, nick: 'ana', name: 'Ana María Quispe Rojas', office: null }, data: { directive_replaced: true, resolution_replaced: false, directive_before: 'vieja.pdf', directive_after: 'nueva.pdf' } },
     ] }))));
     await create();
 
