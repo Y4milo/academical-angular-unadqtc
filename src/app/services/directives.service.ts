@@ -93,6 +93,9 @@ export interface DirectiveMyStep {
   document_number?: string | null;
 }
 
+/** Cómo firma el Firmador: con Firma Perú, con el simulador (solo desarrollo y staging) o dejando elegir en la ventana. */
+export type DirectiveSigningMode = 'real' | 'choose' | 'simulated';
+
 /** Quién consulta la directiva: la pide (origin), la rechazó, ya firmó o aún espera su turno; decide qué ve. */
 export type DirectiveViewer = 'origin' | 'rejecter' | 'signed' | 'pending' | 'none';
 
@@ -160,6 +163,8 @@ export interface DirectiveDetail extends DirectiveSummary {
   can_sign: boolean;
   active_office: string | null;
   my_step?: DirectiveMyStep | null;
+  /** Cómo firma hoy el Firmador, solo para quien tiene el turno: `real` (Firma Perú), `simulated` o `choose` (elige en la ventana). Ausente o null cuenta como `real`. */
+  signing_mode?: DirectiveSigningMode | null;
   /** La hoja de firmas y el sellado; null o ausente si el servidor todavía no los configura. */
   seal?: DirectiveSeal | null;
 }

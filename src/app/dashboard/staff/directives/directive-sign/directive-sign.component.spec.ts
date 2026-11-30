@@ -482,6 +482,43 @@ describe('DirectiveSignComponent', () => {
       expect(html().querySelector('[data-testid="check-signer"]')!.getAttribute('data-state')).toBe('now');
     });
 
+    describe('when the Firmador signs in a test mode', () => {
+      beforeEach(() => signer.environment.and.returnValue({ browser: 'Google Chrome', recommended: false, windows: true }));
+
+      it('with the simulated signature any browser is fine, the window is the simulated one and there is no certificate note', async () => {
+        service.detail.and.returnValue(of(ok({ ...turn(), signing_mode: 'simulated' as const })));
+        await create();
+
+        expect(text('test-mode-note')).toContain('Firma de prueba');
+        expect(html().querySelector('[data-testid="check-browser"]')!.getAttribute('data-state')).toBe('ok');
+        expect(text('check-browser')).toContain('cualquier navegador');
+        expect(html().querySelector('[data-testid="environment-warning"]')).toBeNull();
+        expect(text('check-signer')).toContain('Ventana de firma simulada');
+        expect(text('check-signer')).toContain('No necesitas Firma Perú');
+        expect(html().querySelector('[data-testid="holder-note"]')).toBeNull();
+      });
+
+      it('when the person chooses in the window, the browser is fine but Edge and the certificate are still named for Firma Perú', async () => {
+        service.detail.and.returnValue(of(ok({ ...turn(), signing_mode: 'choose' as const })));
+        await create();
+
+        expect(text('test-mode-note')).toContain('Modo de prueba');
+        expect(html().querySelector('[data-testid="check-browser"]')!.getAttribute('data-state')).toBe('ok');
+        expect(text('check-browser')).toContain('Si eliges Firma Perú, usa Microsoft Edge en Windows');
+        expect(text('check-signer')).toContain('Firma Perú abierto, si lo eliges');
+        expect(text('holder-note')).toContain('Si eliges Firma Perú, firma con tu certificado');
+      });
+
+      it('without the data it is the real signature, with its warning, as before', async () => {
+        await create();
+
+        expect(html().querySelector('[data-testid="test-mode-note"]')).toBeNull();
+        expect(html().querySelector('[data-testid="check-browser"]')!.getAttribute('data-state')).toBe('warn');
+        expect(text('environment-warning')).toContain('Google Chrome');
+        expect(text('holder-note')).toContain('Firma con tu certificado');
+      });
+    });
+
     it('says the person is the first of the route when nobody signed before', async () => {
       service.detail.and.returnValue(of(ok(detail({
         status: 'in_signature', status_label: 'En firma', can_edit: false, can_sign: true, active_office: 'Oficina de Administración',
