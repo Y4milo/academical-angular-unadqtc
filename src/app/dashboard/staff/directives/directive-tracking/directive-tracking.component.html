@@ -2,11 +2,17 @@
   @if (events().length === 0) {
     <p class="muted" data-testid="tracking-empty">{{ emptyText() }}</p>
   } @else {
-    <p-timeline [value]="events()" align="left" styleClass="events-timeline">
+    <p-timeline [value]="newestFirst()" align="left" styleClass="events-timeline">
       <ng-template pTemplate="marker"><span class="event-marker" aria-hidden="true"></span></ng-template>
       <ng-template pTemplate="content" let-event>
         <div class="event" data-testid="directive-event">
-          <strong>{{ label(event) }}</strong>
+          <div class="event-title">
+            <strong>{{ label(event) }}</strong>
+            @if (simulated(event)) {
+              <p-tag severity="warn" value="Firma simulada" data-testid="event-simulated">
+                <ng-template #icon><app-lucide-icon name="flask-conical" [size]="14" /></ng-template></p-tag>
+            }
+          </div>
           @if (detail(event); as text) { <span data-testid="event-detail">{{ text }}</span> }
           @if (changes(event); as rows) {
             @if (rows.length > 0) {
