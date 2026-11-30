@@ -78,6 +78,18 @@
                 <p-button label="Ver el seguimiento" (onClick)="back()" data-testid="go-detail"></p-button>
                 <p-button label="Volver a la lista" severity="secondary" [outlined]="true" (onClick)="backToList()" data-testid="go-list"></p-button>
               } @else {
+                @if (signingMode() !== 'real') {
+                  <p-message severity="warn" size="small" data-testid="test-mode-note">
+                    <span class="test-mode-note">
+                      <app-lucide-icon name="flask-conical" [size]="16" />
+                      @if (signingMode() === 'simulated') {
+                        <span><strong>Firma de prueba.</strong> El Firmador está en modo simulado: la firma no usa tu DNIe y no tiene validez legal.</span>
+                      } @else {
+                        <span><strong>Modo de prueba.</strong> Al firmar eliges «Simulada» (sin validez) o «Firma Perú» (real, con tu DNIe).</span>
+                      }
+                    </span>
+                  </p-message>
+                }
                 @if (current.my_step; as mine) {
                   <div class="signs-as" data-testid="signs-as">
                     <span class="muted">Firmas como</span>
@@ -107,14 +119,16 @@
                     </div>
                   </ng-template>
                 </p-timeline>
-                <p-message severity="info" size="small" data-testid="holder-note">
-                  <span>
-                    <strong>Firma con tu certificado.</strong>
-                    @if (current.my_step?.document_number; as dni) { Personal, el de DNI {{ dni }}, o institucional a tu nombre. } @else { Personal o institucional a tu nombre. }
-                    Si es de otra persona, la firma se rechaza.
-                  </span>
-                </p-message>
-                @if (phase() === 'waiting') {
+                @if (signingMode() !== 'simulated') {
+                  <p-message severity="info" size="small" data-testid="holder-note">
+                    <span>
+                      <strong>{{ signingMode() === 'choose' ? 'Si eliges Firma Perú, firma con tu certificado.' : 'Firma con tu certificado.' }}</strong>
+                      @if (current.my_step?.document_number; as dni) { Personal, el de DNI {{ dni }}, o institucional a tu nombre. } @else { Personal o institucional a tu nombre. }
+                      Si es de otra persona, la firma se rechaza.
+                    </span>
+                  </p-message>
+                }
+                @if (phase() === 'waiting' && signingMode() === 'real') {
                   <p-message severity="warn" size="small" data-testid="empty-list-hint">¿No aparece tu certificado en Firma Perú? Conecta tu DNIe o token y pulsa «actualizar». Si sigue vacía, tu certificado personal no es de firma o no corresponde a esta persona.</p-message>
                 }
                 @if (openElsewhere(); as open) {

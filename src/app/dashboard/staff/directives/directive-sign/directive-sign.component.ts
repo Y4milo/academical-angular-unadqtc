@@ -18,7 +18,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { TimelineModule } from 'primeng/timeline';
 import { PATHS } from '../../../../core/constants/app-paths.constants';
 import { STATUS } from '../../../../core/constants/api-status.constants';
-import { DirectiveDetail, DirectiveFileKind, DirectivesService, OpenSigningSession, SessionEventType, SignatureSheetResponse, SigningSession } from '../../../../services/directives.service';
+import { DirectiveDetail, DirectiveFileKind, DirectiveSigningMode, DirectivesService, OpenSigningSession, SessionEventType, SignatureSheetResponse, SigningSession } from '../../../../services/directives.service';
 import { FirmaPeruSignerService } from '../../../../services/firma-peru-signer.service';
 import { DirectiveTrackingComponent } from '../directive-tracking/directive-tracking.component';
 import { SignatureSheetViewComponent } from '../signature-sheet-view/signature-sheet-view.component';
@@ -116,22 +116,36 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
   readonly busy = computed(() => this.phase() === 'opening' || this.phase() === 'waiting' || this.phase() === 'confirming');
   readonly documentTypeColor = documentTypeColor;
   readonly documentTypeText = documentTypeText;
-  /** La lista de comprobación de «Tu firma»: el turno, el navegador y el firmador de Firma Perú, cada uno con su estado. */
+  /** Cómo firma hoy el Firmador (solo llega a quien tiene el turno); sin dato es la firma real, para no esconder nunca lo que ella pide. */
+  readonly signingMode = computed<DirectiveSigningMode>(() => this.directive()?.signing_mode ?? 'real');
+  /** La lista de comprobación de «Tu firma»: el turno, el navegador y la ventana de firma (Firma Perú o la simulada), cada uno con su estado. */
   readonly checklist = computed<{ key: string; number: number; state: 'ok' | 'warn' | 'now' | 'wait'; title: string; hint: string; testId: string | null }[]>(() => {
     const current = this.directive();
     const environment = this.environment();
     const phase = this.phase();
+    const mode = this.signingMode();
     const compatible = environment.recommended && environment.windows;
+    const waiting = mode === 'simulated' ? 'Completa la firma en la ventana de firma simulada.'
+      : mode === 'choose' ? 'Elige «Simulada» o «Firma Perú» en la ventana de firma.'
+      : 'Elige tu certificado en la ventana de Firma Perú y escribe tu PIN.';
+    const idle = mode === 'simulated' ? 'Se abre aquí mismo al firmar. No necesitas Firma Perú, DNIe ni PIN.'
+      : mode === 'choose' ? 'Solo para la firma real; usarás tu DNIe y tu PIN.'
+      : 'Ábrelo antes de firmar; usarás tu DNIe y tu PIN.';
     const signer: { state: 'now' | 'wait'; hint: string; testId: string | null } =
-      phase === 'waiting' ? { state: 'now', hint: 'Elige tu certificado en la ventana de Firma Perú y escribe tu PIN.', testId: 'status-waiting' }
+      phase === 'waiting' ? { state: 'now', hint: waiting, testId: 'status-waiting' }
       : phase === 'confirming' ? { state: 'now', hint: 'Confirmando tu firma con el firmador…', testId: 'status-confirming' }
       : phase === 'opening' ? { state: 'now', hint: 'Abriendo la sesión de firma…', testId: null }
-      : { state: 'wait', hint: 'Ábrelo antes de firmar; usarás tu DNIe y tu PIN.', testId: null };
+      : { state: 'wait', hint: idle, testId: null };
+    // En modo de prueba el navegador no es un problema: la firma simulada funciona en cualquiera, y quien elija Firma Perú lo lee en el texto.
+    const browser = mode === 'simulated' ? { state: 'ok' as const, hint: 'Para la firma simulada sirve cualquier navegador.', testId: null }
+      : mode === 'choose' ? { state: 'ok' as const, hint: compatible ? 'Microsoft Edge en Windows' : 'Para la simulada sirve cualquiera. Si eliges Firma Perú, usa Microsoft Edge en Windows.', testId: null }
+      : { state: compatible ? 'ok' as const : 'warn' as const, hint: compatible ? 'Microsoft Edge en Windows' : `Estás en ${environment.browser}. Para firmar usa Microsoft Edge en Windows, con el firmador de Firma Perú abierto.`, testId: compatible ? null : 'environment-warning' };
+    const signerTitle = mode === 'simulated' ? 'Ventana de firma simulada' : mode === 'choose' ? 'Firma Perú abierto, si lo eliges' : 'Firma Perú abierto';
 
     return [
       { key: 'turn', number: 1, state: current?.can_sign ? 'ok' : 'warn', title: 'Es tu turno', hint: `Paso ${this.position().number} de ${this.position().total} · ${current?.active_office ?? ''}`, testId: null },
-      { key: 'browser', number: 2, state: compatible ? 'ok' : 'warn', title: 'Navegador compatible', hint: compatible ? 'Microsoft Edge en Windows' : `Estás en ${environment.browser}. Para firmar usa Microsoft Edge en Windows, con el firmador de Firma Perú abierto.`, testId: compatible ? null : 'environment-warning' },
-      { key: 'signer', number: 3, title: 'Firma Perú abierto', ...signer },
+      { key: 'browser', number: 2, title: 'Navegador compatible', ...browser },
+      { key: 'signer', number: 3, title: signerTitle, ...signer },
     ];
   });
 
