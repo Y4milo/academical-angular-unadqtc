@@ -50,6 +50,7 @@ export interface DegreeCatalogOption {
   resolution_number?: string | null;
   resolution_date?: string | null;
   records_count?: number;
+  exports_count?: number;
 }
 
 /**
@@ -454,6 +455,17 @@ export interface StaffSearchResponse {
   };
 }
 
+/** The check the screen opens before exporting a call to SUNEDU: what blocks it, who misses data, earlier exports. */
+export interface DegreeSuneduExportCheck {
+  call: {id: number; name: string; resolution_number: string | null; resolution_date: string | null; status: {value: string | null; label: string | null}};
+  totals: {records: number; ready: number; incomplete: number};
+  incomplete: {record_id: number; full_name: string; document_number: string | null; missing: string[]}[];
+  exports: {id: number; file_name: string; record_count: number; generated_at: string | null; generated_by: string | null}[];
+  can_export: boolean;
+  blocked_reasons: string[];
+  excel_available: boolean;
+}
+
 @Injectable({providedIn: 'root'})
 export class DegreesTitlesService {
   private readonly apiURL = `${environment.apiUrl}/degrees-titles`;
@@ -495,6 +507,10 @@ export class DegreesTitlesService {
 
   annulCall(id: number): Observable<ApiData<DegreeCall>> {
     return this.http.delete<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}`);
+  }
+
+  getSuneduExportCheck(callId: number): Observable<ApiData<DegreeSuneduExportCheck>> {
+    return this.http.get<ApiData<DegreeSuneduExportCheck>>(`${this.apiURL}/calls/${callId}/sunedu-export`);
   }
 
   getRecordCatalogs(): Observable<{data: {

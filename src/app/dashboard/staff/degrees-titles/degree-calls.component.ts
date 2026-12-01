@@ -1,4 +1,10 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, DestroyRef, OnInit, ViewChild, inject} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {Subject, debounceTime} from 'rxjs';
+import {MenuItem} from 'primeng/api';
+import {Menu, MenuModule} from 'primeng/menu';
+import {OverlayBadgeModule} from 'primeng/overlaybadge';
+import {TooltipModule} from 'primeng/tooltip';
 import {DatePipe, NgIf} from '@angular/common';
 import {Router} from '@angular/router';
 import {FormsModule} from '@angular/forms';
@@ -21,9 +27,10 @@ import {
 } from '../../../services/degrees-titles.service';
 import {LoginService} from '../../../services/login.service';
 import {NotificationService} from '../../../services/notification.service';
-import {TestModeBannerComponent} from '../../../core/components/test-mode-banner.component';
 import {PATHS} from '../../../core/constants/app-paths.constants';
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
+import {lucideClass} from '../../../core/utils/lucide-icon.util';
+import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './degree-sunedu-export-dialog.component';
 
 interface SelectOption {
   label: string;
@@ -40,12 +47,15 @@ interface SelectOption {
     DialogModule,
     FormsModule,
     InputTextModule,
+    MenuModule,
     MessageModule,
     NgIf,
+    OverlayBadgeModule,
     Select,
     TableModule,
     TagModule,
-    TestModeBannerComponent,
+    TooltipModule,
+    DegreeSuneduExportDialogComponent,
   ],
   templateUrl: './degree-calls.component.html',
   styleUrl: './degree-calls.component.css',
@@ -74,8 +84,15 @@ export class DegreeCallsComponent implements OnInit {
   editingCall: DegreeCall | null = null;
   reopenAfterSave = false;
   form = this.emptyForm();
-  mailTestMode = false;
-  mailTestRecipient: string | null = null;
+  exportVisible = false;
+  exportCallId: number | null = null;
+  moreMenuItems: MenuItem[] = [];
+  @ViewChild('moreMenu') moreMenu?: Menu;
+
+  /** The list filters while the person types (300 ms after the last key); an older answer never replaces a newer one. */
+  private readonly searchChanges = new Subject<void>();
+  private requestSeq = 0;
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private degreesTitlesService: DegreesTitlesService,
@@ -85,11 +102,17 @@ export class DegreeCallsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.degreesTitlesService.getRecordCatalogs().subscribe({next: response => {
-      this.mailTestMode = response.data.mail_delivery.test_mode;
-      this.mailTestRecipient = response.data.mail_delivery.test_recipient;
-    }});
+    this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadCalls(1));
     this.loadCalls();
+  }
+
+  onSearchChange(): void {
+    this.searchChanges.next();
+  }
+
+  /** Enter (or a barcode reader) searches at once instead of waiting for the pause. */
+  searchNow(): void {
+    this.loadCalls(1);
   }
 
   /** Reabrir, anular o completar la resolución de una convocatoria cerrada: lo decide el permiso, no el rol. */
@@ -100,6 +123,7 @@ export class DegreeCallsComponent implements OnInit {
   loadCalls(page = 1): void {
     this.page = page;
     this.loading = true;
+    const seq = ++this.requestSeq;
     this.degreesTitlesService.listCalls({
       search: this.search.trim(),
       status: this.status,
@@ -107,12 +131,14 @@ export class DegreeCallsComponent implements OnInit {
       per_page: this.perPage,
     }).subscribe({
       next: response => {
+        if (seq !== this.requestSeq) return;
         this.loading = false;
         this.calls = response.data ?? [];
         this.total = response.meta?.total ?? 0;
         this.page = response.meta?.current_page ?? page;
       },
       error: error => {
+        if (seq !== this.requestSeq) return;
         this.loading = false;
         this.notificationService.notifyApiData(error);
       },
@@ -255,6 +281,56 @@ export class DegreeCallsComponent implements OnInit {
 
   recordsActionLabel(call: DegreeCall): string {
     return call.status.value === 'open' ? 'Gestionar padrón' : 'Ver padrón';
+  }
+
+  editLabel(call: DegreeCall): string {
+    return ['closed', 'exported'].includes(call.status.value) ? 'Completar resolución' : 'Editar';
+  }
+
+  /** Open, reopen, close and annul live in «Más acciones»; the row keeps the padrón, edit and export at hand. */
+  hasMoreActions(call: DegreeCall): boolean {
+    return this.canOpen(call) || this.canClose(call) || this.canAnnul(call);
+  }
+
+  openMoreActions(event: Event, call: DegreeCall): void {
+    const items: MenuItem[] = [];
+    if (this.canOpen(call)) {
+      items.push({label: call.status.value === 'draft' ? 'Abrir' : 'Reabrir', icon: lucideClass('folder-open'), command: () => this.openCall(call)});
+    }
+    if (this.canClose(call)) {
+      items.push({label: 'Cerrar', icon: lucideClass('lock'), command: () => this.closeCall(call)});
+    }
+    if (this.canAnnul(call)) {
+      items.push({separator: true}, {label: 'Anular', icon: lucideClass('ban'), styleClass: 'menu-danger', command: () => this.annulCall(call)});
+    }
+    this.moreMenuItems = items;
+    this.moreMenu?.toggle(event);
+  }
+
+  /** Why the SUNEDU export of this call is not available yet, or null when it can be opened. The API checks it again. */
+  exportBlockedReason(call: DegreeCall): string | null {
+    if (!['closed', 'exported'].includes(call.status.value)) return 'Disponible cuando la convocatoria esté cerrada';
+    if (!call.resolution_number?.trim() || !call.resolution_date) return 'Complete el número y la fecha de resolución para exportar';
+    if (!call.records_count) return 'La convocatoria no tiene aptos';
+    return null;
+  }
+
+  exportTooltip(call: DegreeCall): string {
+    const blocked = this.exportBlockedReason(call);
+    if (blocked) return `Exportar a SUNEDU · ${blocked}`;
+    const count = call.exports_count ?? 0;
+    return count ? `Exportar a SUNEDU · ${count} ${count === 1 ? 'exportación' : 'exportaciones'}` : 'Exportar a SUNEDU';
+  }
+
+  openExport(call: DegreeCall): void {
+    if (this.exportBlockedReason(call)) return;
+    this.exportCallId = call.id;
+    this.exportVisible = true;
+  }
+
+  /** «Completar» in the export dialog: the padrón of that call, filtered by the person. */
+  reviewRecord(request: SuneduExportReviewRequest): void {
+    this.router.navigate([PATHS.degreesTitles.records.link], {queryParams: {call_id: request.callId, search: request.search}});
   }
 
   goToRecords(call: DegreeCall): void {

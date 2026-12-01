@@ -12,31 +12,58 @@
     </p-button>
   </div>
 
-  <app-test-mode-banner *ngIf="mailTestMode" area="Grados y Títulos" [recipient]="mailTestRecipient"></app-test-mode-banner>
-
-  <div class="filters">
-    <p-select [(ngModel)]="selectedCallId" [options]="filterCalls" optionLabel="name" optionValue="id"
-              placeholder="Todas las convocatorias" [showClear]="true" (onChange)="loadRecords(1)">
-      <ng-template pTemplate="selectedItem" let-call>
-        <span class="call-option" *ngIf="call">
-          <span>{{ call.name }}</span>
-          <p-tag [value]="(call.records_count || 0) + ' aptos'" severity="secondary"></p-tag>
-        </span>
-      </ng-template>
-      <ng-template pTemplate="item" let-call>
-        <span class="call-option">
-          <span>{{ call.name }}</span>
-          <p-tag [value]="(call.records_count || 0) + ' aptos'" severity="secondary"></p-tag>
-        </span>
-      </ng-template>
-    </p-select>
-    <input pInputText [(ngModel)]="search" (keyup.enter)="loadRecords(1)" placeholder="Código, DNI, nombres o código de barras">
-    <p-button type="button" label="Buscar" severity="secondary" (click)="loadRecords(1)">
-      <ng-template #icon><app-lucide-icon name="search" [size]="16" /></ng-template>
-    </p-button>
-    <p-button type="button" label="Limpiar" [text]="true" (click)="clearFilters()">
-      <ng-template #icon><app-lucide-icon name="funnel-x" [size]="16" /></ng-template>
-    </p-button>
+  <div class="filters" data-testid="records-filters">
+    <div class="filter-field">
+      <label for="records-call">Convocatoria</label>
+      <p-select inputId="records-call" [(ngModel)]="selectedCallId" [options]="filterCalls" optionLabel="name" optionValue="id"
+                placeholder="Todas las convocatorias" [showClear]="true" appendTo="body" (onChange)="loadRecords(1)">
+        <ng-template pTemplate="selectedItem" let-call>
+          <span class="call-option" *ngIf="call">
+            <span>{{ call.name }}</span>
+            <p-tag [value]="(call.records_count || 0) + ' aptos'" severity="secondary"></p-tag>
+          </span>
+        </ng-template>
+        <ng-template pTemplate="item" let-call>
+          <span class="call-option">
+            <span>{{ call.name }}</span>
+            <p-tag [value]="(call.records_count || 0) + ' aptos'" severity="secondary"></p-tag>
+          </span>
+        </ng-template>
+      </p-select>
+    </div>
+    <div class="filter-field">
+      <label for="records-search">Búsqueda</label>
+      <p-iconfield>
+        <p-inputicon><app-lucide-icon name="search" [size]="16" /></p-inputicon>
+        <input id="records-search" pInputText [(ngModel)]="search" (ngModelChange)="onSearchChange()" (keyup.enter)="searchNow()"
+               placeholder="Código, DNI, nombres o código de barras" autocomplete="off">
+        @if (loading && searchPending) {
+          <p-inputicon><span class="search-spinner" role="status" aria-label="Buscando"></span></p-inputicon>
+        }
+      </p-iconfield>
+      <small class="filter-hint">{{ search.trim() ? 'Busca mientras escribe · ' + total + (total === 1 ? ' resultado' : ' resultados') : 'Busca mientras escribe' }}</small>
+    </div>
+    <div class="filter-end">
+      <p-button type="button" label="Limpiar" [text]="true" severity="secondary" (click)="clearFilters()">
+        <ng-template #icon><app-lucide-icon name="funnel-x" [size]="16" /></ng-template>
+      </p-button>
+      <span class="filter-separator" aria-hidden="true"></span>
+      <span class="export-action" [pTooltip]="exportTooltip()" tooltipPosition="top" data-testid="records-export">
+        @if (selectedCallExports > 0) {
+          <p-overlaybadge [value]="selectedCallExports" severity="danger" badgeSize="small">
+            <p-button type="button" severity="success" [outlined]="true" styleClass="export-button" ariaLabel="Exportar a SUNEDU"
+                      [disabled]="!selectedCallId" (click)="openExport()">
+              <ng-template #icon><app-lucide-icon name="file-spreadsheet" [size]="18" /></ng-template>
+            </p-button>
+          </p-overlaybadge>
+        } @else {
+          <p-button type="button" severity="success" [outlined]="true" styleClass="export-button" ariaLabel="Exportar a SUNEDU"
+                    [disabled]="!selectedCallId" (click)="openExport()">
+            <ng-template #icon><app-lucide-icon name="file-spreadsheet" [size]="18" /></ng-template>
+          </p-button>
+        }
+      </span>
+    </div>
   </div>
 
   <div class="bulk-actions" *ngIf="selectedRecords.length">
@@ -702,3 +729,5 @@
     <small *ngIf="generatedLinkExpiresAt">Vence: {{ generatedLinkExpiresAt | date:'dd/MM/yyyy, HH:mm' }}</small>
   </div>
 </p-dialog>
+
+<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="selectedCallId" (review)="reviewRecord($event)" />

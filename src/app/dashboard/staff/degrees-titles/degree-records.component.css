@@ -9,7 +9,23 @@
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
 h1 { margin: 0 0 .3rem; font-size: var(--text-title); }
 p { margin: 0; color: var(--text-color-secondary); }
-.filters { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(230px, 2fr) auto auto; gap: .7rem; margin-bottom: 1rem; }
+.filters { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); align-items: start; margin-bottom: var(--space-4); }
+.filter-field { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.filter-field label { font-size: .85rem; font-weight: 600; }
+.filter-hint { color: var(--p-text-muted-color); font-size: .8rem; min-height: 1rem; }
+:host ::ng-deep .filters p-iconfield, :host ::ng-deep .filters .p-iconfield { display: block; width: 100%; }
+.filter-end { align-items: center; display: flex; gap: var(--space-2); justify-content: flex-end; padding-top: 1.6rem; }
+.filter-separator { background: var(--p-content-border-color); height: 1.75rem; margin: 0 var(--space-1); width: 1px; }
+.export-action { display: inline-flex; }
+:host ::ng-deep .filters .p-select { max-width: 100%; min-width: 0; width: 100%; }
+:host ::ng-deep .filters .p-select-label { min-width: 0; overflow: hidden; }
+.filters .call-option { min-width: 0; }
+:host ::ng-deep .filters .call-option .p-tag { padding: 2px 8px; }
+.filters .call-option > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:host ::ng-deep .export-button.p-button { height: 2.5rem; padding: 0; width: 2.5rem; }
+.search-spinner { animation: search-spin 1s linear infinite; border: 2px solid var(--p-content-border-color); border-radius: 999px; border-top-color: var(--p-primary-color); display: inline-block; height: 14px; width: 14px; }
+@keyframes search-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .search-spinner { animation: none; } }
 input { width: 100%; min-height: 42px; }
 :host ::ng-deep .p-select, :host ::ng-deep .p-datepicker { width: 100%; }
 :host ::ng-deep .p-inputnumber, :host ::ng-deep .p-inputnumber-input { width: 100%; }
@@ -82,6 +98,7 @@ code { white-space: nowrap; font-size: var(--text-small); }
   .page-heading { align-items: stretch; flex-direction: column; }
   .filters, .form-grid { grid-template-columns: minmax(0, 1fr); }
   .filters > * { min-width: 0; }
+  .filter-end { justify-content: space-between; padding-top: 0; }
   .full { grid-column: auto; }
   .comparison-grid, .checks { grid-template-columns: 1fr; }
   .authority-list { grid-template-columns: 1fr; }

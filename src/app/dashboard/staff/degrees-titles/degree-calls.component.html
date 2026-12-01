@@ -9,7 +9,6 @@
     </p-button>
   </div>
 
-  <app-test-mode-banner *ngIf="mailTestMode" area="Grados y Títulos" [recipient]="mailTestRecipient"></app-test-mode-banner>
 
   <p-card styleClass="filter-card">
     <div class="filter-grid">
@@ -21,7 +20,8 @@
           type="text"
           [(ngModel)]="search"
           placeholder="Nombre o número de resolución"
-          (keyup.enter)="loadCalls(1)" />
+          (ngModelChange)="onSearchChange()"
+          (keyup.enter)="searchNow()" />
       </div>
       <div class="field">
         <label for="degree-call-status">Estado</label>
@@ -31,14 +31,12 @@
           [options]="statusOptions"
           optionLabel="label"
           optionValue="value"
-          appendTo="body">
+          appendTo="body"
+          (onChange)="loadCalls(1)">
         </p-select>
       </div>
       <div class="filter-actions">
-        <p-button type="button" label="Buscar" (click)="loadCalls(1)">
-          <ng-template #icon><app-lucide-icon name="search" [size]="16" /></ng-template>
-        </p-button>
-        <p-button type="button" label="Limpiar" severity="secondary" (click)="clearFilters()">
+        <p-button type="button" label="Limpiar" severity="secondary" [text]="true" (click)="clearFilters()">
           <ng-template #icon><app-lucide-icon name="funnel-x" [size]="16" /></ng-template>
         </p-button>
       </div>
@@ -55,6 +53,8 @@
       [lazy]="true"
       [first]="(page - 1) * perPage"
       [rowsPerPageOptions]="[10, 15, 25, 50]"
+      styleClass="calls-table"
+      [scrollable]="true"
       dataKey="id"
       responsiveLayout="scroll"
       (onPage)="onPageChange($event)">
@@ -64,101 +64,86 @@
           <th>Resolución</th>
           <th style="width: 9rem">Estado</th>
           <th style="width: 7rem">Aptos</th>
-          <th style="width: 8rem">Exportaciones</th>
-          <th style="width: 30rem">Acciones</th>
+          <th class="actions-head" pFrozenColumn alignFrozen="right">Acciones</th>
         </tr>
       </ng-template>
 
       <ng-template pTemplate="body" let-call>
         <tr>
-          <td>
+          <td class="cell-name">
             <div class="call-name">
               <strong>{{ call.name }}</strong>
               <small>Creado por {{ call.created_by || 'usuario no disponible' }}</small>
             </div>
           </td>
-          <td>
+          <td class="cell-resolution">
             <div class="resolution">
               <strong>{{ call.resolution_number || 'Pendiente' }}</strong>
               <span>{{ call.resolution_date ? (call.resolution_date | date:'dd/MM/yyyy') : 'Sin fecha' }}</span>
             </div>
           </td>
-          <td>
+          <td class="cell-status">
             <p-tag [value]="call.status.label" [severity]="statusSeverity(call.status.value)"></p-tag>
           </td>
-          <td><strong>{{ call.records_count }}</strong></td>
-          <td>{{ call.exports_count }}</td>
-          <td>
+          <td class="cell-count"><strong>{{ call.records_count }}</strong><span class="count-label"> aptos</span></td>
+          <td class="actions-cell" pFrozenColumn alignFrozen="right">
             <div class="row-actions">
               <p-button
-               
                 type="button"
-               
                 [label]="recordsActionLabel(call)"
                 size="small"
                 severity="secondary"
                 [outlined]="true"
                 [disabled]="!canViewRecords(call)"
-                [title]="call.status.value === 'draft' ? 'Abra la convocatoria para gestionar su padrón' : recordsActionLabel(call)"
+                [pTooltip]="call.status.value === 'draft' ? 'Abra la convocatoria para gestionar su padrón' : ''"
                 (click)="goToRecords(call)">
                 <ng-template #icon><app-lucide-icon name="users" [size]="16" /></ng-template>
-              
               </p-button>
-              <p-button
-                *ngIf="canEdit(call)"
-               
-                type="button"
-               
-                [label]="['closed', 'exported'].includes(call.status.value) ? 'Completar resolución' : 'Editar'"
-                size="small"
-                severity="secondary"
-                [disabled]="actionId === call.id"
-                (click)="openEdit(call)">
-                <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
-              
-              </p-button>
-              <p-button
-                *ngIf="canOpen(call)"
-               
-                type="button"
-               
-                [label]="call.status.value === 'draft' ? 'Abrir' : 'Reabrir'"
-                size="small"
-                [disabled]="actionId === call.id"
-                (click)="openCall(call)">
-                <ng-template #icon><app-lucide-icon name="folder-open" [size]="16" /></ng-template>
-              
-              </p-button>
-              <p-button
-                *ngIf="canClose(call)"
-               
-                type="button"
-               
-                label="Cerrar"
-                size="small"
-                severity="warn"
-                [disabled]="actionId === call.id"
-                (click)="closeCall(call)">
-                <ng-template #icon><app-lucide-icon name="lock" [size]="16" /></ng-template>
-              
-              </p-button>
-              <p-button
-                *ngIf="canAnnul(call)"
-               
-                type="button"
-               
-                label="Anular"
-                size="small"
-                severity="danger"
-                [outlined]="true"
-                [disabled]="actionId === call.id"
-                (click)="annulCall(call)">
-                <ng-template #icon><app-lucide-icon name="ban" [size]="16" /></ng-template>
-              
-              </p-button>
-              <span *ngIf="!canEdit(call) && !canOpen(call) && !canClose(call) && !canAnnul(call)" class="no-actions">
-                Solo consulta
+              @if (canEdit(call)) {
+                <p-button
+                  type="button"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  styleClass="icon-action"
+                  [ariaLabel]="editLabel(call)"
+                  [pTooltip]="editLabel(call)"
+                  tooltipPosition="top"
+                  [disabled]="actionId === call.id"
+                  (click)="openEdit(call)">
+                  <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
+                </p-button>
+              }
+              <span class="export-action" [pTooltip]="exportTooltip(call)" tooltipPosition="top" data-testid="export-action">
+                @if (call.exports_count > 0) {
+                  <p-overlaybadge [value]="call.exports_count" severity="danger" badgeSize="small">
+                    <p-button type="button" size="small" severity="success" [outlined]="true" styleClass="icon-action"
+                              ariaLabel="Exportar a SUNEDU" [disabled]="!!exportBlockedReason(call)" (click)="openExport(call)">
+                      <ng-template #icon><app-lucide-icon name="file-spreadsheet" [size]="16" /></ng-template>
+                    </p-button>
+                  </p-overlaybadge>
+                } @else {
+                  <p-button type="button" size="small" severity="success" [outlined]="true" styleClass="icon-action"
+                            ariaLabel="Exportar a SUNEDU" [disabled]="!!exportBlockedReason(call)" (click)="openExport(call)">
+                    <ng-template #icon><app-lucide-icon name="file-spreadsheet" [size]="16" /></ng-template>
+                  </p-button>
+                }
               </span>
+              @if (hasMoreActions(call)) {
+                <p-button
+                  type="button"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  styleClass="icon-action"
+                  ariaLabel="Más acciones"
+                  pTooltip="Más acciones"
+                  tooltipPosition="top"
+                  [disabled]="actionId === call.id"
+                  (click)="openMoreActions($event, call)">
+                  <ng-template #icon><app-lucide-icon name="ellipsis-vertical" [size]="16" /></ng-template>
+                </p-button>
+              }
             </div>
           </td>
         </tr>
@@ -166,12 +151,15 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6" class="empty-message">No se encontraron convocatorias.</td>
+          <td colspan="5" class="empty-message">No se encontraron convocatorias.</td>
         </tr>
       </ng-template>
     </p-table>
   </p-card>
+  <p-menu #moreMenu [popup]="true" [model]="moreMenuItems" appendTo="body" data-testid="more-menu"></p-menu>
 </div>
+
+<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="exportCallId" (review)="reviewRecord($event)" />
 
 <p-dialog
   [(visible)]="formVisible"

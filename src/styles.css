@@ -442,3 +442,9 @@ label:has(input, textarea, p-select, p-datepicker, p-inputnumber) .p-datepicker 
   .live-fresh, .live-pop, .live-ring, .live-bump { animation: none; }
   .live-fresh { background: color-mix(in srgb, var(--p-green-500) 14%, transparent); }
 }
+
+/* Opción destructiva de un menú emergente (Anular, Eliminar): los menús se dibujan en el body, por eso la regla es global */
+.p-menu .menu-danger .p-menu-item-label,
+.p-menu .menu-danger .p-menu-item-icon {
+  color: var(--p-red-500);
+}

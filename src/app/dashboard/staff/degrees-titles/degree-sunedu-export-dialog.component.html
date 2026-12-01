@@ -1,0 +1,105 @@
+<p-dialog [visible]="visible" (visibleChange)="$event ? null : close()" [modal]="true" [draggable]="false"
+          [style]="{width: 'min(94vw, 38rem)'}" styleClass="sunedu-export-dialog" [dismissableMask]="true">
+  <ng-template #header>
+    <span class="dialog-title"><app-lucide-icon name="file-spreadsheet" [size]="18" />Exportar a SUNEDU</span>
+  </ng-template>
+
+  <div class="sunedu-export" data-testid="sunedu-export">
+    @if (loading()) {
+      <div class="sunedu-export__context">
+        <p-skeleton width="60%" height="1.25rem" /><p-skeleton width="45%" height=".9rem" />
+      </div>
+      <div class="sunedu-export__kpis">
+        @for (item of [1, 2, 3]; track item) { <p-skeleton height="4.5rem" /> }
+      </div>
+      <p-skeleton height="7rem" />
+    } @else if (error()) {
+      <p-message severity="error">
+        <div class="message-with-action">
+          <span>No se pudo revisar la convocatoria. Intente otra vez en unos segundos.</span>
+          <p-button label="Reintentar" size="small" severity="danger" [outlined]="true" (onClick)="load()">
+            <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="16" /></ng-template>
+          </p-button>
+        </div>
+      </p-message>
+    } @else if (check(); as data) {
+      <div class="sunedu-export__context">
+        <strong>{{ data.call.name }}</strong>
+        <span>
+          {{ data.call.resolution_number ? 'Resolución ' + data.call.resolution_number : 'Sin número de resolución' }}
+          {{ data.call.resolution_date ? ('del ' + (data.call.resolution_date | date:'dd/MM/yyyy')) : '' }}
+          · {{ data.call.status.label }}
+        </span>
+      </div>
+
+      <div class="sunedu-export__kpis">
+        <p-card styleClass="kpi"><strong>{{ data.totals.records }}</strong><span>Aptos</span></p-card>
+        <p-card styleClass="kpi kpi--ok"><strong>{{ data.totals.ready }}</strong><span>Listos</span></p-card>
+        <p-card styleClass="kpi" [class.kpi--warn]="data.totals.incomplete > 0"><strong>{{ data.totals.incomplete }}</strong><span>Con datos faltantes</span></p-card>
+      </div>
+
+      @for (reason of otherReasons(data); track reason) {
+        <p-message severity="warn">
+          <ng-template #icon><app-lucide-icon name="triangle-alert" [size]="18" /></ng-template>
+          {{ reason }}
+        </p-message>
+      }
+
+      @if (data.incomplete.length) {
+        <p-message severity="warn">
+          <ng-template #icon><app-lucide-icon name="triangle-alert" [size]="18" /></ng-template>
+          SUNEDU rechaza filas incompletas. Complete {{ data.incomplete.length === 1 ? 'este registro' : 'estos ' + data.incomplete.length + ' registros' }} en el padrón para poder exportar.
+        </p-message>
+        <p-dataview [value]="data.incomplete" styleClass="missing-list" [rows]="50">
+          <ng-template #list let-items>
+            @for (item of items; track item.record_id) {
+              <div class="missing-row">
+                <div>
+                  <strong>{{ item.full_name }}</strong>
+                  <small>{{ item.document_number ? 'DNI ' + item.document_number + ' · ' : '' }}Falta: {{ item.missing.join(', ') }}</small>
+                </div>
+                <p-button label="Completar" size="small" [text]="true" (onClick)="completeRecord(item)"
+                          [ariaLabel]="'Completar los datos de ' + item.full_name" />
+              </div>
+            }
+          </ng-template>
+        </p-dataview>
+      } @else if (data.can_export) {
+        <p-message severity="success">
+          <ng-template #icon><app-lucide-icon name="circle-check" [size]="18" /></ng-template>
+          {{ data.totals.records === 1 ? 'El registro está completo.' : 'Los ' + data.totals.records + ' registros están completos.' }}
+        </p-message>
+      }
+
+      @if (!data.excel_available) {
+        <p-message severity="info">
+          <ng-template #icon><app-lucide-icon name="info" [size]="18" /></ng-template>
+          La descarga del Excel SUNEDU llega en la siguiente entrega. Esta revisión ya muestra qué falta completar.
+        </p-message>
+      }
+
+      @if (data.exports.length) {
+        <div class="sunedu-export__history">
+          <p class="sub">Exportaciones anteriores</p>
+          <p-timeline [value]="data.exports" align="left" styleClass="export-timeline">
+            <ng-template #content let-item>
+              <div class="export-row">
+                <strong>{{ item.generated_at | date:'dd/MM/yyyy HH:mm:ss' }} · {{ item.record_count }} {{ item.record_count === 1 ? 'fila' : 'filas' }}</strong>
+                <small>{{ item.generated_by ? 'Por ' + item.generated_by : 'Usuario no disponible' }}</small>
+              </div>
+            </ng-template>
+          </p-timeline>
+        </div>
+      }
+    }
+  </div>
+
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="close()" />
+    <span [pTooltip]="check()?.excel_available === false ? 'Disponible en la siguiente entrega' : (check()?.blocked_reasons?.join(' ') ?? '')" tooltipPosition="top">
+      <p-button label="Descargar Excel SUNEDU" [disabled]="!check()?.excel_available || !check()?.can_export">
+        <ng-template #icon><app-lucide-icon name="download" [size]="16" /></ng-template>
+      </p-button>
+    </span>
+  </ng-template>
+</p-dialog>
