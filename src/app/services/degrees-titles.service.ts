@@ -460,10 +460,12 @@ export interface DegreeSuneduExportCheck {
   call: {id: number; name: string; resolution_number: string | null; resolution_date: string | null; status: {value: string | null; label: string | null}};
   totals: {records: number; ready: number; incomplete: number};
   incomplete: {record_id: number; full_name: string; document_number: string | null; missing: string[]}[];
-  exports: {id: number; file_name: string; record_count: number; generated_at: string | null; generated_by: string | null}[];
+  exports: {id: number; file_name: string; record_count: number; generated_at: string | null; generated_by: string | null; file_available: boolean}[];
   can_export: boolean;
   blocked_reasons: string[];
   excel_available: boolean;
+  /** Only on the answer to a generation: the history row that was just created. */
+  generated_export_id?: number;
 }
 
 @Injectable({providedIn: 'root'})
@@ -511,6 +513,15 @@ export class DegreesTitlesService {
 
   getSuneduExportCheck(callId: number): Observable<ApiData<DegreeSuneduExportCheck>> {
     return this.http.get<ApiData<DegreeSuneduExportCheck>>(`${this.apiURL}/calls/${callId}/sunedu-export`);
+  }
+
+  /** Generates the SUNEDU Excel of the call (a new history row each time) and answers with the refreshed check. */
+  generateSuneduExport(callId: number): Observable<ApiData<DegreeSuneduExportCheck>> {
+    return this.http.post<ApiData<DegreeSuneduExportCheck>>(`${this.apiURL}/calls/${callId}/sunedu-export`, {});
+  }
+
+  downloadSuneduExport(callId: number, exportId: number): Observable<Blob> {
+    return this.http.get(`${this.apiURL}/calls/${callId}/sunedu-export/${exportId}/download`, {responseType: 'blob'});
   }
 
   getRecordCatalogs(): Observable<{data: {

@@ -71,13 +71,6 @@
         </p-message>
       }
 
-      @if (!data.excel_available) {
-        <p-message severity="info">
-          <ng-template #icon><app-lucide-icon name="info" [size]="18" /></ng-template>
-          La descarga del Excel SUNEDU llega en la siguiente entrega. Esta revisión ya muestra qué falta completar.
-        </p-message>
-      }
-
       @if (data.exports.length) {
         <div class="sunedu-export__history">
           <p class="sub">Exportaciones anteriores</p>
@@ -87,6 +80,11 @@
                 <strong>{{ item.generated_at | date:'dd/MM/yyyy HH:mm:ss' }} · {{ item.record_count }} {{ item.record_count === 1 ? 'fila' : 'filas' }}</strong>
                 <small>{{ item.generated_by ? 'Por ' + item.generated_by : 'Usuario no disponible' }}</small>
               </div>
+              <p-button type="button" [text]="true" size="small" [disabled]="!item.file_available || downloadingId() !== null"
+                        [loading]="downloadingId() === item.id" [pTooltip]="item.file_available ? 'Descargar ' + item.file_name : 'El archivo ya no está en el servidor'"
+                        [ariaLabel]="'Descargar la exportación del ' + (item.generated_at | date:'dd/MM/yyyy HH:mm')" (onClick)="download(item.id)">
+                <ng-template #icon><app-lucide-icon name="download" [size]="16" /></ng-template>
+              </p-button>
             </ng-template>
           </p-timeline>
         </div>
@@ -96,8 +94,9 @@
 
   <ng-template #footer>
     <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="close()" />
-    <span [pTooltip]="check()?.excel_available === false ? 'Disponible en la siguiente entrega' : (check()?.blocked_reasons?.join(' ') ?? '')" tooltipPosition="top">
-      <p-button label="Descargar Excel SUNEDU" [disabled]="!check()?.excel_available || !check()?.can_export">
+    <span [pTooltip]="check()?.can_export ? '' : (check()?.blocked_reasons?.join(' ') ?? '')" tooltipPosition="top">
+      <p-button [label]="check()?.exports?.length ? 'Generar nuevo Excel SUNEDU' : 'Descargar Excel SUNEDU'" [loading]="generating()"
+                [disabled]="!check()?.excel_available || !check()?.can_export" (onClick)="generate()">
         <ng-template #icon><app-lucide-icon name="download" [size]="16" /></ng-template>
       </p-button>
     </span>

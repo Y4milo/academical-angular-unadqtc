@@ -47,6 +47,8 @@
 .sub { font-size: .95rem; font-weight: 600; margin: 0; }
 :host ::ng-deep .export-timeline .p-timeline-event-opposite { display: none; }
 .export-row { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); }
+:host ::ng-deep .export-timeline .p-timeline-event-content { align-items: flex-start; display: flex; gap: var(--space-2); justify-content: space-between; }
+:host ::ng-deep .export-timeline .p-timeline-event-content .p-button { flex: none; }
 
 @media (max-width: 640px) {
   .sunedu-export__kpis { gap: var(--space-2); }

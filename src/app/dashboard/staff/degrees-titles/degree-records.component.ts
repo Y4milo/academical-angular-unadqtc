@@ -236,6 +236,14 @@ export class DegreeRecordsComponent implements OnInit {
     this.searchNow();
   }
 
+  /** After an export the call's status and counter changed: refresh the lists without moving the selected call. */
+  refreshCalls(): void {
+    this.service.getRecordCatalogs().subscribe(response => {
+      this.calls = response.data.open_calls ?? [];
+      this.filterCalls = response.data.all_calls ?? this.calls;
+    });
+  }
+
   loadCatalogs(): void {
     this.service.getRecordCatalogs().subscribe({
       next: response => {

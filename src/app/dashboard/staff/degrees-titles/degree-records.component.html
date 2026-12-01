@@ -730,4 +730,4 @@
   </div>
 </p-dialog>
 
-<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="selectedCallId" (review)="reviewRecord($event)" />
+<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="selectedCallId" (review)="reviewRecord($event)" (exported)="refreshCalls()" />
