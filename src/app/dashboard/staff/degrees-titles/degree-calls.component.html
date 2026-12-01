@@ -159,7 +159,7 @@
   <p-menu #moreMenu [popup]="true" [model]="moreMenuItems" appendTo="body" data-testid="more-menu"></p-menu>
 </div>
 
-<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="exportCallId" (review)="reviewRecord($event)" />
+<app-degree-sunedu-export-dialog [(visible)]="exportVisible" [callId]="exportCallId" (review)="reviewRecord($event)" (exported)="loadCalls(page)" />
 
 <p-dialog
   [(visible)]="formVisible"

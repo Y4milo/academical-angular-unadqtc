@@ -8,6 +8,7 @@ import {MessageModule} from 'primeng/message';
 import {SkeletonModule} from 'primeng/skeleton';
 import {TimelineModule} from 'primeng/timeline';
 import {TooltipModule} from 'primeng/tooltip';
+import {NotificationService} from '../../../services/notification.service';
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
 import {DegreeSuneduExportCheck, DegreesTitlesService} from '../../../services/degrees-titles.service';
 
@@ -33,12 +34,16 @@ export class DegreeSuneduExportDialogComponent implements OnChanges {
   @Output() visibleChange = new EventEmitter<boolean>();
   /** The person chose «Completar» on a record: the parent takes them to that record in the padrón. */
   @Output() review = new EventEmitter<SuneduExportReviewRequest>();
+  /** A new Excel was generated: the call is now exported and its counter went up, so the parent refreshes its list. */
+  @Output() exported = new EventEmitter<void>();
 
   readonly loading = signal(false);
   readonly error = signal(false);
   readonly check = signal<DegreeSuneduExportCheck | null>(null);
+  readonly generating = signal(false);
+  readonly downloadingId = signal<number | null>(null);
 
-  constructor(private service: DegreesTitlesService) {}
+  constructor(private service: DegreesTitlesService, private notifications: NotificationService) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if ((changes['visible'] || changes['callId']) && this.visible && this.callId) {
@@ -59,6 +64,50 @@ export class DegreeSuneduExportDialogComponent implements OnChanges {
       error: () => {
         this.error.set(true);
         this.loading.set(false);
+      },
+    });
+  }
+
+  /** Generates a new file and downloads it right away; the history keeps it for later downloads. */
+  generate(): void {
+    if (!this.callId || this.generating()) return;
+    this.generating.set(true);
+    this.service.generateSuneduExport(this.callId).subscribe({
+      next: response => {
+        const data = response.payload.data;
+        this.check.set(data);
+        this.generating.set(false);
+        this.notifications.notifyApiData(response);
+        this.exported.emit();
+        if (data.generated_export_id) this.download(data.generated_export_id);
+      },
+      error: error => {
+        this.generating.set(false);
+        this.notifications.notifyApiData(error);
+        this.load();
+      },
+    });
+  }
+
+  download(exportId: number): void {
+    const callId = this.callId;
+    const file = this.check()?.exports.find(item => item.id === exportId);
+    if (!callId || this.downloadingId() !== null) return;
+    this.downloadingId.set(exportId);
+    this.service.downloadSuneduExport(callId, exportId).subscribe({
+      next: blob => {
+        this.downloadingId.set(null);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file?.file_name ?? `SUNEDU_${exportId}.xlsx`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.downloadingId.set(null);
+        this.notifications.error('Archivo no disponible', 'No se pudo descargar el archivo. Genere una nueva exportación.');
+        this.load();
       },
     });
   }
