@@ -27,7 +27,7 @@
   align-items: end;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(16rem, 1fr) minmax(12rem, 18rem) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem) auto;
 }
 
 .field {
@@ -59,6 +59,10 @@
 .resolution {
   display: grid;
   gap: .25rem;
+}
+
+.call-name {
+  min-width: 11rem;
 }
 
 .empty-message {
@@ -148,5 +152,92 @@
 @media (max-width: 40rem) {
   .filter-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Acciones de la fila: una con texto y el resto como íconos, en una sola línea */
+.row-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.actions-head,
+.actions-cell {
+  white-space: nowrap;
+  width: 1%;
+}
+
+/* La columna fija necesita su propio fondo para que el contenido que se desplaza no se vea debajo */
+:host ::ng-deep .calls-table td.actions-cell {
+  background: var(--p-datatable-row-background, var(--p-content-background));
+}
+
+:host ::ng-deep .icon-action.p-button {
+  height: 2.25rem;
+  padding: 0;
+  width: 2.25rem;
+}
+
+.export-action {
+  display: inline-flex;
+}
+
+.count-label {
+  display: none;
+}
+
+/* Celular y tableta: cada convocatoria es una tarjeta; la acción principal ocupa el ancho y los íconos quedan a la derecha */
+@media (max-width: 900px) {
+  :host ::ng-deep .calls-table .p-datatable-thead {
+    display: none;
+  }
+
+  :host ::ng-deep .calls-table .p-datatable-tbody > tr {
+    border-bottom: 1px solid var(--p-content-border-color);
+    display: grid;
+    gap: var(--space-2) var(--space-3);
+    grid-template-areas:
+      'name status'
+      'resolution count'
+      'actions actions';
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--space-4);
+  }
+
+  :host ::ng-deep .calls-table .p-datatable-tbody > tr > td {
+    border: 0;
+    padding: 0;
+  }
+
+  :host ::ng-deep .calls-table .p-datatable-tbody > tr > td.empty-message {
+    grid-column: 1 / -1;
+    padding: var(--space-8) 0;
+  }
+
+  .cell-name { grid-area: name; }
+  .cell-status { grid-area: status; justify-self: end; }
+  .cell-resolution { grid-area: resolution; }
+  .cell-count { align-self: end; color: var(--p-text-muted-color); grid-area: count; justify-self: end; }
+  .count-label { display: inline; }
+  .actions-cell { grid-area: actions; position: static !important; width: auto; }
+
+  .resolution {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .row-actions > p-button:first-child {
+    flex: 1;
+  }
+
+  :host ::ng-deep .row-actions > p-button:first-child .p-button {
+    justify-content: center;
+    width: 100%;
+  }
+
+  :host ::ng-deep .icon-action.p-button {
+    height: 2.5rem;
+    width: 2.5rem;
   }
 }

@@ -110,7 +110,8 @@ export const routes: Routes = [
           {path: PATHS.admin.degreesTitles.generalData.path, pathMatch: 'full', redirectTo: '/' + PATHS.degreesTitles.generalData.link},
           {path: PATHS.admin.degreesTitles.calls.path, pathMatch: 'full', redirectTo: '/' + PATHS.degreesTitles.calls.link},
           {path: PATHS.admin.degreesTitles.records.path, pathMatch: 'full', redirectTo: '/' + PATHS.degreesTitles.records.link},
-          {path: PATHS.admin.degreesTitles.exports.path, pathMatch: 'full', redirectTo: '/' + PATHS.degreesTitles.exports.link},
+          // The SUNEDU export lives in each call now: the old page address lands on Convocatorias.
+          {path: PATHS.admin.degreesTitles.exports.path, pathMatch: 'full', redirectTo: '/' + PATHS.degreesTitles.calls.link},
           {path: PATHS.admin.support.requests.path, pathMatch: 'full', redirectTo: '/' + PATHS.support.requests.link},
         ]
       },
@@ -136,11 +137,8 @@ export const routes: Routes = [
             path: PATHS.degreesTitles.records.path,
             loadComponent: () => import('./dashboard/staff/degrees-titles/degree-records.component').then(m => m.DegreeRecordsComponent),
           },
-          {
-            path: PATHS.degreesTitles.exports.path,
-            loadComponent: () => import('./dashboard/staff/degrees-titles/degrees-titles-page.component').then(m => m.DegreesTitlesPageComponent),
-            data: {title: 'Exportaciones SUNEDU'},
-          },
+          // The SUNEDU export lives in each call now: the old page address lands on Convocatorias.
+          {path: PATHS.degreesTitles.exports.path, pathMatch: 'full', redirectTo: PATHS.degreesTitles.calls.path},
         ],
       },
       {

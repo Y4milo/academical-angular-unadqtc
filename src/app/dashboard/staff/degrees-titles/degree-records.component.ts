@@ -1,5 +1,10 @@
 import {HttpErrorResponse} from '@angular/common/http';
-import {Component, OnInit} from '@angular/core';
+import {Component, DestroyRef, OnInit, inject} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {Subject, debounceTime} from 'rxjs';
+import {IconFieldModule} from 'primeng/iconfield';
+import {InputIconModule} from 'primeng/inputicon';
+import {OverlayBadgeModule} from 'primeng/overlaybadge';
 import {ActivatedRoute} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {DatePipe, NgFor, NgIf} from '@angular/common';
@@ -40,7 +45,6 @@ import {
   StaleSnapshotWarning,
 } from '../../../services/degrees-titles.service';
 import {NotificationService} from '../../../services/notification.service';
-import {TestModeBannerComponent} from '../../../core/components/test-mode-banner.component';
 import {changeValue, fieldLabel, snapshotLabel, snapshotSeverity} from './degree-general-data.util';
 import {
   coreCandidateAcademicLine,
@@ -54,13 +58,14 @@ import {
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
 import {lucideClass} from '../../../core/utils/lucide-icon.util';
 import {LucideClassPipe} from '../../../core/pipes/lucide-class.pipe';
+import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './degree-sunedu-export-dialog.component';
 
 @Component({
   selector: 'app-degree-records',
   standalone: true,
   imports: [LucideClassPipe, AppLucideIconComponent, 
     FormsModule, DatePipe, NgFor, NgIf, ButtonModule, CheckboxModule, DialogModule, TableModule, TagModule, TooltipModule,
-    InputTextModule, Select, DatePicker, ListboxModule, ConfirmDialogModule, InputNumberModule, FieldsetModule, MessageModule, ProgressBarModule, TestModeBannerComponent,
+    InputTextModule, Select, DatePicker, ListboxModule, ConfirmDialogModule, InputNumberModule, FieldsetModule, MessageModule, ProgressBarModule, IconFieldModule, InputIconModule, OverlayBadgeModule, DegreeSuneduExportDialogComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './degree-records.component.html',
@@ -126,8 +131,6 @@ export class DegreeRecordsComponent implements OnInit {
   campuses: DegreeCatalogOption[] = [];
   academicTree: DegreeAcademicFaculty[] = [];
   suneduSchemaVersion = '';
-  mailTestMode = false;
-  mailTestRecipient: string | null = null;
   diplomaDefaults = {university_name: '', institution_code: '', authorities: [] as {name: string; role: string; short_role?: string}[]};
   students: DegreeStudentCandidate[] = [];
   coreCandidates: CoreAcademicStudentCandidate[] = [];
@@ -135,6 +138,12 @@ export class DegreeRecordsComponent implements OnInit {
   selectedStudent: DegreeStudentCandidate | null = null;
   selectedCallId: number | null = null;
   search = '';
+  /** The padrón filters while the person types; `searchPending` shows the small spinner only for a typed search. */
+  searchPending = false;
+  exportVisible = false;
+  private readonly searchChanges = new Subject<void>();
+  private requestSeq = 0;
+  private readonly destroyRef = inject(DestroyRef);
   studentSearch = '';
   page = 1;
   perPage = 15;
@@ -190,7 +199,41 @@ export class DegreeRecordsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.search = this.route.snapshot.queryParamMap.get('search') ?? '';
+    this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadRecords(1));
     this.loadCatalogs();
+  }
+
+  onSearchChange(): void {
+    this.searchPending = true;
+    this.searchChanges.next();
+  }
+
+  /** Enter (a barcode reader ends with it) searches at once instead of waiting for the pause. */
+  searchNow(): void {
+    this.searchPending = true;
+    this.loadRecords(1);
+  }
+
+  get selectedCallExports(): number {
+    return this.filterCalls.find(call => call.id === this.selectedCallId)?.exports_count ?? 0;
+  }
+
+  exportTooltip(): string {
+    if (!this.selectedCallId) return 'Elija una convocatoria para exportar';
+    const name = this.filterCalls.find(call => call.id === this.selectedCallId)?.name;
+    return name ? `Exportar a SUNEDU · ${name}` : 'Exportar a SUNEDU';
+  }
+
+  openExport(): void {
+    if (this.selectedCallId) this.exportVisible = true;
+  }
+
+  /** «Completar» in the export dialog: this padrón, filtered by that person. */
+  reviewRecord(request: SuneduExportReviewRequest): void {
+    this.selectedCallId = request.callId;
+    this.search = request.search;
+    this.searchNow();
   }
 
   loadCatalogs(): void {
@@ -210,8 +253,6 @@ export class DegreeRecordsComponent implements OnInit {
         this.campuses = response.data.campuses ?? [];
         this.academicTree = response.data.academic_tree ?? [];
         this.suneduSchemaVersion = response.data.sunedu_schema?.version ?? '';
-        this.mailTestMode = response.data.mail_delivery?.test_mode ?? false;
-        this.mailTestRecipient = response.data.mail_delivery?.test_recipient ?? null;
         this.diplomaDefaults = response.data.diploma_defaults ?? this.diplomaDefaults;
         this.loadRecords(1);
       },
@@ -224,16 +265,21 @@ export class DegreeRecordsComponent implements OnInit {
 
   loadRecords(page = 1): void {
     this.loading = true;
+    const seq = ++this.requestSeq;
     this.service.listRecords({call_id: this.selectedCallId, search: this.search.trim(), page, per_page: this.perPage})
       .subscribe({
         next: response => {
+          if (seq !== this.requestSeq) return;
           this.loading = false;
+          this.searchPending = false;
           this.records = response.data ?? [];
           this.total = response.meta?.total ?? 0;
           this.page = response.meta?.current_page ?? page;
         },
         error: error => {
+          if (seq !== this.requestSeq) return;
           this.loading = false;
+          this.searchPending = false;
           this.notifications.notifyApiData(error);
         },
       });

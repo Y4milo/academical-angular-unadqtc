@@ -1,0 +1,56 @@
+.dialog-title { align-items: center; display: inline-flex; font-size: 1.125rem; font-weight: 600; gap: var(--space-2); }
+
+.sunedu-export { display: grid; gap: var(--space-4); }
+
+.sunedu-export__context {
+  background: var(--p-content-hover-background);
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 8px;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+.sunedu-export__context strong { font-size: 1rem; }
+.sunedu-export__context span { color: var(--p-text-muted-color); font-size: .8rem; }
+
+.sunedu-export__kpis { display: grid; gap: var(--space-3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:host ::ng-deep .kpi.p-card { border: 1px solid var(--p-content-border-color); border-radius: 8px; box-shadow: none; }
+:host ::ng-deep .kpi .p-card-body { padding: var(--space-3) var(--space-4); }
+:host ::ng-deep .kpi .p-card-content { display: grid; gap: var(--space-1); }
+:host ::ng-deep .kpi strong { font-size: 1.5rem; line-height: 1.2; }
+:host ::ng-deep .kpi span { color: var(--p-text-muted-color); font-size: .8rem; }
+:host ::ng-deep .kpi--ok strong { color: var(--text-success, var(--p-green-500)); }
+:host ::ng-deep .kpi--warn strong { color: var(--text-warning, var(--p-orange-500)); }
+
+.message-with-action { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; width: 100%; }
+
+:host ::ng-deep .missing-list .p-dataview-content {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 8px;
+  max-height: 16rem;
+  overflow: auto;
+}
+.missing-row {
+  align-items: center;
+  border-bottom: 1px solid var(--p-content-border-color);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+}
+.missing-row:last-child { border-bottom: 0; }
+.missing-row > div { display: grid; gap: var(--space-1); min-width: 0; }
+.missing-row small,
+.export-row small { color: var(--p-text-muted-color); font-size: .8rem; }
+
+.sunedu-export__history { display: grid; gap: var(--space-2); }
+.sub { font-size: .95rem; font-weight: 600; margin: 0; }
+:host ::ng-deep .export-timeline .p-timeline-event-opposite { display: none; }
+.export-row { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); }
+
+@media (max-width: 640px) {
+  .sunedu-export__kpis { gap: var(--space-2); }
+  :host ::ng-deep .kpi .p-card-body { padding: var(--space-2) var(--space-3); }
+  :host ::ng-deep .kpi strong { font-size: 1.25rem; }
+  .missing-row { align-items: flex-start; flex-direction: column; gap: var(--space-2); }
+}
