@@ -72,3 +72,30 @@ export function institutionalIdentityDisplayStatus(
 
   return status;
 }
+
+/** A professional title is always obtained by thesis defence; the server forces the same value on save. */
+export const TITLE_OBTAINMENT_MODALITY = 'SUSTENTACIÓN DE TESIS';
+
+/** The university's options for a bachelor degree (fallback when the server catalog does not arrive). */
+export const BACHELOR_OBTAINMENT_MODALITIES = [
+  'AUTOMÁTICO',
+  'CURSO DE TRABAJO DE INVESTIGACIÓN - X',
+  'TRABAJO DE INVESTIGACIÓN',
+  'SUSTENTACIÓN DE TESIS',
+  'TRABAJO DE SUFICIENCIA PROFESIONAL',
+  'TRABAJO ACADÉMICO',
+];
+
+/** Options to offer: the catalog labels upper-cased, plus an older value the record already has so the select can show it. */
+export function obtainmentModalityOptions(catalogLabels: (string | undefined)[], current: string | null): string[] {
+  const fromCatalog = catalogLabels.map(label => (label ?? '').trim().toUpperCase()).filter(Boolean);
+  const options = fromCatalog.length ? fromCatalog : [...BACHELOR_OBTAINMENT_MODALITIES];
+  const saved = (current ?? '').trim().toUpperCase();
+  return saved && !options.includes(saved) ? [...options, saved] : options;
+}
+
+/** The value the form holds after the degree type changes: fixed for a title, cleared when leaving a title for a bachelor degree. */
+export function obtainmentModalityForType(degreeTypeValue: string | null | undefined, current: string | null): string | null {
+  if (degreeTypeValue === 'professional_title') return TITLE_OBTAINMENT_MODALITY;
+  return current === TITLE_OBTAINMENT_MODALITY ? null : current;
+}

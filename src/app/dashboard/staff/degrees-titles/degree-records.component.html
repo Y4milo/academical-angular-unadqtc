@@ -538,6 +538,17 @@
       <p-select [(ngModel)]="form.diploma_issue_type_id" [options]="issueTypes" optionLabel="label" optionValue="id"
                 placeholder="Seleccione" [showClear]="true" appendTo="body"></p-select>
     </label>
+    <label *ngIf="isProfessionalTitle; else bachelorModality"><span>Modalidad de obtención <b>*</b></span><small>Fija por ser título profesional</small>
+      <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
+        <input pInputText [value]="titleObtainmentModality" readonly>
+      </span>
+    </label>
+    <ng-template #bachelorModality>
+      <label><span>Modalidad de obtención <b>*</b></span>
+        <p-select [(ngModel)]="form.sunedu_data['MOD_OBT']" [options]="modalityOptions"
+                  placeholder="Seleccione la modalidad" appendTo="body"></p-select>
+      </label>
+    </ng-template>
     <label><span>Resolución de otorgamiento <b>*</b></span><input pInputText [(ngModel)]="form.resolution_number"></label>
     <label><span>Fecha de la resolución de otorgamiento <b>*</b></span><p-datepicker [(ngModel)]="form.resolution_date" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
     <label><span>Número de diploma <b>*</b></span><input pInputText [(ngModel)]="form.diploma_number"></label>
