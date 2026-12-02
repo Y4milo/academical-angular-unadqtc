@@ -66,6 +66,73 @@
     </div>
   </div>
 
+  @if (summary && selectedCallId) {
+    <section class="summary" aria-label="Resumen de la convocatoria" data-testid="records-summary">
+      <article class="summary-card">
+        <header><app-lucide-icon name="users" [size]="16" /><span>Aptos</span></header>
+        <div class="summary-figure"><strong>{{ summary.total }}</strong><small>en la convocatoria</small></div>
+        <div class="summary-chips">
+          <button type="button" class="summary-chip" [class.active]="isCardFilterActive('degree_type', 'professional_title')"
+                  [disabled]="!summary.by_type.professional_title" (click)="applyCardFilter('degree_type', 'professional_title')">
+            {{ summary.by_type.professional_title }} {{ summary.by_type.professional_title === 1 ? 'título' : 'títulos' }}</button>
+          <button type="button" class="summary-chip" [class.active]="isCardFilterActive('degree_type', 'bachelor')"
+                  [disabled]="!summary.by_type.bachelor" (click)="applyCardFilter('degree_type', 'bachelor')">
+            {{ summary.by_type.bachelor }} {{ summary.by_type.bachelor === 1 ? 'bachiller' : 'bachilleres' }}</button>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <header><app-lucide-icon name="file-text" [size]="16" /><span>Formulario étnico</span></header>
+        <div class="summary-figure"><strong>{{ summary.ethnicity.received }}</strong><small>de {{ summary.total }} recibidos</small></div>
+        <p-progressbar [value]="summaryPercent(summary.ethnicity.received, summary.total)" [showValue]="false" styleClass="summary-bar"></p-progressbar>
+        <button type="button" class="summary-link warn" [class.active]="isCardFilterActive('ethnicity', 'pending')"
+                [disabled]="!summary.ethnicity.pending" (click)="applyCardFilter('ethnicity', 'pending')">
+          {{ summary.ethnicity.pending }} {{ summary.ethnicity.pending === 1 ? 'pendiente' : 'pendientes' }} de responder</button>
+      </article>
+
+      <article class="summary-card">
+        <header><app-lucide-icon name="mail" [size]="16" /><span>Cuenta institucional</span></header>
+        <div class="summary-figure"><strong>{{ summary.identity.verified }}</strong><small>de {{ summary.total }} verificadas</small></div>
+        <p-progressbar [value]="summaryPercent(summary.identity.verified, summary.total)" [showValue]="false" styleClass="summary-bar"></p-progressbar>
+        <div class="summary-links">
+          <button type="button" class="summary-link danger" [class.active]="isCardFilterActive('identity', 'not_found')"
+                  [disabled]="!summary.identity.not_found" (click)="applyCardFilter('identity', 'not_found')">
+            {{ summary.identity.not_found }} no {{ summary.identity.not_found === 1 ? 'encontrada' : 'encontradas' }}</button>
+          @if (summary.identity.other) {
+            <button type="button" class="summary-link warn" [class.active]="isCardFilterActive('identity', 'other')"
+                    (click)="applyCardFilter('identity', 'other')">{{ summary.identity.other }} sin verificar</button>
+          }
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <header><app-lucide-icon name="circle-check" [size]="16" /><span>Datos completos</span></header>
+        <div class="summary-figure"><strong>{{ summary.complete.complete }}</strong><small>de {{ summary.total }} listos</small></div>
+        <p-progressbar [value]="summaryPercent(summary.complete.complete, summary.total)" [showValue]="false" styleClass="summary-bar"></p-progressbar>
+        @if (summary.complete.incomplete) {
+          <button type="button" class="summary-link danger" [class.active]="isCardFilterActive('complete', 'no')"
+                  (click)="applyCardFilter('complete', 'no')">
+            {{ summary.complete.incomplete }} {{ summary.complete.incomplete === 1 ? 'incompleto' : 'incompletos' }}</button>
+        } @else {
+          <span class="summary-note">Todos pueden imprimirse y exportarse</span>
+        }
+      </article>
+
+      <div class="summary-careers">
+        <span class="summary-careers-title">Por carrera</span>
+        @for (career of summary.careers; track career.label) {
+          <button type="button" class="summary-chip" [class.active]="isCardFilterActive('career', career.label)"
+                  (click)="applyCardFilter('career', career.label)">{{ career.label }} · {{ career.count }}</button>
+        }
+        @if (hasCardFilter) {
+          <span class="summary-hint">Mostrando solo lo que coincide · <button type="button" class="summary-link" (click)="clearCardFilter()">Quitar filtro</button></span>
+        } @else {
+          <span class="summary-hint">Pulsa un dato para filtrar la tabla</span>
+        }
+      </div>
+    </section>
+  }
+
   <div class="bulk-actions" *ngIf="selectedRecords.length">
     <span><strong>{{ selectedRecords.length }}</strong> registros seleccionados</span>
     <small *ngIf="selectedRecords.length > bulkLimit('ethnicity-email')" class="form-field__error" role="status">

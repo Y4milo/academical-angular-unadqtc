@@ -11,7 +11,9 @@ import {
   obtainmentModalityOptions,
   resolveDegreeDenomination,
   resolvedGenderLabel,
+  summaryPercent,
   TITLE_OBTAINMENT_MODALITY,
+  toggleCardFilter,
 } from './degree-diploma.utils';
 import {DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
@@ -171,5 +173,22 @@ describe('identity check wording', () => {
     expect(noCoreAccount).toContain('Core todavía no registra una cuenta');
     const coreDown = identityNotFoundNote({institutional_email: '05070994@unadqtc.edu.pe', institutional_email_source: 'academic_code', core: {consulted: false, email: null, consulted_at: null}});
     expect(coreDown).toContain('No se pudo consultar a Core');
+  });
+});
+
+describe('padrón summary', () => {
+  it('turns counts into whole percentages and never divides by zero', () => {
+    expect(summaryPercent(1, 8)).toBe(13);
+    expect(summaryPercent(5, 8)).toBe(63);
+    expect(summaryPercent(8, 8)).toBe(100);
+    expect(summaryPercent(0, 0)).toBe(0);
+  });
+
+  it('applies a card filter, replaces one of the same kind and lifts it when pressed again', () => {
+    const pending = toggleCardFilter({}, 'ethnicity', 'pending');
+    expect(pending).toEqual({ethnicity: 'pending'});
+    expect(toggleCardFilter(pending, 'identity', 'not_found')).toEqual({ethnicity: 'pending', identity: 'not_found'});
+    expect(toggleCardFilter(pending, 'ethnicity', 'received')).toEqual({ethnicity: 'received'});
+    expect(toggleCardFilter(pending, 'ethnicity', 'pending')).toEqual({});
   });
 });

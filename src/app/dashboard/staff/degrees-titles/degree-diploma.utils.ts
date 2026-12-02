@@ -1,4 +1,4 @@
-import {CoreAcademicStudentCandidate, InstitutionalIdentityLookup, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
+import {CoreAcademicStudentCandidate, DegreeRecordCardFilter, InstitutionalIdentityLookup, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
 export function resolveDegreeDenomination(
   denomination: DegreeAcademicDenomination | null,
@@ -122,4 +122,22 @@ export function identityNotFoundNote(lookup: Pick<InstitutionalIdentityLookup, '
       + 'pida a la OTI que la cree o la entregue en Core y vuelva a revisar.';
   }
   return 'No se pudo consultar a Core en este momento; se buscó con los datos guardados. Vuelva a intentarlo en unos minutos.';
+}
+
+/** Share of `part` in `total` as a whole percentage for a progress bar (0 when there is nothing to count). */
+export function summaryPercent(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 100) : 0;
+}
+
+/** Pressing the same summary figure again lifts its filter; pressing another one of the same kind replaces it. */
+export function toggleCardFilter<K extends keyof DegreeRecordCardFilter>(
+  current: DegreeRecordCardFilter,
+  key: K,
+  value: NonNullable<DegreeRecordCardFilter[K]>,
+): DegreeRecordCardFilter {
+  if (current[key] === value) {
+    const {[key]: _removed, ...rest} = current;
+    return rest;
+  }
+  return {...current, [key]: value};
 }
