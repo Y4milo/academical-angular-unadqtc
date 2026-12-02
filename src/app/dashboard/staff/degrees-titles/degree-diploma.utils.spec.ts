@@ -1,11 +1,15 @@
 import {
+  BACHELOR_OBTAINMENT_MODALITIES,
   coreCandidateAcademicLine,
   coreCandidateDocumentLine,
   denominationForDegreeType,
   institutionalIdentityDisplayStatus,
   isProfileGenderResolved,
+  obtainmentModalityForType,
+  obtainmentModalityOptions,
   resolveDegreeDenomination,
   resolvedGenderLabel,
+  TITLE_OBTAINMENT_MODALITY,
 } from './degree-diploma.utils';
 import {DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
@@ -133,4 +137,20 @@ describe('institutionalIdentityDisplayStatus', () => {
 
   it('defaults to pending when no institutional_email data is present yet', () =>
     expect(institutionalIdentityDisplayStatus(null)).toBe('pending'));
+});
+
+describe('obtainment modality', () => {
+  it('is fixed to thesis defence for a professional title and cleared when going back to a bachelor degree', () => {
+    expect(obtainmentModalityForType('professional_title', null)).toBe(TITLE_OBTAINMENT_MODALITY);
+    expect(obtainmentModalityForType('professional_title', 'AUTOMÁTICO')).toBe(TITLE_OBTAINMENT_MODALITY);
+    expect(obtainmentModalityForType('bachelor', TITLE_OBTAINMENT_MODALITY)).toBeNull();
+    expect(obtainmentModalityForType('bachelor', 'TRABAJO ACADÉMICO')).toBe('TRABAJO ACADÉMICO');
+  });
+
+  it('offers the six university options and keeps an older saved value selectable', () => {
+    expect(obtainmentModalityOptions([], null)).toEqual(BACHELOR_OBTAINMENT_MODALITIES);
+    expect(BACHELOR_OBTAINMENT_MODALITIES.length).toBe(6);
+    expect(obtainmentModalityOptions(['Automático', 'Trabajo académico'], null)).toEqual(['AUTOMÁTICO', 'TRABAJO ACADÉMICO']);
+    expect(obtainmentModalityOptions(['Automático'], 'curso de trabajo de investigación')).toEqual(['AUTOMÁTICO', 'CURSO DE TRABAJO DE INVESTIGACIÓN']);
+  });
 });

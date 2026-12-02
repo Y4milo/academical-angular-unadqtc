@@ -52,7 +52,10 @@ import {
   denominationForDegreeType,
   institutionalIdentityDisplayStatus,
   isProfileGenderResolved,
+  obtainmentModalityForType,
+  obtainmentModalityOptions,
   resolveDegreeDenomination,
+  TITLE_OBTAINMENT_MODALITY,
   resolvedGenderLabel,
 } from './degree-diploma.utils';
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
@@ -126,6 +129,8 @@ export class DegreeRecordsComponent implements OnInit {
   filterCalls: DegreeCatalogOption[] = [];
   degreeTypes: DegreeCatalogOption[] = [];
   issueTypes: DegreeCatalogOption[] = [];
+  obtainmentModalityLabels: string[] = [];
+  readonly titleObtainmentModality = TITLE_OBTAINMENT_MODALITY;
   idTypes: DegreeCatalogOption[] = [];
   catalogGenders: DegreeCatalogOption[] = [];
   campuses: DegreeCatalogOption[] = [];
@@ -256,6 +261,7 @@ export class DegreeRecordsComponent implements OnInit {
         this.degreeTypes = (response.data.degree_types ?? [])
           .filter(type => ['bachelor', 'professional_title'].includes(type.value ?? ''));
         this.issueTypes = response.data.diploma_issue_types ?? [];
+        this.obtainmentModalityLabels = (response.data.degree_obtainment_modalities ?? []).map(option => option.label ?? '');
         this.idTypes = response.data.id_types ?? [];
         this.catalogGenders = response.data.genders ?? [];
         this.campuses = response.data.campuses ?? [];
@@ -826,6 +832,19 @@ export class DegreeRecordsComponent implements OnInit {
 
   onDegreeTypeChange(): void {
     this.syncDenomination();
+    this.form.sunedu_data['MOD_OBT'] = obtainmentModalityForType(this.selectedDegreeTypeValue, this.form.sunedu_data['MOD_OBT'] ?? null);
+  }
+
+  get selectedDegreeTypeValue(): string | null {
+    return this.degreeTypes.find(option => option.id === this.form.degree_type_id)?.value ?? null;
+  }
+
+  get isProfessionalTitle(): boolean {
+    return this.selectedDegreeTypeValue === 'professional_title';
+  }
+
+  get modalityOptions(): string[] {
+    return obtainmentModalityOptions(this.obtainmentModalityLabels, this.form.sunedu_data['MOD_OBT'] ?? null);
   }
 
   private applyDefaultProgram(): void {
@@ -850,6 +869,9 @@ export class DegreeRecordsComponent implements OnInit {
     if (!this.form.degree_type_id || !this.form.diploma_issue_type_id || !this.form.faculty_id || !this.form.professional_career_id
       || !this.form.degree_denomination_id || (this.requiresSpecialty && !this.form.degree_program_id)) {
       problems.push('Seleccione una combinación válida de facultad, carrera, grado, tipo de emisión y especialidad.');
+    }
+    if (this.form.degree_type_id && !this.isProfessionalTitle && !this.form.sunedu_data['MOD_OBT']) {
+      problems.push('Seleccione la modalidad de obtención.');
     }
     if (this.isDuplicateDiploma && missing(['RESO_NUM_DUP_NUE', 'RESO_FEC_DUP_NUE', 'DIPL_FEC_DUP_NUE'])) {
       problems.push('Complete la resolución y las fechas del diploma duplicado.');
@@ -1145,6 +1167,7 @@ export class DegreeRecordsComponent implements OnInit {
       const value = data[field.key] ?? null;
       result[field.key] = field.type === 'date' && typeof value === 'string' ? this.parseDate(value) : value;
     });
+    result['MOD_OBT'] = data['MOD_OBT'] ?? null;
     return result;
   }
 
@@ -1158,6 +1181,7 @@ export class DegreeRecordsComponent implements OnInit {
       const value = data?.[field.key] ?? null;
       result[field.key] = field.type === 'date' ? this.formatDate(value) : value;
     });
+    result['MOD_OBT'] = data?.['MOD_OBT'] ?? null;
     return result;
   }
 
