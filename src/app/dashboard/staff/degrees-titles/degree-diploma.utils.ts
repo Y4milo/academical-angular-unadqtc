@@ -1,4 +1,4 @@
-import {CoreAcademicStudentCandidate, DegreeRecordCardFilter, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
+import {CoreAcademicStudentCandidate, DegreeRecordCardFilter, InstitutionalIdentityLookup, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
 export function resolveDegreeDenomination(
   denomination: DegreeAcademicDenomination | null,
@@ -98,6 +98,30 @@ export function obtainmentModalityOptions(catalogLabels: (string | undefined)[],
 export function obtainmentModalityForType(degreeTypeValue: string | null | undefined, current: string | null): string | null {
   if (degreeTypeValue === 'professional_title') return TITLE_OBTAINMENT_MODALITY;
   return current === TITLE_OBTAINMENT_MODALITY ? null : current;
+}
+
+/** Where the searched address came from, in the words the screen uses. */
+export function identitySourceLabel(source: string | undefined): string {
+  return ({
+    core: 'Correo registrado en Core',
+    academic_code: 'Generado con el código (Core no tiene correo)',
+    generated_candidate: 'Generado con el código',
+    legacy_email: 'Correo guardado del estudiante',
+    student: 'Correo guardado del estudiante',
+  } as Record<string, string>)[source ?? ''] ?? 'Dato guardado';
+}
+
+/** The explanation shown under a "no encontrada" result: it says which address was tried and what Core knows. */
+export function identityNotFoundNote(lookup: Pick<InstitutionalIdentityLookup, 'institutional_email' | 'institutional_email_source' | 'core'>): string {
+  const email = lookup.institutional_email ?? '';
+  if (lookup.institutional_email_source === 'core') {
+    return `Core registra el correo ${email}, pero no existe en Microsoft 365. Avise a la OTI para que lo cree o lo corrija.`;
+  }
+  if (lookup.core?.consulted) {
+    return 'Core todavía no registra una cuenta para este estudiante. Se buscó la dirección generada con el código; '
+      + 'pida a la OTI que la cree o la entregue en Core y vuelva a revisar.';
+  }
+  return 'No se pudo consultar a Core en este momento; se buscó con los datos guardados. Vuelva a intentarlo en unos minutos.';
 }
 
 /** Share of `part` in `total` as a whole percentage for a progress bar (0 when there is nothing to count). */

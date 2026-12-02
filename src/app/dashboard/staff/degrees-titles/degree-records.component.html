@@ -763,8 +763,14 @@
       <span *ngIf="identityLookup.comparison">Coincidencia {{ identityLookup.comparison.score }}%</span>
     </div>
 
-    <p-message *ngIf="identityLookup.status === 'not_found'" severity="warn"
-               text="No se encontró una cuenta con el código académico en Microsoft 365."></p-message>
+    <div *ngIf="identityLookup.institutional_email" class="identity-source" data-testid="identity-source">
+      <span><small>Correo buscado</small><strong>{{ identityLookup.institutional_email }}</strong></span>
+      <span><small>De dónde salió</small><strong>{{ identitySourceLabel(identityLookup.institutional_email_source) }}</strong></span>
+      <span *ngIf="identityLookup.core"><small>Consulta a Core</small>
+        <strong>{{ identityLookup.core.consulted ? (identityLookup.core.consulted_at | date:'dd/MM/yyyy, HH:mm') : 'No disponible ahora' }}</strong></span>
+    </div>
+
+    <p-message *ngIf="identityLookup.status === 'not_found'" severity="warn" [text]="identityNotFoundNote(identityLookup)"></p-message>
 
     <div *ngIf="identityLookup.microsoft" class="comparison-grid">
       <section><h3>Academical</h3><strong>{{ identityLookup.academical?.full_name }}</strong>
@@ -778,7 +784,7 @@
     </div>
 
     <div *ngIf="identityLookup.comparison" class="checks">
-      <span><i [class]="identityLookup.comparison.checks.code ? ('circle-check' | lucideClass) + ' ok' : ('circle-x' | lucideClass) + ' bad'"></i>Código académico</span>
+      <span><i [class]="identityLookup.comparison.checks.code ? ('circle-check' | lucideClass) + ' ok' : ('circle-x' | lucideClass) + ' bad'"></i>{{ identityLookup.comparison.checks.linked_by === 'core_email' ? 'Correo entregado por Core' : 'Código académico' }}</span>
       <span><i [class]="identityLookup.comparison.checks.at_least_one_name ? ('circle-check' | lucideClass) + ' ok' : ('circle-x' | lucideClass) + ' bad'"></i>Al menos un nombre</span>
       <span><i [class]="identityLookup.comparison.checks.father_last_name ? ('circle-check' | lucideClass) + ' ok' : ('circle-x' | lucideClass) + ' bad'"></i>Primer apellido</span>
       <span><i [class]="identityLookup.comparison.checks.mother_last_name ? ('circle-check' | lucideClass) + ' ok' : ('info' | lucideClass) + ' warn'"></i>Segundo apellido</span>
@@ -787,6 +793,11 @@
   </div>
   <ng-template pTemplate="footer">
     <button pButton type="button" label="Cerrar" severity="secondary" [text]="true" (click)="identityDialogVisible = false"></button>
+    <p-button *ngIf="identityLookup && !['verified', 'confirmed'].includes(identityLookup.status ?? '')" type="button"
+            label="Actualizar desde Core y revisar" severity="secondary" [outlined]="true"
+            [loading]="checkingIdentityId === identityRecord?.id" (click)="recheckInstitutionalIdentity()">
+      <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="16" /></ng-template>
+    </p-button>
     <p-button *ngIf="identityLookup?.comparison?.status === 'probable'" type="button" label="Confirmar vinculación"
             [loading]="confirmingIdentity" (click)="confirmInstitutionalIdentity()">
       <ng-template #icon><app-lucide-icon name="check" [size]="16" /></ng-template>
