@@ -1,4 +1,4 @@
-import {CoreAcademicStudentCandidate, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
+import {CoreAcademicStudentCandidate, DegreeRecordCardFilter, DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
 export function resolveDegreeDenomination(
   denomination: DegreeAcademicDenomination | null,
@@ -98,4 +98,22 @@ export function obtainmentModalityOptions(catalogLabels: (string | undefined)[],
 export function obtainmentModalityForType(degreeTypeValue: string | null | undefined, current: string | null): string | null {
   if (degreeTypeValue === 'professional_title') return TITLE_OBTAINMENT_MODALITY;
   return current === TITLE_OBTAINMENT_MODALITY ? null : current;
+}
+
+/** Share of `part` in `total` as a whole percentage for a progress bar (0 when there is nothing to count). */
+export function summaryPercent(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 100) : 0;
+}
+
+/** Pressing the same summary figure again lifts its filter; pressing another one of the same kind replaces it. */
+export function toggleCardFilter<K extends keyof DegreeRecordCardFilter>(
+  current: DegreeRecordCardFilter,
+  key: K,
+  value: NonNullable<DegreeRecordCardFilter[K]>,
+): DegreeRecordCardFilter {
+  if (current[key] === value) {
+    const {[key]: _removed, ...rest} = current;
+    return rest;
+  }
+  return {...current, [key]: value};
 }

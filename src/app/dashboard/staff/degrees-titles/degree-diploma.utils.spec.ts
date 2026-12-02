@@ -9,7 +9,9 @@ import {
   obtainmentModalityOptions,
   resolveDegreeDenomination,
   resolvedGenderLabel,
+  summaryPercent,
   TITLE_OBTAINMENT_MODALITY,
+  toggleCardFilter,
 } from './degree-diploma.utils';
 import {DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
@@ -152,5 +154,22 @@ describe('obtainment modality', () => {
     expect(BACHELOR_OBTAINMENT_MODALITIES.length).toBe(6);
     expect(obtainmentModalityOptions(['Automático', 'Trabajo académico'], null)).toEqual(['AUTOMÁTICO', 'TRABAJO ACADÉMICO']);
     expect(obtainmentModalityOptions(['Automático'], 'curso de trabajo de investigación')).toEqual(['AUTOMÁTICO', 'CURSO DE TRABAJO DE INVESTIGACIÓN']);
+  });
+});
+
+describe('padrón summary', () => {
+  it('turns counts into whole percentages and never divides by zero', () => {
+    expect(summaryPercent(1, 8)).toBe(13);
+    expect(summaryPercent(5, 8)).toBe(63);
+    expect(summaryPercent(8, 8)).toBe(100);
+    expect(summaryPercent(0, 0)).toBe(0);
+  });
+
+  it('applies a card filter, replaces one of the same kind and lifts it when pressed again', () => {
+    const pending = toggleCardFilter({}, 'ethnicity', 'pending');
+    expect(pending).toEqual({ethnicity: 'pending'});
+    expect(toggleCardFilter(pending, 'identity', 'not_found')).toEqual({ethnicity: 'pending', identity: 'not_found'});
+    expect(toggleCardFilter(pending, 'ethnicity', 'received')).toEqual({ethnicity: 'received'});
+    expect(toggleCardFilter(pending, 'ethnicity', 'pending')).toEqual({});
   });
 });

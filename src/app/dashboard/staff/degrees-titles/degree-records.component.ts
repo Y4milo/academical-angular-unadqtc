@@ -43,6 +43,8 @@ import {
   InstitutionalIdentityLookup,
   DegreesTitlesService,
   StaleSnapshotWarning,
+  DegreeRecordCardFilter,
+  DegreeRecordsSummary,
 } from '../../../services/degrees-titles.service';
 import {NotificationService} from '../../../services/notification.service';
 import {changeValue, fieldLabel, snapshotLabel, snapshotSeverity} from './degree-general-data.util';
@@ -55,7 +57,9 @@ import {
   obtainmentModalityForType,
   obtainmentModalityOptions,
   resolveDegreeDenomination,
+  summaryPercent,
   TITLE_OBTAINMENT_MODALITY,
+  toggleCardFilter,
   resolvedGenderLabel,
 } from './degree-diploma.utils';
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
@@ -131,6 +135,9 @@ export class DegreeRecordsComponent implements OnInit {
   issueTypes: DegreeCatalogOption[] = [];
   obtainmentModalityLabels: string[] = [];
   readonly titleObtainmentModality = TITLE_OBTAINMENT_MODALITY;
+  readonly summaryPercent = summaryPercent;
+  summary: DegreeRecordsSummary | null = null;
+  cardFilter: DegreeRecordCardFilter = {};
   idTypes: DegreeCatalogOption[] = [];
   catalogGenders: DegreeCatalogOption[] = [];
   campuses: DegreeCatalogOption[] = [];
@@ -280,7 +287,8 @@ export class DegreeRecordsComponent implements OnInit {
   loadRecords(page = 1): void {
     this.loading = true;
     const seq = ++this.requestSeq;
-    this.service.listRecords({call_id: this.selectedCallId, search: this.search.trim(), page, per_page: this.perPage})
+    if (page === 1) this.loadSummary();
+    this.service.listRecords({call_id: this.selectedCallId, search: this.search.trim(), ...this.cardFilter, page, per_page: this.perPage})
       .subscribe({
         next: response => {
           if (seq !== this.requestSeq) return;
@@ -299,6 +307,41 @@ export class DegreeRecordsComponent implements OnInit {
       });
   }
 
+  /** Numbers of the selected call; hidden while no call is selected or the request has not answered. */
+  loadSummary(): void {
+    const callId = this.selectedCallId;
+    if (!callId) {
+      this.summary = null;
+      return;
+    }
+    this.service.getRecordsSummary(callId).subscribe({
+      next: response => {
+        if (callId === this.selectedCallId) this.summary = response.payload?.data ?? null;
+      },
+      error: () => {
+        if (callId === this.selectedCallId) this.summary = null;
+      },
+    });
+  }
+
+  applyCardFilter<K extends keyof DegreeRecordCardFilter>(key: K, value: NonNullable<DegreeRecordCardFilter[K]>): void {
+    this.cardFilter = toggleCardFilter(this.cardFilter, key, value);
+    this.loadRecords(1);
+  }
+
+  isCardFilterActive<K extends keyof DegreeRecordCardFilter>(key: K, value: NonNullable<DegreeRecordCardFilter[K]>): boolean {
+    return this.cardFilter[key] === value;
+  }
+
+  clearCardFilter(): void {
+    this.cardFilter = {};
+    this.loadRecords(1);
+  }
+
+  get hasCardFilter(): boolean {
+    return Object.keys(this.cardFilter).length > 0;
+  }
+
   onPageChange(event: {first?: number; rows?: number}): void {
     this.perPage = event.rows ?? this.perPage;
     this.loadRecords(Math.floor((event.first ?? 0) / this.perPage) + 1);
@@ -307,6 +350,7 @@ export class DegreeRecordsComponent implements OnInit {
   clearFilters(): void {
     this.search = '';
     this.selectedCallId = null;
+    this.cardFilter = {};
     this.loadRecords(1);
   }
 
