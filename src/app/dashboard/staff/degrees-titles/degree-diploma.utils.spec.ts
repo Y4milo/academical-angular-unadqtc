@@ -3,6 +3,8 @@ import {
   coreCandidateAcademicLine,
   coreCandidateDocumentLine,
   denominationForDegreeType,
+  identityNotFoundNote,
+  identitySourceLabel,
   institutionalIdentityDisplayStatus,
   isProfileGenderResolved,
   obtainmentModalityForType,
@@ -152,5 +154,22 @@ describe('obtainment modality', () => {
     expect(BACHELOR_OBTAINMENT_MODALITIES.length).toBe(6);
     expect(obtainmentModalityOptions(['Automático', 'Trabajo académico'], null)).toEqual(['AUTOMÁTICO', 'TRABAJO ACADÉMICO']);
     expect(obtainmentModalityOptions(['Automático'], 'curso de trabajo de investigación')).toEqual(['AUTOMÁTICO', 'CURSO DE TRABAJO DE INVESTIGACIÓN']);
+  });
+});
+
+describe('identity check wording', () => {
+  it('names where the searched address came from', () => {
+    expect(identitySourceLabel('core')).toBe('Correo registrado en Core');
+    expect(identitySourceLabel('academic_code')).toContain('Generado con el código');
+    expect(identitySourceLabel(undefined)).toBe('Dato guardado');
+  });
+
+  it('tells apart "Core has an address Microsoft lacks", "Core has no account yet" and "Core did not answer"', () => {
+    const fromCore = identityNotFoundNote({institutional_email: '153103@unadqtc.edu.pe', institutional_email_source: 'core', core: {consulted: true, email: '153103@unadqtc.edu.pe', consulted_at: null}});
+    expect(fromCore).toContain('Core registra el correo 153103@unadqtc.edu.pe');
+    const noCoreAccount = identityNotFoundNote({institutional_email: '05070994@unadqtc.edu.pe', institutional_email_source: 'academic_code', core: {consulted: true, email: null, consulted_at: null}});
+    expect(noCoreAccount).toContain('Core todavía no registra una cuenta');
+    const coreDown = identityNotFoundNote({institutional_email: '05070994@unadqtc.edu.pe', institutional_email_source: 'academic_code', core: {consulted: false, email: null, consulted_at: null}});
+    expect(coreDown).toContain('No se pudo consultar a Core');
   });
 });

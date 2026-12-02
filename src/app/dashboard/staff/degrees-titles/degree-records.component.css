@@ -254,3 +254,7 @@ code { white-space: nowrap; font-size: var(--text-small); }
   cursor: pointer;
 }
 .student-picker { display: grid; gap: var(--space-2); }
+.identity-source { background: var(--p-content-hover-background); border: 1px solid var(--p-content-border-color); border-radius: 10px; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); padding: var(--space-3) var(--space-4); }
+.identity-source span { display: grid; gap: 2px; min-width: 0; }
+.identity-source small { color: var(--p-text-muted-color); font-size: .75rem; }
+.identity-source strong { font-size: .85rem; overflow-wrap: anywhere; }

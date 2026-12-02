@@ -50,6 +50,8 @@ import {
   coreCandidateAcademicLine,
   coreCandidateDocumentLine,
   denominationForDegreeType,
+  identityNotFoundNote,
+  identitySourceLabel,
   institutionalIdentityDisplayStatus,
   isProfileGenderResolved,
   obtainmentModalityForType,
@@ -131,6 +133,8 @@ export class DegreeRecordsComponent implements OnInit {
   issueTypes: DegreeCatalogOption[] = [];
   obtainmentModalityLabels: string[] = [];
   readonly titleObtainmentModality = TITLE_OBTAINMENT_MODALITY;
+  readonly identityNotFoundNote = identityNotFoundNote;
+  readonly identitySourceLabel = identitySourceLabel;
   idTypes: DegreeCatalogOption[] = [];
   catalogGenders: DegreeCatalogOption[] = [];
   campuses: DegreeCatalogOption[] = [];
@@ -1065,6 +1069,11 @@ export class DegreeRecordsComponent implements OnInit {
       },
       error: error => { this.checkingIdentityId = null; this.notifications.notifyApiData(error); },
     });
+  }
+
+  /** Asks Core again for the student's email and repeats the Microsoft 365 lookup. */
+  recheckInstitutionalIdentity(): void {
+    if (this.identityRecord) this.checkInstitutionalIdentity(this.identityRecord);
   }
 
   confirmInstitutionalIdentity(): void {

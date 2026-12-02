@@ -244,11 +244,13 @@ export interface InstitutionalIdentityLookup {
   status?: 'verified' | 'confirmed' | 'probable' | 'review_required' | 'not_match' | 'not_found' | 'pending' | 'test' | 'invalid_domain' | 'academic_code_required';
   institutional_email?: string | null;
   institutional_email_source?: string;
+  /** What Core answered when the account was checked; `consulted` is false when Core could not be reached. */
+  core?: {consulted: boolean; email: string | null; consulted_at: string | null} | null;
   comparison?: {
     status: 'confirmed' | 'probable' | 'review_required' | 'not_match'; score: number;
     verified_100: boolean;
     checks: {code: boolean; at_least_one_name: boolean; father_last_name: boolean; mother_last_name: boolean;
-      email_address?: boolean; account_enabled?: boolean};
+      email_address?: boolean; account_enabled?: boolean; linked_by?: 'academic_code' | 'core_email' | null};
     differences: string[];
   };
   academical?: {code: string; full_name: string; personal_email: string | null};
