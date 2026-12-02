@@ -42,6 +42,33 @@ export interface DegreeCallListResponse {
   };
 }
 
+/** Numbers above the padrón de aptos for one call (annulled records are not counted). */
+export interface DegreeRecordsSummary {
+  total: number;
+  by_type: {professional_title: number; bachelor: number};
+  ethnicity: {received: number; pending: number};
+  identity: {verified: number; not_found: number; other: number};
+  complete: {complete: number; incomplete: number};
+  careers: {label: string; count: number}[];
+}
+
+/** The filters a summary card applies to the list; the server uses the same classification. */
+export interface DegreeRecordCardFilter {
+  degree_type?: 'professional_title' | 'bachelor';
+  ethnicity?: 'received' | 'pending';
+  identity?: 'verified' | 'not_found' | 'other';
+  complete?: 'yes' | 'no';
+  career?: string;
+}
+
+export interface DegreeRecordListFilters extends DegreeRecordCardFilter {
+  call_id?: number | null;
+  search?: string;
+  status?: string;
+  page?: number;
+  per_page?: number;
+}
+
 export interface DegreeCatalogOption {
   id: number;
   value?: string;
@@ -587,7 +614,11 @@ export class DegreesTitlesService {
     return this.http.post<ApiData<any>>(`${this.apiURL}/students/manual`, payload);
   }
 
-  listRecords(filters: {call_id?: number | null; search?: string; status?: string; page?: number; per_page?: number}): Observable<{
+  getRecordsSummary(callId: number): Observable<ApiData<DegreeRecordsSummary>> {
+    return this.http.get<ApiData<DegreeRecordsSummary>>(`${this.apiURL}/records/summary`, {params: new HttpParams().set('call_id', String(callId))});
+  }
+
+  listRecords(filters: DegreeRecordListFilters): Observable<{
     data: DegreeRecord[];
     meta: {current_page: number; last_page: number; per_page: number; total: number};
   }> {
