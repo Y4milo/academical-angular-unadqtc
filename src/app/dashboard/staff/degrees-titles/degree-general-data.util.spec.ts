@@ -1,6 +1,6 @@
 import {
   auditLabel, auditSeverity, changeValue, daysUntil, fieldLabel, isInstitutionalEmail, isStaleSnapshot, missingResolvedFields, snapshotLabel, snapshotSeverity,
-  sourceLabel, tenureLabel, vigencyColor, vigencyPercent,
+  sourceLabel, staleImpact, staleReason, staleSummary, tenureLabel, vigencyColor, vigencyPercent,
 } from './degree-general-data.util';
 
 describe('degree-general-data.util (copia de CORE)', () => {
@@ -86,5 +86,38 @@ describe('degree-general-data.util (copia de CORE)', () => {
     expect(tenureLabel('2026-06-01T00:00:00Z', null, now)).toBe('4 meses');
     expect(tenureLabel('2025-07-20T00:00:00Z', null, now)).toBe('1 año 2 meses');
     expect(tenureLabel('2024-10-01T00:00:00Z', '2026-10-01T00:00:00Z')).toBe('2 años');
+  });
+});
+
+describe('stale Core copies in plain words', () => {
+  const now = new Date('2026-12-03T12:00:00');
+
+  it('explains a copy that was never made', () => {
+    expect(staleReason('authority', 'missing', {})).toBe('Nunca se copió desde Core, por eso no se puede comprobar que el nombre y el cargo sigan vigentes.');
+    expect(staleReason('student', 'missing', {})).toContain('los datos del estudiante');
+  });
+
+  it('gives the expiry date and how long ago it was', () => {
+    expect(staleReason('authority', 'expired', {expiresAt: '2026-11-15T12:00:00'}, now))
+      .toBe('La copia venció el 15/11/2026, hace 18 días. Core puede tener datos nuevos.');
+  });
+
+  it('says what is different and when the copy was made', () => {
+    expect(staleReason('student', 'outdated', {syncedAt: '2026-10-30T12:00:00'}, now))
+      .toBe('Core tiene datos distintos a la copia guardada. Última sincronización: 30/10/2026, hace 34 días.');
+  });
+
+  it('tells what the diploma will carry', () => {
+    expect(staleImpact('authority')).toContain('el nombre y el cargo guardados aquí');
+    expect(staleImpact('student')).toContain('lo guardado aquí');
+  });
+
+  it('counts what needs attention in the dialog header', () => {
+    const summary = staleSummary({
+      stale_authorities: [{snapshot_status: 'missing'}, {snapshot_status: 'missing'}, {snapshot_status: 'expired'}],
+      stale_student: {snapshot_status: 'outdated'},
+    });
+    expect(summary.headline).toBe('Hay 4 datos de Core que conviene revisar antes de guardar.');
+    expect(summary.chips.map(chip => chip.text)).toEqual(['2 autoridades sin sincronizar', '1 autoridad vencida', '1 perfil desactualizado']);
   });
 });

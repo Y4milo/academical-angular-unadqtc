@@ -684,7 +684,15 @@
 <p-dialog [(visible)]="staleDialogVisible" [modal]="true" [closable]="!saving" header="Datos de Core sin actualizar"
           [style]="{width: 'min(680px, 96vw)'}" (onHide)="cancelStaleAcknowledgement()">
   <div class="stale-body" *ngIf="staleWarning as warning">
-    <p-message severity="warn" [text]="warning.message"></p-message>
+    <p-message severity="warn">
+      <div class="stale-headline">
+        <strong>{{ staleSummary(warning).headline }}</strong>
+        <span>Core es la fuente oficial de los nombres y cargos que se imprimen en el diploma. Si continúa, se usarán las copias guardadas aquí.</span>
+      </div>
+    </p-message>
+    <div class="stale-chips">
+      <p-tag *ngFor="let chip of staleSummary(warning).chips" [value]="chip.text" [severity]="chip.severity"></p-tag>
+    </div>
 
     <section *ngIf="warning.stale_authorities.length" class="stale-block">
       <strong>Autoridades que firman el diploma</strong>
@@ -694,12 +702,13 @@
             <span>{{ authority.role_label }}<ng-container *ngIf="authority.full_name"> · {{ authority.full_name }}</ng-container></span>
             <p-tag [severity]="snapshotSeverity(authority.snapshot_status)" [value]="snapshotLabel(authority.snapshot_status)"></p-tag>
           </div>
-          <small *ngIf="authority.expires_at">Vencía el {{ authority.expires_at | date:'dd/MM/yyyy' }}</small>
+          <small class="stale-reason">{{ staleReason('authority', authority.snapshot_status, {syncedAt: authority.synced_at, expiresAt: authority.expires_at}) }}</small>
           <ul class="stale-changes" *ngIf="changeEntries(authority.changes).length">
             <li *ngFor="let change of changeEntries(authority.changes)">
               {{ fieldLabel(change.field) }}: {{ changeValue(change.from) }} → {{ changeValue(change.to) }}
             </li>
           </ul>
+          <small class="stale-impact"><app-lucide-icon name="printer" size="1em" />{{ staleImpact('authority') }}</small>
         </li>
       </ul>
     </section>
@@ -710,12 +719,21 @@
         <span>{{ student.full_name }} · {{ student.student_code }}</span>
         <p-tag [severity]="snapshotSeverity(student.snapshot_status)" [value]="snapshotLabel(student.snapshot_status)"></p-tag>
       </div>
-      <small *ngIf="student.synced_at">Última sincronización {{ student.synced_at | date:'dd/MM/yyyy' }}</small>
+      <small class="stale-reason">{{ staleReason('student', student.snapshot_status, {syncedAt: student.synced_at, expiresAt: student.expires_at}) }}</small>
+      <ul class="stale-changes" *ngIf="student.changes?.length">
+        <li *ngFor="let change of student.changes">
+          {{ change.label }}: {{ changeValue(change.from) }} → {{ changeValue(change.to) }}
+        </li>
+      </ul>
+      <small class="stale-impact"><app-lucide-icon name="printer" size="1em" />{{ staleImpact('student') }}</small>
     </section>
+
+    <p-message *ngIf="warning.core_check_unavailable" severity="secondary"
+               text="Core no respondió en este momento, así que no se pudo comprobar si hay más cambios. Puede guardar de nuevo en unos minutos o continuar."></p-message>
 
     <label class="stale-ack" for="stale-ack">
       <p-checkbox inputId="stale-ack" [(ngModel)]="staleAccepted" [binary]="true"></p-checkbox>
-      <span>Asumo la responsabilidad de continuar con datos que pueden estar desactualizados. Quedará registrado quién y cuándo.</span>
+      <span>Asumo la responsabilidad de continuar con estos datos. Quedará registrado quién y cuándo.</span>
     </label>
   </div>
   <ng-template pTemplate="footer">
