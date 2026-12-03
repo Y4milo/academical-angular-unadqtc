@@ -444,6 +444,7 @@ export interface StaleSnapshotWarning {
     role_label: string;
     full_name: string | null;
     snapshot_status: CoreSnapshotStatus;
+    synced_at?: string | null;
     expires_at: string | null;
     changes: Record<string, {from: unknown; to: unknown}> | never[];
   }[];
@@ -454,7 +455,10 @@ export interface StaleSnapshotWarning {
     snapshot_status: CoreSnapshotStatus;
     synced_at: string | null;
     expires_at: string | null;
+    changes?: {field: string; label: string; from: string | null; to: string | null}[];
   } | null;
+  /** CORE no respondió: solo se aplicó la vigencia local. */
+  core_check_unavailable?: boolean;
 }
 
 export interface DegreeGeneralDataResponse {

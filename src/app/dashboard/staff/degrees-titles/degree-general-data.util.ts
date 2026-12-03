@@ -200,3 +200,68 @@ export function tenureLabel(from: string | null | undefined, to?: string | null,
 
   return rest === 0 ? yearText : `${yearText} ${rest === 1 ? '1 mes' : `${rest} meses`}`;
 }
+
+function longDate(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function daysAgo(iso: string, now: Date): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
+  return days === 0 ? 'hoy' : days === 1 ? 'hace 1 día' : `hace ${days} días`;
+}
+
+/** Why a copy of CORE needs attention, in plain words: never copied, past its expiry, or different from what CORE has today. */
+export function staleReason(
+  kind: 'authority' | 'student',
+  status: CoreSnapshotStatus | undefined,
+  dates: {syncedAt?: string | null; expiresAt?: string | null},
+  now: Date = new Date(),
+): string {
+  const subject = kind === 'authority' ? 'el nombre y el cargo' : 'los datos del estudiante';
+  if (status === 'expired') {
+    return dates.expiresAt
+      ? `La copia venció el ${longDate(dates.expiresAt)}, ${daysAgo(dates.expiresAt, now)}. Core puede tener datos nuevos.`
+      : 'La copia está vencida. Core puede tener datos nuevos.';
+  }
+  if (status === 'outdated') {
+    const since = dates.syncedAt ? ` Última sincronización: ${longDate(dates.syncedAt)}, ${daysAgo(dates.syncedAt, now)}.` : '';
+    return `Core tiene datos distintos a la copia guardada.${since}`;
+  }
+  return `Nunca se copió desde Core, por eso no se puede comprobar que ${subject} sigan vigentes.`;
+}
+
+/** What the diploma will carry when the user continues anyway. */
+export function staleImpact(kind: 'authority' | 'student'): string {
+  return kind === 'authority'
+    ? 'En el diploma saldrá: el nombre y el cargo guardados aquí, no los de Core.'
+    : 'En el diploma saldrá: lo guardado aquí, no lo que tiene Core hoy.';
+}
+
+/** Headline and counters at the top of the stale-data dialog. */
+export function staleSummary(warning: {
+  stale_authorities: {snapshot_status: CoreSnapshotStatus}[];
+  stale_student: {snapshot_status: CoreSnapshotStatus} | null;
+}): {headline: string; chips: {text: string; severity: 'secondary' | 'danger'}[]} {
+  const chips: {text: string; severity: 'secondary' | 'danger'}[] = [];
+  const total = warning.stale_authorities.length + (warning.stale_student ? 1 : 0);
+  const states: [CoreSnapshotStatus, string, string, 'secondary' | 'danger'][] = [
+    ['missing', 'sin sincronizar', 'sin sincronizar', 'secondary'],
+    ['expired', 'vencida', 'vencidas', 'danger'],
+    ['outdated', 'desactualizada', 'desactualizadas', 'danger'],
+  ];
+  for (const [status, one, many, severity] of states) {
+    const authorities = warning.stale_authorities.filter(item => item.snapshot_status === status).length;
+    if (authorities > 0) {
+      chips.push({text: `${authorities} ${authorities === 1 ? 'autoridad' : 'autoridades'} ${authorities === 1 ? one : many}`, severity});
+    }
+    if (warning.stale_student?.snapshot_status === status) {
+      chips.push({text: `1 perfil ${one.replace(/a$/, 'o')}`, severity});
+    }
+  }
+  return {
+    headline: total === 1 ? 'Hay 1 dato de Core que conviene revisar antes de guardar.' : `Hay ${total} datos de Core que conviene revisar antes de guardar.`,
+    chips,
+  };
+}
