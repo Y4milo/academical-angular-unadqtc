@@ -283,4 +283,5 @@ code { white-space: nowrap; font-size: var(--text-small); }
 .form-grid label > span { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
 .authority-block { display: grid; gap: .5rem; }
 .authority-title { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-weight: 600; }
-
+.diploma-status { display: grid; gap: .35rem; justify-items: start; }
+.diploma-status small { color: var(--text-color-secondary); font-size: var(--text-label); line-height: 1.4; }

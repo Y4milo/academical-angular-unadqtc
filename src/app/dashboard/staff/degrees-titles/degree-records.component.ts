@@ -56,6 +56,7 @@ import {
   identitySourceLabel,
   institutionalIdentityDisplayStatus,
   isProfileGenderResolved,
+  diplomaStatus,
   obtainmentModalityForType,
   obtainmentModalityOptions,
   resolveDegreeDenomination,
@@ -85,6 +86,7 @@ export class DegreeRecordsComponent implements OnInit {
   readonly snapshotSeverity = snapshotSeverity;
   readonly fieldLabel = fieldLabel;
   readonly changeValue = changeValue;
+  readonly diplomaStatus = diplomaStatus;
 
   staleDialogVisible = false;
   staleAccepted = false;
@@ -1027,6 +1029,20 @@ export class DegreeRecordsComponent implements OnInit {
 
   canModify(record: DegreeRecord): boolean {
     return record.call?.status?.value === 'open' && record.status?.value !== 'annulled';
+  }
+
+  /** A blocked diploma does not download: it opens the record so the missing data can be completed. */
+  onPdfClick(record: DegreeRecord): void {
+    if (!diplomaStatus(record.diploma).ready) {
+      if (this.canModify(record)) this.openEdit(record);
+      return;
+    }
+    this.downloadPdf(record);
+  }
+
+  pdfTooltip(record: DegreeRecord): string {
+    const status = diplomaStatus(record.diploma);
+    return status.ready ? 'Descargar diploma PDF' : `Diploma bloqueado. ${status.all}. Haga clic para completarlos.`;
   }
 
   downloadPdf(record: DegreeRecord): void {
