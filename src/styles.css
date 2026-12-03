@@ -297,6 +297,7 @@ html .p-datatable .p-datatable-thead > tr > th {
 label:has(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, p-select, p-datepicker,
           p-inputnumber, p-multiselect, p-password, p-listbox, p-autocomplete, p-inputmask):not(:has(input[type="checkbox"], input[type="radio"], p-checkbox, p-radiobutton)) {
   display: grid;
+  align-content: start; /* si la celda vecina es más alta, la etiqueta no reparte el espacio sobrante entre sus filas */
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--text-small);

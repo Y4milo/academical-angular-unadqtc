@@ -280,3 +280,7 @@ code { white-space: nowrap; font-size: var(--text-small); }
 .summary-careers-title { font-size: .85rem; font-weight: 600; margin-right: var(--space-1); }
 .summary-hint { color: var(--p-text-muted-color); font-size: .8rem; margin-left: auto; }
 @media (max-width: 640px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-hint { margin-left: 0; width: 100%; } }
+.form-grid label > span { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.authority-block { display: grid; gap: .5rem; }
+.authority-title { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-weight: 600; }
+

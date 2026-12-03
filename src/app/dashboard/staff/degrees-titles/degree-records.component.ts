@@ -114,11 +114,6 @@ export class DegreeRecordsComponent implements OnInit {
       this.dateField('FEC_FIN_ACREDIT', 'Fin de acreditación'), this.dateField('FEC_INI_TRA_TIT', 'Inicio del trámite'),
       this.selectField('TRAB_INVEST_ORIGINAL', 'Trabajo original', this.yesNoOptions()),
       this.field('MEC_UTI', 'Mecanismo utilizado'), this.field('DEP_VER_ORIG', 'Dependencia que verificó originalidad'),
-      this.field('MOD_SUSTENTACION', 'Modalidad de sustentación'),
-    ]},
-    {legend: 'Procedencia extranjera', fields: [
-      this.field('PROC_PAIS_EXT', 'País de procedencia extranjera'),
-      this.field('PROC_UNIV_EXT', 'Universidad extranjera'), this.field('PROC_GRADO_EXT', 'Grado extranjero'),
     ]},
     {legend: 'Duplicados, oficio y modificaciones', fields: [
       this.field('REG_OFICIO', 'Número de oficio'),

@@ -513,16 +513,16 @@
       <p-tag value="Anexo N.° 3" severity="info"></p-tag>
     </div>
 
-    <label *ngIf="profileGenderResolved"><span>Sexo del estudiante</span><small>Registrado en la fuente académica institucional</small>
+    <label *ngIf="profileGenderResolved"><span>Sexo del estudiante <p-tag class="field-note" severity="success" value="Define la denominación impresa"></p-tag></span><small>Registrado en la fuente académica institucional</small>
       <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
         <input pInputText [value]="resolvedGenderLabel" readonly>
       </span>
     </label>
-    <label *ngIf="!profileGenderResolved"><span>Sexo del estudiante <b>*</b></span><small>Determina la denominación institucional configurada</small>
+    <label *ngIf="!profileGenderResolved"><span>Sexo del estudiante <b>*</b> <p-tag class="field-note" severity="success" value="Define la denominación impresa"></p-tag></span><small>Determina la denominación institucional configurada</small>
       <p-select [(ngModel)]="form.gender" [options]="genderOptions" optionLabel="label" optionValue="value"
                 placeholder="Seleccione" appendTo="body"></p-select>
     </label>
-    <label><span>Correo institucional</span><small>DATO INSTITUCIONAL</small>
+    <label><span>Correo institucional <p-tag class="field-note" severity="secondary" value="Solo verificación"></p-tag></span><small>DATO INSTITUCIONAL</small>
       <span class="input-with-icon"><app-lucide-icon name="mail" size="1em" />
         <input pInputText [value]="selectedInstitutionalEmail" readonly>
       </span>
@@ -545,53 +545,54 @@
     <section class="diploma-section full">
       <header><span class="section-number">1</span><div><strong>Anverso</strong><small>Información visible en la parte frontal del diploma</small></div></header>
       <div class="form-grid diploma-grid">
-    <label class="full"><span>Universidad</span><input pInputText [value]="diplomaDefaults.university_name" readonly></label>
-    <label class="full"><span>Estudiante</span><input pInputText [value]="diplomaStudentName" readonly></label>
+    <label class="full"><span>Universidad <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [value]="diplomaDefaults.university_name" readonly></label>
+    <label class="full"><span>Estudiante <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [value]="diplomaStudentName" readonly></label>
     <ng-container *ngIf="selectedStudent; else editableAcademicFields">
-      <label><span>Facultad</span><small>DATO INSTITUCIONAL</small>
+      <label><span>Facultad <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>DATO INSTITUCIONAL</small>
         <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
           <input pInputText [value]="selectedStudent.faculty.label || 'Sin conciliar'" readonly>
         </span>
       </label>
-      <label><span>Carrera o programa</span><small>DATO INSTITUCIONAL</small>
+      <label><span>Carrera o programa <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>DATO INSTITUCIONAL</small>
         <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
           <input pInputText [value]="selectedStudent.major.label || 'Sin conciliar'" readonly>
         </span>
       </label>
-      <label *ngIf="selectedStudent.specialization.label"><span>Especialidad o mención</span><small>DATO INSTITUCIONAL</small>
+      <label *ngIf="selectedStudent.specialization.label"><span>Especialidad o mención <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>DATO INSTITUCIONAL</small>
         <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
           <input pInputText [value]="selectedStudent.specialization.label" readonly>
         </span>
       </label>
     </ng-container>
     <ng-template #editableAcademicFields>
-      <label><span>Facultad <b>*</b></span>
+      <label><span>Facultad <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
         <p-select [(ngModel)]="form.faculty_id" [options]="academicTree" optionLabel="label" optionValue="id"
                   placeholder="Seleccione una facultad" appendTo="body" (onChange)="onFacultyChange()"></p-select>
       </label>
-      <label><span>Carrera o programa <b>*</b></span>
+      <label><span>Carrera o programa <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
         <p-select [(ngModel)]="form.professional_career_id" [options]="careers" optionLabel="label" optionValue="id"
                   placeholder="Seleccione una carrera" appendTo="body" [disabled]="!form.faculty_id"
                   (onChange)="onCareerChange()"></p-select>
       </label>
-      <label *ngIf="requiresSpecialty"><span>Especialidad o mención</span>
+      <label *ngIf="requiresSpecialty"><span>Especialidad o mención <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
         <p-select [(ngModel)]="form.degree_program_id" [options]="specialtyPrograms" optionLabel="specialty" optionValue="id"
                   placeholder="Seleccione una especialidad" appendTo="body"></p-select>
       </label>
     </ng-template>
-    <label><span>Tipo de grado o título <b>*</b></span>
+    <label><span>Tipo de grado o título <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
       <p-select [(ngModel)]="form.degree_type_id" [options]="degreeTypes" optionLabel="label" optionValue="id"
                 placeholder="Seleccione" appendTo="body" (onChange)="onDegreeTypeChange()"></p-select>
     </label>
-    <label><span>Denominación del grado o título <b>*</b></span><small>Resuelta según el sexo registrado</small>
+    <label><span>Denominación del grado o título <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>Resuelta según el sexo registrado</small>
       <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
         <input pInputText [value]="resolvedDegreeDenomination" readonly placeholder="Se asignará automáticamente">
       </span>
     </label>
-    <label><span>Fecha del diploma original <b>*</b></span><p-datepicker [(ngModel)]="form.diploma_date" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
-    <label><span>Escuela de posgrado</span><small>Solo cuando corresponda</small><input pInputText [(ngModel)]="form.sunedu_data['ESC_POS']"></label>
-    <div class="authority-list full">
+    <label><span>Fecha del diploma original <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><p-datepicker [(ngModel)]="form.diploma_date" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
+    <div class="full authority-block"><span class="authority-title">Autoridades que firman <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
+    <div class="authority-list">
       <article *ngFor="let authority of diplomaDefaults.authorities"><app-lucide-icon name="user" size="1em" /><span><small>{{ authority.role }}</small><strong>{{ authority.name }}</strong></span></article>
+    </div>
     </div>
       </div>
     </section>
@@ -599,58 +600,58 @@
     <section class="diploma-section full">
       <header><span class="section-number">2</span><div><strong>Reverso</strong><small>Datos de identificación, otorgamiento y registro</small></div></header>
       <div class="form-grid diploma-grid">
-    <label><span>Código de la universidad</span><input pInputText [value]="diplomaDefaults.institution_code" readonly></label>
-    <label><span>Documento de identidad</span><input pInputText [value]="diplomaDocument" readonly></label>
-    <label><span>Tipo de emisión del diploma <b>*</b></span>
+    <label><span>Código de la universidad <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [value]="diplomaDefaults.institution_code" readonly></label>
+    <label><span>Documento de identidad <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [value]="diplomaDocument" readonly></label>
+    <label><span>Tipo de emisión del diploma <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
       <p-select [(ngModel)]="form.diploma_issue_type_id" [options]="issueTypes" optionLabel="label" optionValue="id"
                 placeholder="Seleccione" [showClear]="true" appendTo="body"></p-select>
     </label>
-    <label *ngIf="isProfessionalTitle; else bachelorModality"><span>Modalidad de obtención <b>*</b></span><small>Fija por ser título profesional</small>
+    <label *ngIf="isProfessionalTitle; else bachelorModality"><span>Modalidad de obtención <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>Fija por ser título profesional</small>
       <span class="input-with-icon"><app-lucide-icon name="lock" size="1em" />
         <input pInputText [value]="titleObtainmentModality" readonly>
       </span>
     </label>
     <ng-template #bachelorModality>
-      <label><span>Modalidad de obtención <b>*</b></span>
+      <label><span>Modalidad de obtención <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span>
         <p-select [(ngModel)]="form.sunedu_data['MOD_OBT']" [options]="modalityOptions"
                   placeholder="Seleccione la modalidad" appendTo="body"></p-select>
       </label>
     </ng-template>
-    <label><span>Resolución de otorgamiento <b>*</b></span><input pInputText [(ngModel)]="form.resolution_number"></label>
-    <label><span>Fecha de la resolución de otorgamiento <b>*</b></span><p-datepicker [(ngModel)]="form.resolution_date" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
-    <label><span>Número de diploma <b>*</b></span><input pInputText [(ngModel)]="form.diploma_number"></label>
+    <label><span>Resolución de otorgamiento <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.resolution_number"></label>
+    <label><span>Fecha de la resolución de otorgamiento <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><p-datepicker [(ngModel)]="form.resolution_date" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
+    <label><span>Número de diploma <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.diploma_number"></label>
     <ng-container *ngIf="isDuplicateDiploma">
-      <label><span>Resolución de duplicado o nuevo diploma <b>*</b></span><input pInputText [(ngModel)]="form.sunedu_data['RESO_NUM_DUP_NUE']"></label>
-      <label><span>Fecha de resolución de duplicado <b>*</b></span><p-datepicker [(ngModel)]="form.sunedu_data['RESO_FEC_DUP_NUE']" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
-      <label><span>Fecha del diploma duplicado o nuevo <b>*</b></span><p-datepicker [(ngModel)]="form.sunedu_data['DIPL_FEC_DUP_NUE']" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
+      <label><span>Resolución de duplicado o nuevo diploma <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.sunedu_data['RESO_NUM_DUP_NUE']"></label>
+      <label><span>Fecha de resolución de duplicado <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><p-datepicker [(ngModel)]="form.sunedu_data['RESO_FEC_DUP_NUE']" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
+      <label><span>Fecha del diploma duplicado o nuevo <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><p-datepicker [(ngModel)]="form.sunedu_data['DIPL_FEC_DUP_NUE']" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker></label>
     </ng-container>
-    <label><span>Libro</span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_book"></label>
-    <label><span>Folio</span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_folio"></label>
-    <label><span>Número de registro</span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_number"></label>
+    <label><span>Libro <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_book"></label>
+    <label><span>Folio <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_folio"></label>
+    <label><span>Número de registro <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><small>Opcional</small><input pInputText [(ngModel)]="form.registry_number"></label>
     <div class="conditional-block full">
       <button pButton type="button" severity="secondary" [outlined]="true"
               [icon]="revalidationEnabled ? ('circle-minus' | lucideClass) : ('circle-plus' | lucideClass)"
               [label]="revalidationEnabled ? 'Quitar datos de revalidación' : 'Agregar datos de revalidación'"
               (click)="toggleRevalidation()"></button>
       <div *ngIf="revalidationEnabled" class="form-grid">
-        <label><span>País de procedencia de la revalidación <b>*</b></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_PAIS']"></label>
-        <label><span>Universidad de procedencia <b>*</b></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_UNIV']"></label>
-        <label class="full"><span>Denominación del grado o título revalidado <b>*</b></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_GRADO']"></label>
-        <label class="full"><span>Criterio de revalidación <b>*</b></span><input pInputText [(ngModel)]="form.sunedu_data['CRIT_REV']"></label>
+        <label><span>País de procedencia de la revalidación <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_PAIS']"></label>
+        <label><span>Universidad de procedencia <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_UNIV']"></label>
+        <label class="full"><span>Denominación del grado o título revalidado <b>*</b> <p-tag class="field-note" severity="success" value="Se imprime en el diploma"></p-tag></span><input pInputText [(ngModel)]="form.sunedu_data['PROC_REV_GRADO']"></label>
+        <label class="full"><span>Criterio de revalidación <b>*</b> <p-tag class="field-note" severity="secondary" value="Solo SUNEDU"></p-tag></span><input pInputText [(ngModel)]="form.sunedu_data['CRIT_REV']"></label>
       </div>
     </div>
       </div>
     </section>
 
     <div class="sunedu-heading full">
-      <div><strong>Variables del padrón SUNEDU</strong><span>Versión {{ suneduSchemaVersion }} · estructura de 67 campos</span></div>
+      <div><strong>Variables del padrón SUNEDU</strong><span>Versión {{ suneduSchemaVersion }} · estructura de 67 campos. Ninguna de estas variables se imprime en el diploma.</span></div>
       <p-tag value="Formato oficial" severity="info"></p-tag>
     </div>
 
     <p-fieldset *ngFor="let group of suneduGroups" class="full" [legend]="group.legend" [toggleable]="true" [collapsed]="true">
       <div class="form-grid sunedu-grid">
         <label *ngFor="let field of group.fields">
-          {{ field.label }} <small>{{ field.key }}</small>
+          <span>{{ field.label }} <small>{{ field.key }}</small> <p-tag class="field-note" severity="secondary" value="Solo SUNEDU"></p-tag></span>
           <input *ngIf="field.type === 'text'" pInputText [(ngModel)]="form.sunedu_data[field.key]">
           <p-inputnumber *ngIf="field.type === 'number'" [(ngModel)]="form.sunedu_data[field.key]"
                          [useGrouping]="false" [min]="0"></p-inputnumber>
