@@ -265,3 +265,12 @@ export function staleSummary(warning: {
     chips,
   };
 }
+
+const SMALL_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'a']);
+
+/** Core stores names and roles in capitals; the dialog reads better as «Victor Ayma Giraldo» and «Secretaria General de la Comisión». */
+export function properCase(text: string | null | undefined): string {
+  return (text ?? '').toLocaleLowerCase('es').split(/\s+/).filter(Boolean)
+    .map((word, index) => index > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toLocaleUpperCase('es') + word.slice(1))
+    .join(' ');
+}

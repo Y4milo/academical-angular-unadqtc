@@ -682,7 +682,7 @@
 </p-dialog>
 
 <p-dialog [(visible)]="staleDialogVisible" [modal]="true" [closable]="!saving" header="Datos de Core sin actualizar"
-          [style]="{width: 'min(680px, 96vw)'}" (onHide)="cancelStaleAcknowledgement()">
+          [style]="{width: 'min(860px, 96vw)'}" (onHide)="cancelStaleAcknowledgement()">
   <div class="stale-body" *ngIf="staleWarning as warning">
     <p-message severity="warn">
       <div class="stale-headline">
@@ -695,17 +695,21 @@
     </div>
 
     <section *ngIf="warning.stale_authorities.length" class="stale-block">
-      <strong>Autoridades que firman el diploma</strong>
+      <strong class="stale-section-title">Autoridades que firman el diploma</strong>
       <ul class="stale-list">
-        <li *ngFor="let authority of warning.stale_authorities">
+        <li *ngFor="let authority of warning.stale_authorities" class="stale-card">
           <div class="stale-item-head">
-            <span>{{ authority.role_label }}<ng-container *ngIf="authority.full_name"> · {{ authority.full_name }}</ng-container></span>
+            <span class="stale-who">
+              <strong>{{ properCase(authority.role_label) }}</strong>
+              <span *ngIf="authority.full_name">{{ properCase(authority.full_name) }}</span>
+            </span>
             <p-tag [severity]="snapshotSeverity(authority.snapshot_status)" [value]="snapshotLabel(authority.snapshot_status)"></p-tag>
           </div>
           <small class="stale-reason">{{ staleReason('authority', authority.snapshot_status, {syncedAt: authority.synced_at, expiresAt: authority.expires_at}) }}</small>
           <ul class="stale-changes" *ngIf="changeEntries(authority.changes).length">
+            <li class="stale-changes-title">Cambió en Core:</li>
             <li *ngFor="let change of changeEntries(authority.changes)">
-              {{ fieldLabel(change.field) }}: {{ changeValue(change.from) }} → {{ changeValue(change.to) }}
+              {{ fieldLabel(change.field) }}: <s>{{ changeValue(change.from) }}</s> → {{ changeValue(change.to) }}
             </li>
           </ul>
           <small class="stale-impact"><app-lucide-icon name="printer" size="1em" />{{ staleImpact('authority') }}</small>
@@ -714,18 +718,24 @@
     </section>
 
     <section *ngIf="warning.stale_student as student" class="stale-block">
-      <strong>Perfil del estudiante</strong>
-      <div class="stale-item-head">
-        <span>{{ student.full_name }} · {{ student.student_code }}</span>
-        <p-tag [severity]="snapshotSeverity(student.snapshot_status)" [value]="snapshotLabel(student.snapshot_status)"></p-tag>
+      <strong class="stale-section-title">Perfil del estudiante</strong>
+      <div class="stale-card">
+        <div class="stale-item-head">
+          <span class="stale-who">
+            <strong>{{ properCase(student.full_name) }}</strong>
+            <span>Código {{ student.student_code }}</span>
+          </span>
+          <p-tag [severity]="snapshotSeverity(student.snapshot_status)" [value]="snapshotLabel(student.snapshot_status)"></p-tag>
+        </div>
+        <small class="stale-reason">{{ staleReason('student', student.snapshot_status, {syncedAt: student.synced_at, expiresAt: student.expires_at}) }}</small>
+        <ul class="stale-changes" *ngIf="student.changes?.length">
+          <li class="stale-changes-title">Cambió en Core:</li>
+          <li *ngFor="let change of student.changes">
+            {{ change.label }}: <s>{{ changeValue(change.from) }}</s> → {{ changeValue(change.to) }}
+          </li>
+        </ul>
+        <small class="stale-impact"><app-lucide-icon name="printer" size="1em" />{{ staleImpact('student') }}</small>
       </div>
-      <small class="stale-reason">{{ staleReason('student', student.snapshot_status, {syncedAt: student.synced_at, expiresAt: student.expires_at}) }}</small>
-      <ul class="stale-changes" *ngIf="student.changes?.length">
-        <li *ngFor="let change of student.changes">
-          {{ change.label }}: {{ changeValue(change.from) }} → {{ changeValue(change.to) }}
-        </li>
-      </ul>
-      <small class="stale-impact"><app-lucide-icon name="printer" size="1em" />{{ staleImpact('student') }}</small>
     </section>
 
     <p-message *ngIf="warning.core_check_unavailable" severity="secondary"

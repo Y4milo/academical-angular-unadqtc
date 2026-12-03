@@ -47,7 +47,7 @@ import {
   DegreeRecordsSummary,
 } from '../../../services/degrees-titles.service';
 import {NotificationService} from '../../../services/notification.service';
-import {changeValue, fieldLabel, snapshotLabel, snapshotSeverity, staleImpact, staleReason, staleSummary} from './degree-general-data.util';
+import {changeValue, fieldLabel, snapshotLabel, snapshotSeverity, properCase, staleImpact, staleReason, staleSummary} from './degree-general-data.util';
 import {
   coreCandidateAcademicLine,
   coreCandidateDocumentLine,
@@ -84,6 +84,7 @@ import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './de
 export class DegreeRecordsComponent implements OnInit {
   readonly snapshotLabel = snapshotLabel;
   readonly staleReason = staleReason;
+  readonly properCase = properCase;
   readonly staleImpact = staleImpact;
   readonly staleSummary = staleSummary;
   readonly snapshotSeverity = snapshotSeverity;
