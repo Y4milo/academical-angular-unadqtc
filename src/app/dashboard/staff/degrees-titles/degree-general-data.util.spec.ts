@@ -1,6 +1,6 @@
 import {
   auditLabel, auditSeverity, changeValue, daysUntil, fieldLabel, isInstitutionalEmail, isStaleSnapshot, missingResolvedFields, snapshotLabel, snapshotSeverity,
-  sourceLabel, staleImpact, staleReason, staleSummary, tenureLabel, vigencyColor, vigencyPercent,
+  properCase, sourceLabel, staleImpact, staleReason, staleSummary, tenureLabel, vigencyColor, vigencyPercent,
 } from './degree-general-data.util';
 
 describe('degree-general-data.util (copia de CORE)', () => {
@@ -119,5 +119,13 @@ describe('stale Core copies in plain words', () => {
     });
     expect(summary.headline).toBe('Hay 4 datos de Core que conviene revisar antes de guardar.');
     expect(summary.chips.map(chip => chip.text)).toEqual(['2 autoridades sin sincronizar', '1 autoridad vencida', '1 perfil desactualizado']);
+  });
+});
+
+describe('properCase', () => {
+  it('turns capitals into readable names and roles', () => {
+    expect(properCase('VICTOR AYMA GIRALDO')).toBe('Victor Ayma Giraldo');
+    expect(properCase('SECRETARIA GENERAL DE LA COMISIÓN ORGANIZADORA')).toBe('Secretaria General de la Comisión Organizadora');
+    expect(properCase(null)).toBe('');
   });
 });
