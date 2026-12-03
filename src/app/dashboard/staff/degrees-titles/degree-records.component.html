@@ -160,7 +160,7 @@
       <tr>
         <th style="width: 3rem"><p-tableHeaderCheckbox></p-tableHeaderCheckbox></th>
         <th>Estudiante</th><th>Documento</th><th>Grado / título</th><th>Convocatoria</th>
-        <th>Código</th><th>Estado</th><th class="actions">Acciones</th>
+        <th>Código</th><th>Estado</th><th>Diploma</th><th class="actions">Acciones</th>
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-record>
@@ -210,16 +210,24 @@
               <ng-template #icon><app-lucide-icon name="info" [size]="14" /></ng-template></p-tag>
           </div>
         </td>
+        <td>
+          <div class="diploma-status" *ngIf="diplomaStatus(record.diploma) as diploma">
+            <p-tag [value]="diploma.label" [severity]="diploma.ready ? 'success' : 'warn'">
+              <ng-template #icon><app-lucide-icon [name]="diploma.ready ? 'lock-open' : 'lock'" [size]="14" /></ng-template></p-tag>
+            <small [pTooltip]="diploma.all" tooltipPosition="top">{{ diploma.summary }}</small>
+          </div>
+        </td>
         <td class="actions">
           <p-button type="button" [text]="true" pTooltip="Editar"
                   [disabled]="!canModify(record)" (click)="openEdit(record)">
             <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
           </p-button>
-          <p-button type="button" severity="danger" [text]="true"
-                  pTooltip="Descargar diploma PDF" [loading]="downloadingPdfId === record.id"
+          <p-button type="button" [text]="true"
+                  [pTooltip]="pdfTooltip(record)" [loading]="downloadingPdfId === record.id"
                   [disabled]="record.status?.value === 'annulled' || (downloadingPdfId !== null && downloadingPdfId !== record.id)"
-                  (click)="downloadPdf(record)">
-            <ng-template #icon><app-lucide-icon name="file-text" [size]="16" /></ng-template>
+                  [severity]="diplomaStatus(record.diploma).ready ? 'danger' : 'secondary'"
+                  (click)="onPdfClick(record)">
+            <ng-template #icon><app-lucide-icon [name]="diplomaStatus(record.diploma).ready ? 'file-text' : 'lock'" [size]="16" /></ng-template>
           </p-button>
           <p-button type="button" severity="info" [text]="true"
                   [loading]="generatingLinkId === record.id"
@@ -245,7 +253,7 @@
         </td>
       </tr>
     </ng-template>
-    <ng-template pTemplate="emptymessage"><tr><td colspan="8" class="empty">No se encontraron registros.</td></tr></ng-template>
+    <ng-template pTemplate="emptymessage"><tr><td colspan="9" class="empty">No se encontraron registros.</td></tr></ng-template>
   </p-table>
 </section>
 

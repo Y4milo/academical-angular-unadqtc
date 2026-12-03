@@ -141,3 +141,19 @@ export function toggleCardFilter<K extends keyof DegreeRecordCardFilter>(
   }
   return {...current, [key]: value};
 }
+
+/** What the diploma column says about a record: ready, or the first missing data and how many more there are. */
+export function diplomaStatus(diploma: {ready: boolean; missing: string[]} | null | undefined): {ready: boolean; label: string; summary: string; all: string} {
+  if (!diploma || diploma.ready) {
+    return {ready: true, label: 'Listo para descargar', summary: 'Datos completos', all: ''};
+  }
+  const count = diploma.missing.length;
+  const shown = diploma.missing.slice(0, 3);
+  const rest = count - shown.length;
+  return {
+    ready: false,
+    label: count === 1 ? 'Falta 1 dato' : `Faltan ${count} datos`,
+    summary: `Falta: ${shown.join(', ')}${rest > 0 ? ` y ${rest} más` : ''}`,
+    all: `Falta: ${diploma.missing.join(', ')}`,
+  };
+}

@@ -13,8 +13,7 @@ import {
   resolvedGenderLabel,
   summaryPercent,
   TITLE_OBTAINMENT_MODALITY,
-  toggleCardFilter,
-} from './degree-diploma.utils';
+  toggleCardFilter, diplomaStatus} from './degree-diploma.utils';
 import {DegreeAcademicCareer, DegreeAcademicDenomination, DegreeStudentCandidate} from '../../../services/degrees-titles.service';
 
 describe('resolveDegreeDenomination', () => {
@@ -190,5 +189,24 @@ describe('padrón summary', () => {
     expect(toggleCardFilter(pending, 'identity', 'not_found')).toEqual({ethnicity: 'pending', identity: 'not_found'});
     expect(toggleCardFilter(pending, 'ethnicity', 'received')).toEqual({ethnicity: 'received'});
     expect(toggleCardFilter(pending, 'ethnicity', 'pending')).toEqual({});
+  });
+});
+
+describe('diplomaStatus', () => {
+  it('says a record without pending data is ready', () => {
+    expect(diplomaStatus({ready: true, missing: []})).toEqual({ready: true, label: 'Listo para descargar', summary: 'Datos completos', all: ''});
+    expect(diplomaStatus(undefined).ready).toBeTrue();
+  });
+
+  it('names what is missing and counts the rest', () => {
+    const one = diplomaStatus({ready: false, missing: ['número de diploma']});
+    expect(one.ready).toBeFalse();
+    expect(one.label).toBe('Falta 1 dato');
+    expect(one.summary).toBe('Falta: número de diploma');
+
+    const many = diplomaStatus({ready: false, missing: ['a', 'b', 'c', 'd', 'e']});
+    expect(many.label).toBe('Faltan 5 datos');
+    expect(many.summary).toBe('Falta: a, b, c y 2 más');
+    expect(many.all).toBe('Falta: a, b, c, d, e');
   });
 });

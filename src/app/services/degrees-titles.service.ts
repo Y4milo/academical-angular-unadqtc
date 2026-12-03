@@ -265,6 +265,8 @@ export interface DegreeRecord {
     verified_at: string | null; synced_at: string | null;
     code_status: 'confirmed' | 'provisional'; legacy_reference: string | null;
   };
+  /** Whether the diploma PDF can be generated and, when it cannot, what is missing (Spanish labels). */
+  diploma?: {ready: boolean; missing: string[]};
 }
 
 export interface InstitutionalIdentityLookup {
