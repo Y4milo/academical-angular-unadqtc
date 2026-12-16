@@ -77,6 +77,7 @@ import {LoginService} from '../../../services/login.service';
 import {DegreeEditingBadgeComponent} from './degree-editing-badge.component';
 import {DegreeEditLockKeeper, blockingLock, lockLabel, lockedError, lockTooltip, nextLockExpiry, staleError} from './degree-edit-lock';
 import {RecordFieldChange, mergeRecordChanges} from './degree-record-merge';
+import { parseRecordDate } from './degree-dates';
 
 @Component({
   selector: 'app-degree-records',
@@ -1500,9 +1501,7 @@ export class DegreeRecordsComponent implements OnInit {
   }
 
   private parseDate(value: string | null): Date | null {
-    if (!value) return null;
-    const [year, month, day] = value.split('-').map(Number);
-    return new Date(year, month - 1, day);
+    return parseRecordDate(value);
   }
 
   private formatDate(value: Date | string | null): string | null {
