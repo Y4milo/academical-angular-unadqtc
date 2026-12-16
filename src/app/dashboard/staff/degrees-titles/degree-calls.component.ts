@@ -10,11 +10,11 @@ import {Router} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
 import {CardModule} from 'primeng/card';
-import {DatePicker} from 'primeng/datepicker';
 import {DialogModule} from 'primeng/dialog';
 import {InputTextModule} from 'primeng/inputtext';
 import {MessageModule} from 'primeng/message';
 import {Select} from 'primeng/select';
+import {SelectButtonModule} from 'primeng/selectbutton';
 import {TableModule} from 'primeng/table';
 import {TagModule} from 'primeng/tag';
 import {STATUS} from '../../../core/constants/api-status.constants';
@@ -23,6 +23,7 @@ import {
   DegreeCall,
   DegreeCallPayload,
   DegreeCallStatusValue,
+  DegreeEditLockInfo,
   DegreesTitlesService,
 } from '../../../services/degrees-titles.service';
 import {LoginService} from '../../../services/login.service';
@@ -30,32 +31,68 @@ import {NotificationService} from '../../../services/notification.service';
 import {PATHS} from '../../../core/constants/app-paths.constants';
 import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucide-icon.component';
 import {lucideClass} from '../../../core/utils/lucide-icon.util';
+import {LiveStatusComponent} from '../../../core/realtime/live-status.component';
+import {liveRefresh} from '../../../core/realtime/live-refresh';
+import {RealtimeService} from '../../../core/realtime/realtime.service';
 import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './degree-sunedu-export-dialog.component';
+import {DegreeEditingBadgeComponent} from './degree-editing-badge.component';
+import {DegreeEditLockKeeper, blockingLock, lockLabel, lockedError, lockTooltip, nextLockExpiry, staleError} from './degree-edit-lock';
 
 interface SelectOption {
   label: string;
   value: string;
 }
 
+type CallFormStatus = 'open' | 'closed';
+
+interface StatusChoice {
+  label: string;
+  value: CallFormStatus;
+  disabled: boolean;
+  reason: string;
+}
+
+/** A row somebody just changed: painted for a moment and saying who did it. */
+interface RecentChange {
+  by: string | null;
+  flash: boolean;
+}
+
+/** What somebody saved while this person was editing (the API refused the save): shown in the dialog to choose. */
+interface CallConflict {
+  updatedBy: string | null;
+  changes: {label: string; from: string; to: string}[];
+  fresh: DegreeCall;
+}
+
+/** Notice of the API: which call changed and who did it (see DegreeCallChanged). */
+export interface CallChangedNotice {
+  call_id: number;
+  record_id: number | null;
+  by: string | null;
+}
+
 @Component({
   selector: 'app-degree-calls',
-  imports: [AppLucideIconComponent, 
+  imports: [AppLucideIconComponent,
     ButtonModule,
     CardModule,
     DatePipe,
-    DatePicker,
     DialogModule,
     FormsModule,
     InputTextModule,
+    LiveStatusComponent,
     MenuModule,
     MessageModule,
     NgIf,
     OverlayBadgeModule,
     Select,
+    SelectButtonModule,
     TableModule,
     TagModule,
     TooltipModule,
     DegreeSuneduExportDialogComponent,
+    DegreeEditingBadgeComponent,
   ],
   templateUrl: './degree-calls.component.html',
   styleUrl: './degree-calls.component.css',
@@ -82,28 +119,41 @@ export class DegreeCallsComponent implements OnInit {
   formVisible = false;
   formAttempted = false;
   editingCall: DegreeCall | null = null;
-  reopenAfterSave = false;
   form = this.emptyForm();
+  conflict: CallConflict | null = null;
   exportVisible = false;
   exportCallId: number | null = null;
   moreMenuItems: MenuItem[] = [];
+  /** Rows somebody just changed, by call id. */
+  readonly recent = new Map<number, RecentChange>();
   @ViewChild('moreMenu') moreMenu?: Menu;
 
   /** The list filters while the person types (300 ms after the last key); an older answer never replaces a newer one. */
   private readonly searchChanges = new Subject<void>();
   private requestSeq = 0;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService);
+  private readonly lockKeeper: DegreeEditLockKeeper;
+  private lockExpiryTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private degreesTitlesService: DegreesTitlesService,
     private loginService: LoginService,
     private notificationService: NotificationService,
     private router: Router,
-  ) {}
+  ) {
+    this.lockKeeper = new DegreeEditLockKeeper(degreesTitlesService, this.destroyRef, message => this.notifyBusy(message));
+    this.destroyRef.onDestroy(() => this.clearExpiryTimer());
+  }
 
   ngOnInit(): void {
     this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadCalls(1));
     this.loadCalls();
+
+    // Live: any call that changes (data, state, students, exports, who edits) refreshes the page without moving it.
+    liveRefresh(this.realtime, this.destroyRef, {channels: [{name: 'degree-calls', event: '.changed'}], refresh: () => this.loadCalls(this.page, true)});
+    const stop = this.realtime.listen<CallChangedNotice>('degree-calls', '.changed', notice => this.markChanged(notice));
+    this.destroyRef.onDestroy(stop);
   }
 
   onSearchChange(): void {
@@ -115,14 +165,15 @@ export class DegreeCallsComponent implements OnInit {
     this.loadCalls(1);
   }
 
-  /** Reabrir, anular o completar la resolución de una convocatoria cerrada: lo decide el permiso, no el rol. */
+  /** Reabrir o anular una convocatoria cerrada: lo decide el permiso, no el rol. */
   get canReopen(): boolean {
     return canReopenCalls(this.loginService.getUser());
   }
 
-  loadCalls(page = 1): void {
+  /** `quiet`: a live refresh, without the loading veil and without touching what the person is doing. */
+  loadCalls(page = 1, quiet = false): void {
     this.page = page;
-    this.loading = true;
+    if (!quiet) this.loading = true;
     const seq = ++this.requestSeq;
     this.degreesTitlesService.listCalls({
       search: this.search.trim(),
@@ -136,11 +187,12 @@ export class DegreeCallsComponent implements OnInit {
         this.calls = response.data ?? [];
         this.total = response.meta?.total ?? 0;
         this.page = response.meta?.current_page ?? page;
+        this.scheduleLockExpiry();
       },
       error: error => {
         if (seq !== this.requestSeq) return;
         this.loading = false;
-        this.notificationService.notifyApiData(error);
+        if (!quiet) this.notificationService.notifyApiData(error);
       },
     });
   }
@@ -159,42 +211,55 @@ export class DegreeCallsComponent implements OnInit {
 
   openCreate(): void {
     this.editingCall = null;
-    this.reopenAfterSave = false;
+    this.conflict = null;
     this.formAttempted = false;
     this.form = this.emptyForm();
     this.formVisible = true;
   }
 
-  openEdit(call: DegreeCall, reopenAfterSave = false): void {
-    if (!this.canEdit(call)) {
+  /** Takes the edit lock first: if somebody else has the call open, the dialog does not open and says who. */
+  openEdit(call: DegreeCall): void {
+    if (!this.canEdit(call) || this.callLock(call)) {
       return;
     }
 
-    this.editingCall = call;
-    this.reopenAfterSave = reopenAfterSave;
-    this.formAttempted = false;
-    this.form = {
-      name: call.name,
-      resolution_number: call.resolution_number ?? '',
-      resolution_date: this.parseDate(call.resolution_date),
-    };
-    this.formVisible = true;
+    this.actionId = call.id;
+    this.lockKeeper.acquire('call', call.id).subscribe(result => {
+      this.actionId = null;
+      if (!result.held) {
+        this.notifyBusy(result.message);
+        this.loadCalls(this.page, true);
+        return;
+      }
+      this.editingCall = call;
+      this.conflict = null;
+      this.formAttempted = false;
+      this.form = this.formFrom(call);
+      this.formVisible = true;
+    });
   }
 
-  save(): void {
+  /** The dialog closed (saved, cancelled or the X): the lock goes so the others can edit. */
+  onFormHide(): void {
+    this.lockKeeper.release();
+    this.conflict = null;
+  }
+
+  save(force = false): void {
     this.formAttempted = true;
     const name = this.form.name.trim();
-    if (!name || (this.isResolutionOnlyEdit() && (!this.form.resolution_number.trim() || !this.form.resolution_date))) {
+    if (!name) {
       return;
     }
 
-    const payload: DegreeCallPayload = {
-      name,
-      resolution_number: this.form.resolution_number.trim() || null,
-      resolution_date: this.formatDate(this.form.resolution_date),
-    };
-    const request = this.editingCall
-      ? this.degreesTitlesService.updateCall(this.editingCall.id, payload)
+    const payload: DegreeCallPayload = {name, status: this.form.status};
+    const editing = this.editingCall;
+    if (editing) {
+      payload.version = editing.updated_at;
+      if (force) payload.force = true;
+    }
+    const request = editing
+      ? this.degreesTitlesService.updateCall(editing.id, payload)
       : this.degreesTitlesService.createCall(payload);
 
     this.saving = true;
@@ -202,35 +267,48 @@ export class DegreeCallsComponent implements OnInit {
       next: response => {
         this.saving = false;
         if (response.status === STATUS.success) {
-          const callToReopen = this.reopenAfterSave ? response.payload.data : null;
           this.formVisible = false;
           this.formAttempted = false;
-          this.reopenAfterSave = false;
-
-          if (callToReopen) {
-            this.runAction(callToReopen, () => this.degreesTitlesService.openCall(callToReopen.id));
-            return;
-          }
-
-          this.loadCalls(this.editingCall ? this.page : 1);
+          this.conflict = null;
+          this.loadCalls(editing ? this.page : 1);
           return;
         }
         this.notificationService.notifyApiData(response);
       },
       error: error => {
         this.saving = false;
+        const stale = staleError<DegreeCall>(error);
+        if (stale && editing) {
+          this.conflict = {updatedBy: stale.updatedBy, changes: this.callChanges(editing, stale.data), fresh: stale.data};
+          return;
+        }
+        const locked = lockedError(error);
+        if (locked) {
+          this.notifyBusy(locked.message);
+          return;
+        }
         this.notificationService.notifyApiData(error);
       },
     });
   }
 
-  openCall(call: DegreeCall): void {
-    if (!call.name?.trim() || !call.resolution_number?.trim() || !call.resolution_date) {
-      this.openEdit(call, true);
-      this.formAttempted = true;
-      return;
-    }
+  /** «Descartar lo mío y ver lo nuevo»: the form takes what was saved meanwhile. */
+  takeFresh(): void {
+    if (!this.conflict) return;
+    this.editingCall = this.conflict.fresh;
+    this.form = this.formFrom(this.conflict.fresh);
+    this.conflict = null;
+  }
 
+  /** «Guardar encima»: keeps what this person wrote over what was saved meanwhile. */
+  saveOver(): void {
+    if (!this.conflict) return;
+    this.editingCall = this.conflict.fresh;
+    this.conflict = null;
+    this.save(true);
+  }
+
+  openCall(call: DegreeCall): void {
     const verb = call.status.value === 'draft' ? 'abrir' : 'reabrir';
     if (!confirm(`¿Desea ${verb} la convocatoria “${call.name}”?`)) {
       return;
@@ -252,13 +330,51 @@ export class DegreeCallsComponent implements OnInit {
     this.runAction(call, () => this.degreesTitlesService.annulCall(call.id));
   }
 
+  /** A closed or exported call is edited only by whoever can reopen it (the others have nothing to change there). */
   canEdit(call: DegreeCall): boolean {
     return ['draft', 'open'].includes(call.status.value)
       || (this.canReopen && ['closed', 'exported'].includes(call.status.value));
   }
 
-  isResolutionOnlyEdit(): boolean {
-    return !!this.editingCall && ['closed', 'exported'].includes(this.editingCall.status.value);
+  /** A closed or exported call keeps its name; only an administrator can open it again (and then rename it). */
+  get nameLocked(): boolean {
+    return !!this.editingCall && ['closed', 'exported'].includes(this.editingCall.status.value) && this.form.status === 'closed';
+  }
+
+  /** The two states of the form, with the reason when one cannot be chosen. */
+  get statusChoices(): StatusChoice[] {
+    const call = this.editingCall;
+    const wasClosed = !!call && ['closed', 'exported'].includes(call.status.value);
+    const openBlocked = wasClosed && !this.canReopen;
+    const closeReason = wasClosed ? null : this.closeBlockedReason(call);
+
+    return [
+      {label: 'Abierta', value: 'open', disabled: openBlocked, reason: openBlocked ? 'Solo un administrador puede volver a abrirla.' : ''},
+      {label: 'Cerrada', value: 'closed', disabled: !!closeReason, reason: closeReason ?? ''},
+    ];
+  }
+
+  /** The reason of the state that cannot be chosen, shown over the whole selector (a disabled option does not get the pointer). */
+  get statusTooltip(): string {
+    return this.statusChoices.find(choice => choice.disabled)?.reason ?? '';
+  }
+
+  /** Why the call cannot be closed now, or null. */
+  closeBlockedReason(call: DegreeCall | null): string | null {
+    if (!call || !call.records_count) return 'Se podrá cerrar cuando tenga al menos un apto.';
+    const editing = this.recordLock(call);
+    if (editing) return `${editing.name} está editando a un estudiante. Podrá cerrarla cuando termine.`;
+    return null;
+  }
+
+  /** Closing from the form: the padrón becomes read only. */
+  get closingNow(): boolean {
+    return !!this.editingCall && ['open', 'draft'].includes(this.editingCall.status.value) && this.form.status === 'closed';
+  }
+
+  get statusHint(): string {
+    if (this.editingCall?.status.value === 'exported' && this.form.status === 'closed') return '';
+    return this.form.status === 'open' ? 'Abierta: se pueden agregar y editar aptos.' : 'Cerrada: el padrón queda en solo consulta.';
   }
 
   canOpen(call: DegreeCall): boolean {
@@ -283,8 +399,27 @@ export class DegreeCallsComponent implements OnInit {
     return call.status.value === 'open' ? 'Gestionar padrón' : 'Ver padrón';
   }
 
-  editLabel(call: DegreeCall): string {
-    return ['closed', 'exported'].includes(call.status.value) ? 'Completar resolución' : 'Editar';
+  /** The lock that keeps this tab from editing the call (somebody else, or the same person in another tab). */
+  callLock(call: DegreeCall): DegreeEditLockInfo | null {
+    return blockingLock(call.lock, this.degreesTitlesService.editTab, this.loginService.getUser()?.id);
+  }
+
+  /** Somebody (else) editing one of its students. */
+  recordLock(call: DegreeCall): DegreeEditLockInfo | null {
+    return blockingLock(call.record_lock, this.degreesTitlesService.editTab, this.loginService.getUser()?.id);
+  }
+
+  lockLabel(lock: DegreeEditLockInfo): string {
+    return lockLabel(lock, this.degreesTitlesService.editTab, this.loginService.getUser()?.id);
+  }
+
+  lockTooltip(lock: DegreeEditLockInfo): string {
+    return lockTooltip(lock, 'esta convocatoria', this.degreesTitlesService.editTab, this.loginService.getUser()?.id);
+  }
+
+  moreActionsTooltip(call: DegreeCall): string {
+    const lock = this.callLock(call);
+    return lock ? `Cerrar, Reabrir y Anular vuelven cuando ${lock.name} termine de editar.` : 'Más acciones';
   }
 
   /** Open, reopen, close and annul live in «Más acciones»; the row keeps the padrón, edit and export at hand. */
@@ -298,7 +433,8 @@ export class DegreeCallsComponent implements OnInit {
       items.push({label: call.status.value === 'draft' ? 'Abrir' : 'Reabrir', icon: lucideClass('folder-open'), command: () => this.openCall(call)});
     }
     if (this.canClose(call)) {
-      items.push({label: 'Cerrar', icon: lucideClass('lock'), command: () => this.closeCall(call)});
+      const reason = this.closeBlockedReason(call);
+      items.push({label: 'Cerrar', icon: lucideClass('lock'), disabled: !!reason, title: reason ?? undefined, command: () => this.closeCall(call)});
     }
     if (this.canAnnul(call)) {
       items.push({separator: true}, {label: 'Anular', icon: lucideClass('ban'), styleClass: 'menu-danger', command: () => this.annulCall(call)});
@@ -310,8 +446,9 @@ export class DegreeCallsComponent implements OnInit {
   /** Why the SUNEDU export of this call is not available yet, or null when it can be opened. The API checks it again. */
   exportBlockedReason(call: DegreeCall): string | null {
     if (!['closed', 'exported'].includes(call.status.value)) return 'Disponible cuando la convocatoria esté cerrada';
-    if (!call.resolution_number?.trim() || !call.resolution_date) return 'Complete el número y la fecha de resolución para exportar';
     if (!call.records_count) return 'La convocatoria no tiene aptos';
+    const editing = this.recordLock(call);
+    if (editing) return `${editing.name} está editando a un estudiante de esta convocatoria`;
     return null;
   }
 
@@ -350,37 +487,6 @@ export class DegreeCallsComponent implements OnInit {
     return map[status];
   }
 
-  formStatusMessageSeverity(): 'success' | 'info' | 'warn' | 'error' | 'secondary' {
-    if (!this.editingCall) return 'secondary';
-
-    const map: Record<DegreeCallStatusValue, 'success' | 'info' | 'warn' | 'error' | 'secondary'> = {
-      draft: 'secondary',
-      open: 'success',
-      closed: 'warn',
-      exported: 'info',
-      annulled: 'error',
-    };
-    return map[this.editingCall.status.value];
-  }
-
-  formStatusDescription(): string {
-    if (!this.editingCall) {
-      return 'La convocatoria se guardará inicialmente como borrador.';
-    }
-    if (this.reopenAfterSave) {
-      return 'Al guardar los datos obligatorios, la convocatoria se reabrirá automáticamente.';
-    }
-
-    const descriptions: Record<DegreeCallStatusValue, string> = {
-      draft: 'Complete los datos y utilice la acción Abrir cuando corresponda.',
-      open: 'La convocatoria está habilitada para gestionar su padrón de aptos.',
-      closed: 'La convocatoria está cerrada y su padrón permanece en modo consulta.',
-      exported: 'La convocatoria ya fue exportada y su padrón permanece en modo consulta.',
-      annulled: 'La convocatoria está anulada y se conserva únicamente para auditoría.',
-    };
-    return descriptions[this.editingCall.status.value];
-  }
-
   private runAction(call: DegreeCall, action: () => ReturnType<DegreesTitlesService['openCall']>): void {
     this.actionId = call.id;
     action().subscribe({
@@ -399,21 +505,50 @@ export class DegreeCallsComponent implements OnInit {
     });
   }
 
-  private emptyForm(): {name: string; resolution_number: string; resolution_date: Date | null} {
-    return {name: '', resolution_number: '', resolution_date: null};
+  /** A notice: paint the row a moment and say who changed it (the refresh itself comes from liveRefresh). */
+  private markChanged(notice: CallChangedNotice): void {
+    if (!notice?.call_id) return;
+    const by = notice.by ? (notice.record_id ? `Cambio en el padrón · ${notice.by}` : `Actualizada por ${notice.by}`) : null;
+    this.recent.set(notice.call_id, {by, flash: true});
+    setTimeout(() => {
+      const current = this.recent.get(notice.call_id);
+      if (current) current.flash = false;
+    }, 2500);
+    setTimeout(() => this.recent.delete(notice.call_id), 9000);
   }
 
-  private parseDate(value: string | null): Date | null {
-    if (!value) return null;
-    const [year, month, day] = value.split('-').map(Number);
-    return new Date(year, month - 1, day);
+  /** A lock nobody renews frees itself: look again right after the first one expires (the socket does not hear an expiry). */
+  private scheduleLockExpiry(): void {
+    this.clearExpiryTimer();
+    const wait = nextLockExpiry(this.calls.flatMap(call => [call.lock, call.record_lock]));
+    if (wait !== null) {
+      this.lockExpiryTimer = setTimeout(() => this.loadCalls(this.page, true), wait + 1000);
+    }
   }
 
-  private formatDate(value: Date | null): string | null {
-    if (!value) return null;
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, '0');
-    const day = String(value.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  private clearExpiryTimer(): void {
+    if (this.lockExpiryTimer !== null) {
+      clearTimeout(this.lockExpiryTimer);
+      this.lockExpiryTimer = null;
+    }
+  }
+
+  private callChanges(mine: DegreeCall, fresh: DegreeCall): {label: string; from: string; to: string}[] {
+    const changes: {label: string; from: string; to: string}[] = [];
+    if (mine.name !== fresh.name) changes.push({label: 'Nombre', from: mine.name, to: fresh.name});
+    if (mine.status.value !== fresh.status.value) changes.push({label: 'Estado', from: mine.status.label, to: fresh.status.label});
+    return changes;
+  }
+
+  private formFrom(call: DegreeCall): {name: string; status: CallFormStatus} {
+    return {name: call.name, status: ['closed', 'exported'].includes(call.status.value) ? 'closed' : 'open'};
+  }
+
+  private notifyBusy(message: string): void {
+    this.notificationService.warning('En edición', message, 6000);
+  }
+
+  private emptyForm(): {name: string; status: CallFormStatus} {
+    return {name: '', status: 'open'};
   }
 }
