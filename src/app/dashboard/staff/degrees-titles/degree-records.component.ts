@@ -69,6 +69,7 @@ import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucid
 import {lucideClass} from '../../../core/utils/lucide-icon.util';
 import {LucideClassPipe} from '../../../core/pipes/lucide-class.pipe';
 import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './degree-sunedu-export-dialog.component';
+import { parseRecordDate } from './degree-dates';
 
 @Component({
   selector: 'app-degree-records',
@@ -1211,9 +1212,7 @@ export class DegreeRecordsComponent implements OnInit {
   }
 
   private parseDate(value: string | null): Date | null {
-    if (!value) return null;
-    const [year, month, day] = value.split('-').map(Number);
-    return new Date(year, month - 1, day);
+    return parseRecordDate(value);
   }
 
   private formatDate(value: Date | string | null): string | null {
