@@ -275,7 +275,8 @@ export const routes: Routes = [
       {
         path: PATHS.staff.path,
         canActivate: [AuthRoleGuard],
-        data: {roles: [ROLE.professor, ROLE.administrative], permissions: ['attendance.view']},
+        // «Mis asistencias» del personal: todo rol que no tiene su propia pantalla de inicio de asistencia entra aquí a ver sus marcaciones.
+        data: {roles: [ROLE.professor, ROLE.administrative, ROLE.accounting, ROLE.degrees_titles, ROLE.dbu_admin, ROLE.dbu], permissions: ['attendance.view']},
         children: [
           {
             path: PATHS.staff.home.path,

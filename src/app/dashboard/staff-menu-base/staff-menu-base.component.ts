@@ -6,13 +6,20 @@ import {LoginService} from '../../services/login.service';
 import {DegreesTitlesBannerComponent} from '../staff/degrees-titles/degrees-titles-banner.component';
 import {StaffRoleLayoutComponent} from '../staff/shared/staff-role-layout/staff-role-layout.component';
 
-/** A dónde lleva «Mis asistencias» según el rol; los roles que no registran su propia asistencia no tienen el enlace. */
+/**
+ * A dónde lleva «Mis asistencias» según el rol. Todo rol de personal tiene el enlace: quien está contratado en Core siempre ve sus asistencias en
+ * Academical. Los roles sin pantalla de inicio propia de asistencia usan la del personal (`/staff/home`).
+ */
 const OWN_ATTENDANCE: Record<string, string> = {
   admin: '/admin/home',
   hr: '/hr/home',
   academic: '/academic/home',
   professor: '/staff/home',
   administrative: '/staff/home',
+  accounting: '/staff/home',
+  degrees_titles: '/staff/home',
+  dbu_admin: '/staff/home',
+  dbu: '/staff/home',
 };
 
 /** El aviso que una ruta pide sobre el contenido (`data.banner`), buscado de la ruta más profunda hacia arriba. */
