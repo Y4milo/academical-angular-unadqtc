@@ -223,16 +223,6 @@ export class DegreeCallsComponent implements OnInit {
       return;
     }
 
-    // Without the permission to reopen, a closed call only shows its state: nothing to lock.
-    if (['closed', 'exported'].includes(call.status.value) && !this.canReopen) {
-      this.editingCall = call;
-      this.conflict = null;
-      this.formAttempted = false;
-      this.form = this.formFrom(call);
-      this.formVisible = true;
-      return;
-    }
-
     this.actionId = call.id;
     this.lockKeeper.acquire('call', call.id).subscribe(result => {
       this.actionId = null;
@@ -340,18 +330,15 @@ export class DegreeCallsComponent implements OnInit {
     this.runAction(call, () => this.degreesTitlesService.annulCall(call.id));
   }
 
+  /** A closed or exported call is edited only by whoever can reopen it (the others have nothing to change there). */
   canEdit(call: DegreeCall): boolean {
-    return ['draft', 'open', 'closed', 'exported'].includes(call.status.value);
+    return ['draft', 'open'].includes(call.status.value)
+      || (this.canReopen && ['closed', 'exported'].includes(call.status.value));
   }
 
   /** A closed or exported call keeps its name; only an administrator can open it again (and then rename it). */
   get nameLocked(): boolean {
     return !!this.editingCall && ['closed', 'exported'].includes(this.editingCall.status.value) && this.form.status === 'closed';
-  }
-
-  /** Nothing to change for whoever cannot reopen a closed call: the dialog only shows it. */
-  get readOnlyForm(): boolean {
-    return !!this.editingCall && ['closed', 'exported'].includes(this.editingCall.status.value) && !this.canReopen;
   }
 
   /** The two states of the form, with the reason when one cannot be chosen. */

@@ -149,15 +149,13 @@ describe('DegreeCallsComponent', () => {
     expect(component.nameLocked).toBeFalse();
   });
 
-  it('only shows a closed call to whoever cannot reopen it, and keeps its name while it stays closed', () => {
+  it('does not offer to edit a closed call to whoever cannot reopen it', () => {
     const component = fixture.componentInstance;
-    component.openEdit(call());
 
+    expect(component.canEdit(call())).toBeFalse();
+    component.openEdit(call());
     expect(service.acquireEditLock).not.toHaveBeenCalled();
-    expect(component.readOnlyForm).toBeTrue();
-    expect(component.form.status).toBe('closed');
-    expect(component.nameLocked).toBeTrue();
-    expect(component.statusChoices[0]).toEqual(jasmine.objectContaining({disabled: true, reason: 'Solo un administrador puede volver a abrirla.'}));
+    expect(component.formVisible).toBeFalse();
   });
 
   it('lets whoever can reopen take the lock of a closed call and rename it only when opening it', () => {
@@ -166,7 +164,7 @@ describe('DegreeCallsComponent', () => {
     component.openEdit(call());
 
     expect(service.acquireEditLock).toHaveBeenCalledWith('call', 1);
-    expect(component.readOnlyForm).toBeFalse();
+    expect(component.nameLocked).toBeTrue();
     expect(component.statusChoices[0].disabled).toBeFalse();
     component.form.status = 'open';
     expect(component.nameLocked).toBeFalse();

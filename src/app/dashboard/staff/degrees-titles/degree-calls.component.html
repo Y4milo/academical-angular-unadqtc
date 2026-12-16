@@ -199,13 +199,11 @@
         </div>
       </p-message>
     }
-    @if (!readOnlyForm) {
-      <p class="required-legend"><span class="required">*</span> Campos obligatorios</p>
-    }
+    <p class="required-legend"><span class="required">*</span> Campos obligatorios</p>
     <div class="field full-width" [class.field-error]="formAttempted && !form.name.trim()">
       <label for="call-name">Nombre <span class="required">*</span></label>
       <input id="call-name" pInputText type="text" maxlength="150" [(ngModel)]="form.name"
-             [disabled]="nameLocked || readOnlyForm" aria-required="true" />
+             [disabled]="nameLocked" aria-required="true" />
       <small *ngIf="nameLocked">El nombre queda fijo mientras esté cerrada, para conservar el historial.</small>
       <small *ngIf="formAttempted && !form.name.trim()" class="validation-message">Ingrese el nombre de la convocatoria.</small>
     </div>
@@ -225,7 +223,6 @@
         optionValue="value"
         optionDisabled="disabled"
         [allowEmpty]="false"
-        [disabled]="readOnlyForm"
         ariaLabelledBy="call-status-label"
         data-testid="call-status">
       </p-selectbutton>
@@ -243,13 +240,11 @@
 
   <ng-template pTemplate="footer">
     <div class="dialog-footer">
-      @if (editingCall && !readOnlyForm) {
+      @if (editingCall) {
         <span class="hold-note"><app-lucide-icon name="lock" [size]="14" />Los demás ven que la estás editando</span>
       }
       <div class="dialog-footer__actions">
-        @if (readOnlyForm) {
-          <p-button type="button" label="Cerrar" severity="secondary" [text]="true" (click)="formVisible = false"></p-button>
-        } @else if (conflict) {
+        @if (conflict) {
           <p-button type="button" label="Descartar lo mío y ver lo nuevo" severity="secondary" [text]="true" [disabled]="saving" (click)="takeFresh()"></p-button>
           <p-button type="button" label="Guardar encima" severity="danger" [loading]="saving" (click)="saveOver()"></p-button>
         } @else {
