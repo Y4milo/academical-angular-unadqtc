@@ -241,3 +241,113 @@
     width: 2.5rem;
   }
 }
+
+/* ---- Live and edit locks ---- */
+.title-live {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+/* A row somebody just changed: painted a moment, then back. */
+:host ::ng-deep .calls-table tr > td {
+  transition: background-color .8s ease;
+}
+
+:host ::ng-deep .calls-table tr.row-flash > td {
+  background: color-mix(in srgb, var(--p-blue-500) 14%, transparent);
+}
+
+.recent-change {
+  align-items: center;
+  color: var(--p-blue-500) !important;
+  display: inline-flex;
+  gap: .375rem;
+}
+
+.locked-action {
+  display: inline-flex;
+}
+
+:host ::ng-deep .icon-action.locked:disabled {
+  border-color: color-mix(in srgb, var(--p-violet-500) 45%, var(--p-content-border-color));
+  color: var(--p-violet-600);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+.status-box {
+  align-items: center;
+  background: var(--p-content-hover-background);
+  border-radius: var(--p-border-radius-md, .5rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem;
+  padding: .625rem .875rem;
+}
+
+.conflict-body {
+  display: grid;
+  gap: .5rem;
+}
+
+.conflict-diff {
+  align-items: center;
+  display: grid;
+  gap: .25rem .75rem;
+  grid-template-columns: max-content max-content;
+  margin: 0;
+}
+
+.conflict-diff dt {
+  font-weight: 400;
+}
+
+.conflict-diff dd {
+  align-items: center;
+  display: inline-flex;
+  gap: .5rem;
+  margin: 0;
+}
+
+.conflict-diff s {
+  opacity: .7;
+}
+
+.dialog-footer {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.dialog-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-left: auto;
+}
+
+.hold-note {
+  align-items: center;
+  color: var(--p-text-muted-color);
+  display: inline-flex;
+  font-size: .8125rem;
+  gap: .375rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host ::ng-deep .calls-table tr > td { transition: none; }
+}
+
+.status-select {
+  display: inline-flex;
+  width: fit-content;
+}

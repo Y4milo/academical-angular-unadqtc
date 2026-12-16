@@ -33,6 +33,7 @@ import {
   DegreeAcademicProgram,
   DegreeRecord,
   DegreeRecordPayload,
+  DegreeEditLockInfo,
   DegreeStudentCandidate,
   DegreeStudentSearchStatus,
   CoreAcademicStudentCandidate,
@@ -69,6 +70,13 @@ import {AppLucideIconComponent} from '../../../core/components/lucide-icon/lucid
 import {lucideClass} from '../../../core/utils/lucide-icon.util';
 import {LucideClassPipe} from '../../../core/pipes/lucide-class.pipe';
 import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './degree-sunedu-export-dialog.component';
+import {LiveStatusComponent} from '../../../core/realtime/live-status.component';
+import {liveRefresh} from '../../../core/realtime/live-refresh';
+import {RealtimeService} from '../../../core/realtime/realtime.service';
+import {LoginService} from '../../../services/login.service';
+import {DegreeEditingBadgeComponent} from './degree-editing-badge.component';
+import {DegreeEditLockKeeper, blockingLock, lockLabel, lockedError, lockTooltip, nextLockExpiry, staleError} from './degree-edit-lock';
+import {RecordFieldChange, mergeRecordChanges} from './degree-record-merge';
 
 @Component({
   selector: 'app-degree-records',
@@ -76,6 +84,7 @@ import {DegreeSuneduExportDialogComponent, SuneduExportReviewRequest} from './de
   imports: [LucideClassPipe, AppLucideIconComponent, 
     FormsModule, DatePipe, NgFor, NgIf, ButtonModule, CheckboxModule, DialogModule, TableModule, TagModule, TooltipModule,
     InputTextModule, Select, DatePicker, ListboxModule, ConfirmDialogModule, InputNumberModule, FieldsetModule, MessageModule, ProgressBarModule, IconFieldModule, InputIconModule, OverlayBadgeModule, DegreeSuneduExportDialogComponent,
+    LiveStatusComponent, DegreeEditingBadgeComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './degree-records.component.html',
@@ -161,6 +170,23 @@ export class DegreeRecordsComponent implements OnInit {
   private readonly searchChanges = new Subject<void>();
   private requestSeq = 0;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService);
+  private readonly loginService = inject(LoginService);
+  private readonly lockKeeper = new DegreeEditLockKeeper(inject(DegreesTitlesService), this.destroyRef, message => this.notifyBusy(message));
+  /** The channel the padrón listens to now: the selected call, or every call. */
+  private liveChannel: string | null = null;
+  private stopLive: (() => void) | null = null;
+  private lockExpiryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The dialog fields as they were when the record was read (or last merged), to tell what this person changed from what changed meanwhile. */
+  private editBase: DegreeRecordPayload | null = null;
+  /** The updated_at of the record the dialog is based on; the API refuses the save if the record changed after it. */
+  private editVersion: string | null = null;
+  /** Rows somebody just changed, by record id. */
+  readonly recentRecords = new Map<number, {by: string | null; flash: boolean}>();
+  /** «Mientras editabas, …»: what changed meanwhile and was taken into the form. */
+  syncNotice: {title: string; changes: RecordFieldChange[]} | null = null;
+  /** Somebody saved the same fields this person changed (only if a lock expired): nothing was saved; choose. */
+  recordConflict: {changes: RecordFieldChange[]; fresh: DegreeRecord} | null = null;
   studentSearch = '';
   page = 1;
   perPage = 15;
@@ -219,6 +245,48 @@ export class DegreeRecordsComponent implements OnInit {
     this.search = this.route.snapshot.queryParamMap.get('search') ?? '';
     this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadRecords(1));
     this.loadCatalogs();
+    this.destroyRef.onDestroy(() => {
+      this.stopLive?.();
+      if (this.lockExpiryTimer !== null) clearTimeout(this.lockExpiryTimer);
+    });
+  }
+
+  /**
+   * Live: the padrón listens to the selected call (or to every call when none is selected). A notice refreshes the rows, the summary and
+   * the calls quietly; while a record's dialog is open, what changed in it meanwhile is brought into the form.
+   */
+  private listenLive(): void {
+    const channel = this.selectedCallId ? `degree-calls.${this.selectedCallId}` : 'degree-calls';
+    if (channel === this.liveChannel) return;
+    this.stopLive?.();
+    this.liveChannel = channel;
+    const stopRefresh = liveRefresh(this.realtime, this.destroyRef, {
+      channels: [{name: channel, event: '.changed'}],
+      refresh: () => this.refreshQuietly(),
+    });
+    const stopNotices = this.realtime.listen<{call_id: number; record_id: number | null; by: string | null}>(channel, '.changed', notice => {
+      if (notice?.record_id) this.markRecordChanged(notice.record_id, notice.by);
+    });
+    this.stopLive = () => {
+      stopRefresh();
+      stopNotices();
+    };
+  }
+
+  /** A live refresh: the same page and filters, no loading veil. */
+  private refreshQuietly(): void {
+    this.loadRecords(this.page, true);
+    this.refreshCalls();
+  }
+
+  private markRecordChanged(recordId: number, by: string | null): void {
+    if (this.dialogVisible && this.editing?.id === recordId) return;
+    this.recentRecords.set(recordId, {by: by ? `Actualizado por ${by} · ahora` : null, flash: true});
+    setTimeout(() => {
+      const current = this.recentRecords.get(recordId);
+      if (current) current.flash = false;
+    }, 2500);
+    setTimeout(() => this.recentRecords.delete(recordId), 9000);
   }
 
   onSearchChange(): void {
@@ -289,10 +357,12 @@ export class DegreeRecordsComponent implements OnInit {
     });
   }
 
-  loadRecords(page = 1): void {
-    this.loading = true;
+  /** `quiet`: a live refresh, without the loading veil and without moving the page. */
+  loadRecords(page = 1, quiet = false): void {
+    this.listenLive();
+    if (!quiet) this.loading = true;
     const seq = ++this.requestSeq;
-    if (page === 1) this.loadSummary();
+    if (page === 1 || quiet) this.loadSummary();
     this.service.listRecords({call_id: this.selectedCallId, search: this.search.trim(), ...this.cardFilter, page, per_page: this.perPage})
       .subscribe({
         next: response => {
@@ -302,12 +372,14 @@ export class DegreeRecordsComponent implements OnInit {
           this.records = response.data ?? [];
           this.total = response.meta?.total ?? 0;
           this.page = response.meta?.current_page ?? page;
+          this.scheduleLockExpiry();
+          this.syncOpenRecord();
         },
         error: error => {
           if (seq !== this.requestSeq) return;
           this.loading = false;
           this.searchPending = false;
-          this.notifications.notifyApiData(error);
+          if (!quiet) this.notifications.notifyApiData(error);
         },
       });
   }
@@ -381,8 +453,30 @@ export class DegreeRecordsComponent implements OnInit {
     this.dialogVisible = true;
   }
 
+  /** Takes the student's edit lock first: if somebody else has it open, the dialog does not open and says who. */
   openEdit(record: DegreeRecord): void {
-    if (record.call?.status?.value !== 'open' || record.status?.value === 'annulled') return;
+    if (!this.canModify(record)) return;
+    this.lockKeeper.acquire('record', record.id).subscribe(result => {
+      if (!result.held) {
+        this.notifyBusy(result.message);
+        this.loadRecords(this.page, true);
+        return;
+      }
+      this.fillEditForm(record);
+      this.dialogVisible = true;
+    });
+  }
+
+  /** The dialog closed (saved, cancelled or the X): the lock goes so the others can edit. */
+  onRecordDialogHide(): void {
+    if (this.lockKeeper.current?.type === 'record') this.lockKeeper.release();
+    this.syncNotice = null;
+    this.recordConflict = null;
+    this.editBase = null;
+    this.editVersion = null;
+  }
+
+  private fillEditForm(record: DegreeRecord): void {
     this.editing = record;
     this.selectedStudent = null;
     this.officialStudentCode = '';
@@ -409,7 +503,10 @@ export class DegreeRecordsComponent implements OnInit {
     this.revalidationEnabled = ['PROC_REV_PAIS', 'PROC_REV_UNIV', 'PROC_REV_GRADO', 'CRIT_REV']
       .some(field => !!this.form.sunedu_data[field]);
     this.saveAttempted = false;
-    this.dialogVisible = true;
+    this.syncNotice = null;
+    this.recordConflict = null;
+    this.editBase = this.formPayload();
+    this.editVersion = record.updated_at ?? null;
   }
 
   toggleRevalidation(): void {
@@ -937,13 +1034,149 @@ export class DegreeRecordsComponent implements OnInit {
     if (this.formProblems.length) {
       return;
     }
-    const payload: DegreeRecordPayload = {
+    const payload = this.formPayload();
+    if (this.editing) payload.version = this.editVersion;
+    this.submitRecord(payload);
+  }
+
+  /** The dialog fields as the API receives them. */
+  private formPayload(): DegreeRecordPayload {
+    return {
       ...this.form,
       resolution_date: this.formatDate(this.form.resolution_date),
       diploma_date: this.formatDate(this.form.diploma_date),
       sunedu_data: this.serialiseSuneduData(this.form.sunedu_data),
     };
+  }
+
+  /**
+   * The record changed after the dialog read it (the student sent the ethnic form, the institutional account was verified, or a lock
+   * expired). What changed is taken into the form unless this person changed the same field; then nothing is saved and they choose.
+   * Says whether it collided, brought something the dialog shows (then the person sees it before saving), or nothing visible.
+   */
+  private takeChangesFrom(fresh: DegreeRecord): 'conflict' | 'visible' | 'silent' {
+    if (!this.editing || !this.editBase) return 'silent';
+    const before = this.editing;
+    const base = this.editBase;
+    const mine = this.formPayload();
+    const currentForm = this.form;
+    const currentRevalidation = this.revalidationEnabled;
+    const typed = {code: this.officialStudentCode, reason: this.officialCodeReason, attempted: this.officialCodeAttempted, saveAttempted: this.saveAttempted};
+    this.fillEditForm(fresh);
+    this.officialStudentCode = typed.code;
+    this.officialCodeReason = typed.reason;
+    this.officialCodeAttempted = typed.attempted;
+    this.saveAttempted = typed.saveAttempted;
+    const theirs = this.formPayload();
+    const freshForm = this.form;
+    const merge = mergeRecordChanges(base, mine, theirs, key => this.fieldLabelFor(key));
+    if (merge.conflicts.length) {
+      // Keep what this person wrote on screen; the conflict message offers both ways out.
+      this.form = currentForm;
+      this.revalidationEnabled = currentRevalidation;
+      this.editing = before;
+      this.editBase = base;
+      this.editVersion = before.updated_at ?? null;
+      this.recordConflict = {changes: merge.conflicts, fresh};
+      return 'conflict';
+    }
+    // The fresh record, with what this person changed put back on top.
+    this.form = freshForm;
+    this.applyOwnChanges(merge.mine);
+    this.revalidationEnabled = currentRevalidation || this.revalidationEnabled;
+    const email = this.emailChange(before, fresh);
+    const changes = [...merge.theirs, ...(email ? [email] : [])];
+    if (!changes.length) return 'silent';
+    this.syncNotice = {title: this.syncTitle(before, fresh), changes};
+    return 'visible';
+  }
+
+  /** While the dialog is open, a live refresh that brings this record changed takes its changes into the form. */
+  private syncOpenRecord(): void {
+    if (!this.dialogVisible || !this.editing || this.saving) return;
+    const fresh = this.records.find(record => record.id === this.editing!.id);
+    if (!fresh || !fresh.updated_at || fresh.updated_at === this.editVersion) return;
+    this.takeChangesFrom(fresh);
+  }
+
+  /** «Descartar lo mío y ver lo nuevo». */
+  discardMine(): void {
+    if (!this.recordConflict) return;
+    this.fillEditForm(this.recordConflict.fresh);
+  }
+
+  /** «Guardar encima»: what this person wrote wins over what was saved meanwhile. */
+  saveMineOver(): void {
+    if (!this.recordConflict) return;
+    const fresh = this.recordConflict.fresh;
+    this.recordConflict = null;
+    this.editVersion = fresh.updated_at ?? null;
+    const payload = this.formPayload();
+    payload.version = this.editVersion;
+    payload.force = true;
     this.submitRecord(payload);
+  }
+
+  private applyOwnChanges(changes: Record<string, unknown> & {sunedu_data?: Record<string, unknown>}): void {
+    const {sunedu_data: sunedu, ...rest} = changes;
+    Object.entries(rest).forEach(([key, value]) => {
+      this.form[key] = ['resolution_date', 'diploma_date'].includes(key) ? this.parseDate(value as string | null) : value;
+    });
+    if (sunedu) {
+      const dateKeys = new Set([...this.suneduGroups.flatMap(group => group.fields), ...this.conditionalSuneduFields]
+        .filter(field => field.type === 'date').map(field => field.key));
+      Object.entries(sunedu).forEach(([key, value]) => {
+        this.form.sunedu_data[key] = dateKeys.has(key) && typeof value === 'string' ? this.parseDate(value) : value;
+      });
+    }
+  }
+
+  /** The institutional email field just changed by a verification meanwhile: it is outlined while the notice is up. */
+  get emailJustUpdated(): boolean {
+    return !!this.syncNotice?.changes.some(change => change.key === 'institutional_email');
+  }
+
+  /** How a changed value reads in the notice: catalogs by their name, nothing as «—». */
+  changeValueText(change: RecordFieldChange, side: 'from' | 'to'): string {
+    const value = change[side];
+    if (value === null || value === undefined || value === '') return '—';
+    const catalogs: Record<string, {id: number; label?: string | null}[]> = {
+      degree_type_id: this.degreeTypes, diploma_issue_type_id: this.issueTypes,
+    };
+    const catalog = catalogs[change.key];
+    if (catalog) return catalog.find(option => option.id === Number(value))?.label ?? String(value);
+    if (change.key === 'gender') return value === 'F' ? 'Femenino' : value === 'M' ? 'Masculino' : String(value);
+    if (value instanceof Date) return value.toLocaleDateString('es-PE');
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('/');
+    return String(value);
+  }
+
+  private emailChange(before: DegreeRecord, fresh: DegreeRecord): RecordFieldChange | null {
+    const from = before.institutional_identity?.institutional_email ?? null;
+    const to = fresh.institutional_identity?.institutional_email ?? null;
+    return from === to ? null : {key: 'institutional_email', label: 'Correo institucional', from, to};
+  }
+
+  private syncTitle(before: DegreeRecord, fresh: DegreeRecord): string {
+    const time = fresh.updated_at ? ` (${new Date(fresh.updated_at).toLocaleTimeString('es-PE', {hour: '2-digit', minute: '2-digit', hour12: false})})` : '';
+    const who = fresh.gender === 'F' ? 'de la estudiante' : 'del estudiante';
+    if (this.emailChange(before, fresh)) return `Mientras editabas, se verificó la cuenta institucional ${who}${time}.`;
+    return `Mientras editabas, cambiaron datos ${who}${time}.`;
+  }
+
+  private fieldLabelFor(key: string): string {
+    const labels: Record<string, string> = {
+      degree_type_id: 'Grado o título', gender: 'Sexo', diploma_issue_type_id: 'Tipo de emisión', faculty_id: 'Facultad',
+      professional_career_id: 'Carrera profesional', degree_program_id: 'Programa o especialidad', degree_denomination_id: 'Denominación',
+      resolution_number: 'Resolución de otorgamiento', resolution_date: 'Fecha de la resolución de otorgamiento', diploma_number: 'Número de diploma',
+      diploma_date: 'Fecha del diploma', registry_book: 'Libro', registry_folio: 'Folio', registry_number: 'Número de registro',
+      academic_profile_id: 'Perfil académico', manual_academic_profile_id: 'Perfil académico', student_id: 'Estudiante',
+    };
+    if (key.startsWith('sunedu_data.')) {
+      const suneduKey = key.slice('sunedu_data.'.length);
+      return this.suneduGroups.flatMap(group => group.fields).find(field => field.key === suneduKey)?.label ?? suneduKey;
+    }
+    return labels[key] ?? key;
   }
 
   /** Continúa el guardado bajo responsabilidad del usuario (el servidor lo audita). */
@@ -987,6 +1220,23 @@ export class DegreeRecordsComponent implements OnInit {
       },
       error: error => {
         this.saving = false;
+        const stale = staleError<DegreeRecord>(error);
+        if (stale && this.editing) {
+          // Something saved the record after the dialog read it (the ethnic form, the account check): take it in. If it is nothing the
+          // dialog shows, save again on top of it; if it shows, the notice tells what changed and the person saves again having seen it.
+          if (this.takeChangesFrom(stale.data) === 'silent') {
+            const again = this.formPayload();
+            again.version = this.editVersion;
+            if (payload.acknowledge_stale_authorities) again.acknowledge_stale_authorities = true;
+            this.submitRecord(again);
+          }
+          return;
+        }
+        const locked = lockedError(error);
+        if (locked) {
+          this.notifyBusy(locked.message);
+          return;
+        }
         const warning = this.staleWarningFrom(error);
         if (warning) {
           this.staleWarning = warning;
@@ -1011,6 +1261,7 @@ export class DegreeRecordsComponent implements OnInit {
   }
 
   annul(record: DegreeRecord): void {
+    if (this.recordLock(record)) return;
     this.confirmationService.confirm({
       header: 'Anular registro',
       message: `¿Desea anular el registro de ${record.full_name}? Se conservará para auditoría.`,
@@ -1026,13 +1277,51 @@ export class DegreeRecordsComponent implements OnInit {
           }
           this.notifications.notifyApiData(response);
         },
-        error: error => this.notifications.notifyApiData(error),
+        error: error => {
+          const locked = lockedError(error);
+          if (locked) {
+            this.notifyBusy(locked.message);
+            this.loadRecords(this.page, true);
+            return;
+          }
+          this.notifications.notifyApiData(error);
+        },
       }),
     });
   }
 
   canModify(record: DegreeRecord): boolean {
-    return record.call?.status?.value === 'open' && record.status?.value !== 'annulled';
+    return record.call?.status?.value === 'open' && record.status?.value !== 'annulled' && !this.recordLock(record);
+  }
+
+  /** The lock that keeps this tab from editing or annulling the student (somebody else, or the same person in another tab). */
+  recordLock(record: DegreeRecord): DegreeEditLockInfo | null {
+    return blockingLock(record.lock, this.service.editTab, this.loginService.getUser()?.id);
+  }
+
+  recordLockLabel(lock: DegreeEditLockInfo): string {
+    return lockLabel(lock, this.service.editTab, this.loginService.getUser()?.id);
+  }
+
+  recordLockTooltip(lock: DegreeEditLockInfo, record: DegreeRecord): string {
+    return lockTooltip(lock, record.gender === 'F' ? 'a esta estudiante' : 'a este estudiante', this.service.editTab, this.loginService.getUser()?.id);
+  }
+
+  /** «está editando a este estudiante» reads «a este estudiante»: the person sees the subject, not a record id. */
+  editingNote(record: DegreeRecord): string {
+    return record.gender === 'F' ? 'Los demás ven que estás editando a esta estudiante' : 'Los demás ven que estás editando a este estudiante';
+  }
+
+  /** A lock nobody renews frees itself: look again right after the first one expires (the socket does not hear an expiry). */
+  private scheduleLockExpiry(): void {
+    if (this.lockExpiryTimer !== null) clearTimeout(this.lockExpiryTimer);
+    this.lockExpiryTimer = null;
+    const wait = nextLockExpiry(this.records.map(record => record.lock));
+    if (wait !== null) this.lockExpiryTimer = setTimeout(() => this.loadRecords(this.page, true), wait + 1000);
+  }
+
+  private notifyBusy(message: string): void {
+    this.notifications.warning('En edición', message, 6000);
   }
 
   /** A blocked diploma does not download: it opens the record so the missing data can be completed. */

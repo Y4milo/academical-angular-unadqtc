@@ -1,8 +1,8 @@
 <div class="degree-calls">
   <div class="page-heading">
     <div>
-      <h2>Convocatorias de Grados y Títulos</h2>
-      <p>Administre los grupos de aptos asociados a una resolución.</p>
+      <h2 class="title-live">Convocatorias de Grados y Títulos <app-live-status /></h2>
+      <p>Administre los grupos de aptos de grados y títulos.</p>
     </div>
     <p-button type="button" label="Nueva convocatoria" (click)="openCreate()">
       <ng-template #icon><app-lucide-icon name="plus" [size]="16" /></ng-template>
@@ -19,7 +19,7 @@
           pInputText
           type="text"
           [(ngModel)]="search"
-          placeholder="Nombre o número de resolución"
+          placeholder="Nombre de la convocatoria"
           (ngModelChange)="onSearchChange()"
           (keyup.enter)="searchNow()" />
       </div>
@@ -61,7 +61,7 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Convocatoria</th>
-          <th>Resolución</th>
+          <th>Creada</th>
           <th style="width: 9rem">Estado</th>
           <th style="width: 7rem">Aptos</th>
           <th class="actions-head" pFrozenColumn alignFrozen="right">Acciones</th>
@@ -69,17 +69,22 @@
       </ng-template>
 
       <ng-template pTemplate="body" let-call>
-        <tr>
+        <tr [class.row-flash]="recent.get(call.id)?.flash" [attr.data-call-id]="call.id">
           <td class="cell-name">
             <div class="call-name">
               <strong>{{ call.name }}</strong>
-              <small>Creado por {{ call.created_by || 'usuario no disponible' }}</small>
+              @if (callLock(call); as lock) {
+                <app-degree-editing-badge [name]="lock.name" [label]="lockLabel(lock)" [tooltip]="lockTooltip(lock)" />
+              } @else if (recent.get(call.id)?.by; as by) {
+                <small class="recent-change"><app-lucide-icon name="refresh-cw" [size]="13" />{{ by }} · ahora</small>
+              } @else {
+                <small>Creado por {{ call.created_by || 'usuario no disponible' }}</small>
+              }
             </div>
           </td>
           <td class="cell-resolution">
             <div class="resolution">
-              <strong>{{ call.resolution_number || 'Pendiente' }}</strong>
-              <span>{{ call.resolution_date ? (call.resolution_date | date:'dd/MM/yyyy') : 'Sin fecha' }}</span>
+              <span>{{ call.created_at ? (call.created_at | date:'dd/MM/yyyy') : '—' }}</span>
             </div>
           </td>
           <td class="cell-status">
@@ -100,19 +105,28 @@
                 <ng-template #icon><app-lucide-icon name="users" [size]="16" /></ng-template>
               </p-button>
               @if (canEdit(call)) {
-                <p-button
-                  type="button"
-                  size="small"
-                  severity="secondary"
-                  [outlined]="true"
-                  styleClass="icon-action"
-                  [ariaLabel]="editLabel(call)"
-                  [pTooltip]="editLabel(call)"
-                  tooltipPosition="top"
-                  [disabled]="actionId === call.id"
-                  (click)="openEdit(call)">
-                  <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
-                </p-button>
+                @if (callLock(call); as lock) {
+                  <span class="locked-action" [pTooltip]="lockTooltip(lock)" tooltipPosition="top" data-testid="locked-edit">
+                    <p-button type="button" size="small" severity="help" [outlined]="true" styleClass="icon-action locked"
+                              ariaLabel="Editar no disponible" [disabled]="true">
+                      <ng-template #icon><app-lucide-icon name="lock" [size]="16" /></ng-template>
+                    </p-button>
+                  </span>
+                } @else {
+                  <p-button
+                    type="button"
+                    size="small"
+                    severity="secondary"
+                    [outlined]="true"
+                    styleClass="icon-action"
+                    ariaLabel="Editar"
+                    pTooltip="Editar"
+                    tooltipPosition="top"
+                    [loading]="actionId === call.id"
+                    (click)="openEdit(call)">
+                    <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
+                  </p-button>
+                }
               }
               <span class="export-action" [pTooltip]="exportTooltip(call)" tooltipPosition="top" data-testid="export-action">
                 @if (call.exports_count > 0) {
@@ -130,19 +144,19 @@
                 }
               </span>
               @if (hasMoreActions(call)) {
-                <p-button
-                  type="button"
-                  size="small"
-                  severity="secondary"
-                  [outlined]="true"
-                  styleClass="icon-action"
-                  ariaLabel="Más acciones"
-                  pTooltip="Más acciones"
-                  tooltipPosition="top"
-                  [disabled]="actionId === call.id"
-                  (click)="openMoreActions($event, call)">
-                  <ng-template #icon><app-lucide-icon name="ellipsis-vertical" [size]="16" /></ng-template>
-                </p-button>
+                <span [pTooltip]="moreActionsTooltip(call)" tooltipPosition="top">
+                  <p-button
+                    type="button"
+                    size="small"
+                    severity="secondary"
+                    [outlined]="true"
+                    styleClass="icon-action"
+                    ariaLabel="Más acciones"
+                    [disabled]="actionId === call.id || !!callLock(call)"
+                    (click)="openMoreActions($event, call)">
+                    <ng-template #icon><app-lucide-icon name="ellipsis-vertical" [size]="16" /></ng-template>
+                  </p-button>
+                </span>
               }
             </div>
           </td>
@@ -167,66 +181,84 @@
   [closable]="!saving"
   [dismissableMask]="!saving"
   [style]="{width: 'min(92vw, 560px)'}"
-  [header]="isResolutionOnlyEdit() ? 'Completar resolución' : (editingCall ? 'Editar convocatoria' : 'Nueva convocatoria')">
+  (onHide)="onFormHide()"
+  [header]="editingCall ? 'Editar convocatoria' : 'Nueva convocatoria'">
   <div class="form-grid">
-    <p class="required-legend"><span class="required">*</span> Campos obligatorios</p>
-    <p-message
-      *ngIf="formVisible"
-      [severity]="formStatusMessageSeverity()"
-      [closable]="false"
-      styleClass="call-status-message">
-      <div class="call-status-content">
-        <span>Estado</span>
-        <p-tag
-          [value]="editingCall?.status?.label || 'Borrador'"
-          [severity]="editingCall ? statusSeverity(editingCall.status.value) : 'secondary'">
-        </p-tag>
-        <small>{{ formStatusDescription() }}</small>
-      </div>
-    </p-message>
+    @if (conflict) {
+      <p-message severity="warn" [closable]="false" styleClass="call-conflict" data-testid="call-conflict">
+        <div class="conflict-body">
+          <strong>No se guardó: {{ conflict.updatedBy || 'otra persona' }} cambió esta convocatoria{{ conflict.fresh.updated_at ? ' a las ' + (conflict.fresh.updated_at | date:'HH:mm') : '' }}, mientras la editabas.</strong>
+          @if (conflict.changes.length) {
+            <dl class="conflict-diff">
+              @for (change of conflict.changes; track change.label) {
+                <dt>{{ change.label }}</dt><dd><s>{{ change.from }}</s><span aria-hidden="true">→</span><b>{{ change.to }}</b></dd>
+              }
+            </dl>
+          }
+          <span>Tus cambios siguen en el formulario. Elige cómo seguir.</span>
+        </div>
+      </p-message>
+    }
+    @if (!readOnlyForm) {
+      <p class="required-legend"><span class="required">*</span> Campos obligatorios</p>
+    }
     <div class="field full-width" [class.field-error]="formAttempted && !form.name.trim()">
       <label for="call-name">Nombre <span class="required">*</span></label>
       <input id="call-name" pInputText type="text" maxlength="150" [(ngModel)]="form.name"
-             [disabled]="isResolutionOnlyEdit()" aria-required="true" />
-      <small *ngIf="isResolutionOnlyEdit()">El nombre permanece bloqueado para conservar el historial de la convocatoria.</small>
+             [disabled]="nameLocked || readOnlyForm" aria-required="true" />
+      <small *ngIf="nameLocked">El nombre queda fijo mientras esté cerrada, para conservar el historial.</small>
       <small *ngIf="formAttempted && !form.name.trim()" class="validation-message">Ingrese el nombre de la convocatoria.</small>
     </div>
-    <div class="field full-width"
-         [class.field-error]="formAttempted && isResolutionOnlyEdit() && !form.resolution_number.trim()">
-      <label for="resolution-number">Número de resolución <span *ngIf="isResolutionOnlyEdit()" class="required">*</span></label>
-      <input id="resolution-number" pInputText type="text" maxlength="150" [(ngModel)]="form.resolution_number"
-             [attr.aria-required]="isResolutionOnlyEdit()" />
-      <small>Será obligatorio antes de abrir la convocatoria.</small>
-      <small *ngIf="formAttempted && isResolutionOnlyEdit() && !form.resolution_number.trim()" class="validation-message">Ingrese el número de resolución.</small>
-    </div>
-    <div class="field full-width"
-         [class.field-error]="formAttempted && isResolutionOnlyEdit() && !form.resolution_date">
-      <label for="resolution-date">Fecha de resolución <span *ngIf="isResolutionOnlyEdit()" class="required">*</span></label>
-      <p-datePicker
-        inputId="resolution-date"
-        [(ngModel)]="form.resolution_date"
-        dateFormat="dd/mm/yy"
-        [showIcon]="true"
-        [showButtonBar]="true"
-        [attr.aria-required]="isResolutionOnlyEdit()"
-        appendTo="body"
-        placeholder="Seleccionar fecha">
-      </p-datePicker>
-      <small *ngIf="formAttempted && isResolutionOnlyEdit() && !form.resolution_date" class="validation-message">Seleccione la fecha de resolución.</small>
+    <div class="field full-width">
+      <span class="field-label" id="call-status-label">Estado</span>
+      @if (editingCall?.status?.value === 'exported') {
+        <div class="status-box">
+          <p-tag value="Exportada" severity="info"></p-tag>
+          <small>Exportada a SUNEDU{{ editingCall?.updated_at ? ' el ' + (editingCall?.updated_at | date:'dd/MM/yyyy') : '' }}</small>
+        </div>
+      }
+      <span class="status-select" [pTooltip]="statusTooltip" tooltipPosition="top">
+      <p-selectbutton
+        [options]="statusChoices"
+        [(ngModel)]="form.status"
+        optionLabel="label"
+        optionValue="value"
+        optionDisabled="disabled"
+        [allowEmpty]="false"
+        [disabled]="readOnlyForm"
+        ariaLabelledBy="call-status-label"
+        data-testid="call-status">
+      </p-selectbutton>
+      </span>
+      @if (statusHint) {
+        <small>{{ statusHint }}</small>
+      }
+      @if (closingNow) {
+        <p-message severity="warn" [closable]="false" styleClass="close-warning">
+          Al guardar, el padrón pasa a solo consulta: ya no se podrán agregar ni editar aptos. Para volver a abrirla hará falta un administrador.
+        </p-message>
+      }
     </div>
   </div>
 
   <ng-template pTemplate="footer">
-    <button pButton type="button" label="Cancelar" severity="secondary" [disabled]="saving" (click)="formVisible = false"></button>
-    <p-button
-     
-      type="button"
-     
-      [label]="saving ? 'Guardando...' : 'Guardar'"
-      [disabled]="saving"
-      (click)="save()">
-      <ng-template #icon><app-lucide-icon name="save" [size]="16" /></ng-template>
-    
-    </p-button>
+    <div class="dialog-footer">
+      @if (editingCall && !readOnlyForm) {
+        <span class="hold-note"><app-lucide-icon name="lock" [size]="14" />Los demás ven que la estás editando</span>
+      }
+      <div class="dialog-footer__actions">
+        @if (readOnlyForm) {
+          <p-button type="button" label="Cerrar" severity="secondary" [text]="true" (click)="formVisible = false"></p-button>
+        } @else if (conflict) {
+          <p-button type="button" label="Descartar lo mío y ver lo nuevo" severity="secondary" [text]="true" [disabled]="saving" (click)="takeFresh()"></p-button>
+          <p-button type="button" label="Guardar encima" severity="danger" [loading]="saving" (click)="saveOver()"></p-button>
+        } @else {
+          <p-button type="button" label="Cancelar" severity="secondary" [text]="true" [disabled]="saving" (click)="formVisible = false"></p-button>
+          <p-button type="button" [label]="saving ? 'Guardando...' : 'Guardar'" [disabled]="saving" (click)="save()">
+            <ng-template #icon><app-lucide-icon name="save" [size]="16" /></ng-template>
+          </p-button>
+        }
+      </div>
+    </div>
   </ng-template>
 </p-dialog>

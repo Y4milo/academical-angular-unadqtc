@@ -2,7 +2,7 @@
   <p-confirmDialog></p-confirmDialog>
   <div class="page-heading">
     <div>
-      <h1>Padrón de aptos</h1>
+      <h1 class="title-live">Padrón de aptos <app-live-status /></h1>
       <p>Registro de estudiantes aptos por convocatoria de grados y títulos.</p>
     </div>
     <p-button type="button" label="Agregar estudiante" (click)="openCreate()"
@@ -164,9 +164,17 @@
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-record>
-      <tr>
+      <tr [class.row-flash]="recentRecords.get(record.id)?.flash" [attr.data-record-id]="record.id">
         <td><p-tableCheckbox [value]="record"></p-tableCheckbox></td>
-        <td><strong>{{ record.full_name }}</strong><small>{{ record.student_code }}</small></td>
+        <td><strong>{{ record.full_name }}</strong>
+          @if (recordLock(record); as lock) {
+            <app-degree-editing-badge [name]="lock.name" [label]="recordLockLabel(lock)" [tooltip]="recordLockTooltip(lock, record)" />
+          } @else if (recentRecords.get(record.id)?.by; as by) {
+            <small class="recent-change"><app-lucide-icon name="refresh-cw" size="1em" />{{ by }}</small>
+          } @else {
+            <small>{{ record.student_code }}</small>
+          }
+        </td>
         <td>{{ record.document_number }}</td>
         <td>{{ record.degree_type?.label }}<small>{{ record.degree_denomination }}</small></td>
         <td>{{ record.call?.name }}</td>
@@ -218,10 +226,18 @@
           </div>
         </td>
         <td class="actions">
-          <p-button type="button" [text]="true" pTooltip="Editar"
-                  [disabled]="!canModify(record)" (click)="openEdit(record)">
-            <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
-          </p-button>
+          @if (recordLock(record); as lock) {
+            <span class="locked-action" [pTooltip]="recordLockTooltip(lock, record)" tooltipPosition="top" data-testid="locked-edit">
+              <p-button type="button" [text]="true" styleClass="locked" ariaLabel="Editar no disponible" [disabled]="true">
+                <ng-template #icon><app-lucide-icon name="lock" [size]="16" /></ng-template>
+              </p-button>
+            </span>
+          } @else {
+            <p-button type="button" [text]="true" pTooltip="Editar"
+                    [disabled]="!canModify(record)" (click)="openEdit(record)">
+              <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template>
+            </p-button>
+          }
           <p-button type="button" [text]="true"
                   [pTooltip]="pdfTooltip(record)" [loading]="downloadingPdfId === record.id"
                   [disabled]="record.status?.value === 'annulled' || (downloadingPdfId !== null && downloadingPdfId !== record.id)"
@@ -297,8 +313,34 @@
   </ng-template>
 </p-dialog>
 
-<p-dialog [(visible)]="dialogVisible" [modal]="true" [style]="{width: 'min(1180px, 98vw)'}"
+<p-dialog [(visible)]="dialogVisible" [modal]="true" [style]="{width: 'min(1180px, 98vw)'}" (onHide)="onRecordDialogHide()"
           [header]="editing ? 'Editar registro del padrón' : 'Agregar estudiante apto'">
+  @if (recordConflict) {
+    <p-message severity="warn" [closable]="false" styleClass="w-full mb-3" data-testid="record-conflict">
+      <div class="sync-body">
+        <strong>No se guardó: alguien cambió los mismos datos mientras los editabas.</strong>
+        <dl class="sync-diff">
+          @for (change of recordConflict.changes; track change.key) {
+            <dt>{{ change.label }}</dt><dd><s>{{ changeValueText(change, 'from') }}</s><span aria-hidden="true">→</span><b>{{ changeValueText(change, 'to') }}</b></dd>
+          }
+        </dl>
+        <span>Tus cambios siguen en el formulario. Elige cómo seguir.</span>
+      </div>
+    </p-message>
+  } @else if (syncNotice) {
+    <p-message severity="info" [closable]="true" (onClose)="syncNotice = null" styleClass="w-full mb-3" data-testid="record-sync">
+      <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="18" /></ng-template>
+      <div class="sync-body">
+        <strong>{{ syncNotice.title }}</strong>
+        <dl class="sync-diff">
+          @for (change of syncNotice.changes; track change.key) {
+            <dt>{{ change.label }}</dt><dd><s>{{ changeValueText(change, 'from') }}</s><span aria-hidden="true">→</span><b>{{ changeValueText(change, 'to') }}</b></dd>
+          }
+        </dl>
+        <span>Se actualizó en el formulario. Lo que tú cambiaste sigue igual.</span>
+      </div>
+    </p-message>
+  }
   <p-message *ngIf="saveAttempted && formProblems.length" severity="error" styleClass="w-full mb-3">
     <div>
       <strong>Revise estos datos antes de guardar:</strong>
@@ -531,7 +573,7 @@
                 placeholder="Seleccione" appendTo="body"></p-select>
     </label>
     <label><span>Correo institucional <p-tag class="field-note" severity="secondary" value="Solo verificación"></p-tag></span><small>DATO INSTITUCIONAL</small>
-      <span class="input-with-icon"><app-lucide-icon name="mail" size="1em" />
+      <span class="input-with-icon" [class.just-updated]="emailJustUpdated"><app-lucide-icon name="mail" size="1em" />
         <input pInputText [value]="selectedInstitutionalEmail" readonly>
       </span>
       <span class="identity-inline">
@@ -673,11 +715,23 @@
     </p-fieldset>
   </div>
   <ng-template pTemplate="footer">
-    <button pButton type="button" label="Cancelar" severity="secondary" [text]="true" (click)="dialogVisible = false"></button>
-    <p-button type="button" label="Guardar" [loading]="saving"
-            (click)="save()">
-      <ng-template #icon><app-lucide-icon name="save" [size]="16" /></ng-template>
-    </p-button>
+    <div class="dialog-footer">
+      @if (editing) {
+        <span class="hold-note"><app-lucide-icon name="lock" [size]="14" />{{ editingNote(editing) }}</span>
+      }
+      <div class="dialog-footer__actions">
+        @if (recordConflict) {
+          <p-button type="button" label="Descartar lo mío y ver lo nuevo" severity="secondary" [text]="true" [disabled]="saving" (click)="discardMine()"></p-button>
+          <p-button type="button" label="Guardar encima" severity="danger" [loading]="saving" (click)="saveMineOver()"></p-button>
+        } @else {
+          <p-button type="button" label="Cancelar" severity="secondary" [text]="true" (click)="dialogVisible = false"></p-button>
+          <p-button type="button" label="Guardar" [loading]="saving"
+                  (click)="save()">
+            <ng-template #icon><app-lucide-icon name="save" [size]="16" /></ng-template>
+          </p-button>
+        }
+      </div>
+    </div>
   </ng-template>
 </p-dialog>
 

@@ -1,5 +1,5 @@
 import {Injectable} from '@angular/core';
-import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
+import {HttpClient, HttpHeaders, HttpParams, HttpResponse} from '@angular/common/http';
 import {Observable} from 'rxjs';
 import {environment} from '../../environments/environment';
 import {ApiData} from '../models/api/api-data.model';
@@ -11,6 +11,17 @@ export interface DegreeCallStatus {
   value: DegreeCallStatusValue;
   label: string;
 }
+
+/** Somebody has the edit dialog of a call or of a student open (the API frees it two minutes after the last renewal). */
+export interface DegreeEditLockInfo {
+  user_id: number;
+  name: string;
+  since: string | null;
+  expires_at: string | null;
+  tab: string;
+}
+
+export type DegreeEditLockType = 'call' | 'record';
 
 export interface DegreeCall {
   id: number;
@@ -24,12 +35,20 @@ export interface DegreeCall {
   updated_by: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** Who is editing the call now. */
+  lock?: DegreeEditLockInfo | null;
+  /** Somebody editing one of its students (closing and exporting wait). */
+  record_lock?: (DegreeEditLockInfo & {count: number}) | null;
 }
 
+/** A call no longer carries a resolution: its form sets the name and the state (open or closed). */
 export interface DegreeCallPayload {
   name: string;
-  resolution_number: string | null;
-  resolution_date: string | null;
+  status?: 'open' | 'closed';
+  /** The updated_at the dialog read; a different one on the server means somebody saved meanwhile. */
+  version?: string | null;
+  /** «Guardar encima»: save even if somebody saved meanwhile. */
+  force?: boolean;
 }
 
 export interface DegreeCallListResponse {
@@ -267,6 +286,9 @@ export interface DegreeRecord {
   };
   /** Whether the diploma PDF can be generated and, when it cannot, what is missing (Spanish labels). */
   diploma?: {ready: boolean; missing: string[]};
+  updated_at?: string | null;
+  /** Who has the edit dialog of this student open now. */
+  lock?: DegreeEditLockInfo | null;
 }
 
 export interface InstitutionalIdentityLookup {
@@ -334,6 +356,9 @@ export interface DegreeRecordPayload {
   registry_folio: string | null;
   registry_number: string | null;
   sunedu_data: Record<string, string | number | null>;
+  /** The updated_at the dialog read; a different one on the server means something saved the record meanwhile. */
+  version?: string | null;
+  force?: boolean;
 }
 
 export type DegreeGeneralAuthorityRoleKey =
@@ -507,7 +532,41 @@ export interface DegreeSuneduExportCheck {
 export class DegreesTitlesService {
   private readonly apiURL = `${environment.apiUrl}/degrees-titles`;
 
+  /**
+   * One id per browser tab: the API tells «you, in another tab» apart from this tab when it checks an edit lock. It lives in the tab's
+   * sessionStorage, so reloading the page keeps it and the person is not locked out of what they had open.
+   */
+  readonly editTab = DegreesTitlesService.tabId();
+
+  private static tabId(): string {
+    const key = 'degrees-edit-tab';
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) return saved;
+      const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem(key, id);
+      return id;
+    } catch {
+      return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    }
+  }
+
   constructor(private http: HttpClient) {}
+
+  private get tabHeaders(): {headers: HttpHeaders} {
+    return {headers: new HttpHeaders({'X-Edit-Tab': this.editTab})};
+  }
+
+  /** Takes or renews the edit lock (409 with `lock` says who has it). */
+  acquireEditLock(type: DegreeEditLockType, id: number): Observable<ApiData<{message: string; expires_in: number}>> {
+    return this.http.post<ApiData<{message: string; expires_in: number}>>(`${this.apiURL}/locks`, {type, id, tab: this.editTab});
+  }
+
+  releaseEditLock(type: DegreeEditLockType, id: number): Observable<ApiData<{message: string}>> {
+    return this.http.delete<ApiData<{message: string}>>(`${this.apiURL}/locks`, {body: {type, id, tab: this.editTab}});
+  }
 
   listCalls(filters: {
     search?: string;
@@ -531,19 +590,19 @@ export class DegreesTitlesService {
   }
 
   updateCall(id: number, payload: DegreeCallPayload): Observable<ApiData<DegreeCall>> {
-    return this.http.put<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}`, payload);
+    return this.http.put<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}`, payload, this.tabHeaders);
   }
 
   openCall(id: number): Observable<ApiData<DegreeCall>> {
-    return this.http.patch<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}/open`, {});
+    return this.http.patch<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}/open`, {}, this.tabHeaders);
   }
 
   closeCall(id: number): Observable<ApiData<DegreeCall>> {
-    return this.http.patch<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}/close`, {});
+    return this.http.patch<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}/close`, {}, this.tabHeaders);
   }
 
   annulCall(id: number): Observable<ApiData<DegreeCall>> {
-    return this.http.delete<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}`);
+    return this.http.delete<ApiData<DegreeCall>>(`${this.apiURL}/calls/${id}`, this.tabHeaders);
   }
 
   getSuneduExportCheck(callId: number): Observable<ApiData<DegreeSuneduExportCheck>> {
@@ -642,11 +701,11 @@ export class DegreesTitlesService {
   }
 
   updateRecord(id: number, payload: DegreeRecordPayload): Observable<ApiData<{message: string; data: DegreeRecord}>> {
-    return this.http.put<ApiData<{message: string; data: DegreeRecord}>>(`${this.apiURL}/records/${id}`, payload);
+    return this.http.put<ApiData<{message: string; data: DegreeRecord}>>(`${this.apiURL}/records/${id}`, payload, this.tabHeaders);
   }
 
   annulRecord(id: number): Observable<ApiData<{message: string; data: DegreeRecord}>> {
-    return this.http.delete<ApiData<{message: string; data: DegreeRecord}>>(`${this.apiURL}/records/${id}`);
+    return this.http.delete<ApiData<{message: string; data: DegreeRecord}>>(`${this.apiURL}/records/${id}`, this.tabHeaders);
   }
 
   startBulkProcess(action: 'pdf' | 'ethnicity-email', recordIds: number[]): Observable<ApiData<DegreeBulkProcess>> {
