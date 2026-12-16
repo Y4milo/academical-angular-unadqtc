@@ -45,9 +45,10 @@ describe('StaffMenuBaseComponent (marco único del personal)', () => {
     return requests.length;
   }
 
-  it('shows the own-attendance link only to the roles that record their own attendance, each to its own screen', async () => {
+  it('shows the own-attendance link to every staff role, each to its own screen', async () => {
     const expected: Record<string, string | null> = {
-      admin: '/admin/home', hr: '/hr/home', academic: '/academic/home', professor: '/staff/home', administrative: '/staff/home', accounting: null, degrees_titles: null, dbu: null, dbu_admin: null,
+      admin: '/admin/home', hr: '/hr/home', academic: '/academic/home', professor: '/staff/home', administrative: '/staff/home',
+      accounting: '/staff/home', degrees_titles: '/staff/home', dbu: '/staff/home', dbu_admin: '/staff/home', student: null,
     };
 
     for (const [name, target] of Object.entries(expected)) {

@@ -29,7 +29,8 @@ describe('staff routes', () => {
     {url: '/degrees-titles/records', allowed: ['degrees_titles', 'admin']},
     {url: '/dbu/cola', allowed: ['dbu_admin', 'dbu', 'admin']},
     {url: '/dbu/config', allowed: ['dbu_admin', 'admin']},
-    {url: '/staff/home', allowed: ['professor', 'administrative']},
+    // «Mis asistencias» de todo rol de personal sin pantalla de inicio de asistencia propia.
+    {url: '/staff/home', allowed: ['professor', 'administrative', 'accounting', 'degrees_titles', 'dbu_admin', 'dbu']},
     {url: '/service-orders', allowed: ['admin']},
     {url: '/service-orders/config', allowed: ['admin']},
     {url: '/users/profiles', allowed: ['admin', 'hr']},
