@@ -104,10 +104,16 @@
                           <p-button label="Firmar" severity="secondary" [outlined]="true" size="small" (onClick)="openSign(d, doc.kind)">
                             <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template></p-button>
                         }
-                        <p-menu #downloadMenu [model]="menus()[d.id + '-' + doc.kind + '-download']" [popup]="true" appendTo="body"></p-menu>
-                        <p-button severity="secondary" [outlined]="true" size="small" [loading]="!!downloading()?.startsWith(d.id + '-' + doc.kind)" aria-haspopup="true" [attr.aria-label]="'Descargar ' + doc.title" (onClick)="downloadMenu.toggle($event)">
-                          <span class="btn-inline"><app-lucide-icon name="download" size="1em" />Descargar<app-lucide-icon name="chevron-down" size="1em" /></span>
-                        </p-button>
+                        @if (doc.kind === 'letter') {
+                          <p-button severity="secondary" [outlined]="true" size="small" [loading]="!!downloading()?.startsWith(d.id + '-letter')" aria-haspopup="dialog" [attr.aria-label]="'Descargar ' + doc.title" (onClick)="openLetterDownload(d)">
+                            <span class="btn-inline"><app-lucide-icon name="download" size="1em" />Descargar</span>
+                          </p-button>
+                        } @else {
+                          <p-menu #downloadMenu [model]="menus()[d.id + '-' + doc.kind + '-download']" [popup]="true" appendTo="body"></p-menu>
+                          <p-button severity="secondary" [outlined]="true" size="small" [loading]="!!downloading()?.startsWith(d.id + '-' + doc.kind)" aria-haspopup="true" [attr.aria-label]="'Descargar ' + doc.title" (onClick)="downloadMenu.toggle($event)">
+                            <span class="btn-inline"><app-lucide-icon name="download" size="1em" />Descargar<app-lucide-icon name="chevron-down" size="1em" /></span>
+                          </p-button>
+                        }
                         @if (doc.signed) {
                           <p-button class="tile__inline" label="Corregir…" severity="secondary" [outlined]="true" size="small" (onClick)="openCorrect(d, doc.kind)">
                             <ng-template #icon><app-lucide-icon name="pencil" [size]="16" /></ng-template></p-button>
@@ -186,6 +192,53 @@
     <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="letterDialog = false"></p-button>
     <p-button [label]="letterEditing ? 'Guardar cambios' : 'Emitir carta'" [loading]="saving()" (onClick)="saveLetter()">
       <ng-template #icon><app-lucide-icon name="check" [size]="16" /></ng-template></p-button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [header]="attachTarget ? 'Descargar c' + letterTitle(attachTarget).slice(1) : 'Descargar carta'" [(visible)]="attachDialog" [modal]="true" [draggable]="false" [style]="{ width: 'min(94vw, 36rem)' }" appendTo="body">
+  @if (attachTarget; as t) {
+    <div class="dialog-form">
+      @if (attachSigned) {
+        <p class="hint">La carta está firmada digitalmente: estos son los documentos que dice adjuntar y ya no se pueden cambiar.</p>
+      } @else {
+        <p class="hint">Estos son los documentos que la carta dirá que adjuntas. Desmarca los que no vayan y agrega los tuyos.</p>
+      }
+      <ul class="attachments">
+        @for (row of attachRows; track $index) {
+          <li class="attachments__row">
+            <p-checkbox [inputId]="'attach-' + $index" [name]="'attach' + $index" [(ngModel)]="row.included" [binary]="true" [disabled]="attachSigned" (ngModelChange)="attachError = ''"></p-checkbox>
+            <label class="attachments__label" [class.attachments__label--off]="!row.included" [for]="'attach-' + $index">{{ row.label }}</label>
+            @if (row.custom) {
+              <p-tag severity="secondary" value="Propio"></p-tag>
+              @if (!attachSigned) {
+                <p-button severity="secondary" [text]="true" size="small" [ariaLabel]="'Quitar ' + row.label" (onClick)="removeAttachment($index)">
+                  <ng-template #icon><app-lucide-icon name="trash-2" [size]="16" /></ng-template></p-button>
+              }
+            }
+          </li>
+        }
+      </ul>
+      @if (!attachSigned) {
+        <app-form-field label="Agregar otro adjunto" for="attach-new" [error]="attachNewError">
+          <div class="attachments__add">
+            <input pInputText id="attach-new" name="attachNew" [(ngModel)]="attachNew" maxlength="150" autocomplete="off" placeholder="Ej.: Acta de capacitación a usuarios" (ngModelChange)="attachNewError = ''" (keydown.enter)="addAttachment(); $event.preventDefault()">
+            <p-button label="Agregar" severity="secondary" [outlined]="true" (onClick)="addAttachment()">
+              <ng-template #icon><app-lucide-icon name="plus" [size]="16" /></ng-template></p-button>
+          </div>
+        </app-form-field>
+      }
+      <p class="attachments__count" aria-live="polite"><app-lucide-icon name="paperclip" [size]="16" /><span><strong>{{ attachIncluded }} {{ attachIncluded === 1 ? 'adjunto' : 'adjuntos' }}</strong> {{ attachIncluded === 1 ? 'sale' : 'salen' }} en la carta, en este orden.</span></p>
+      @if (attachError) {
+        <p-message severity="error" variant="simple">{{ attachError }}</p-message>
+      }
+    </div>
+  }
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="attachDialog = false"></p-button>
+    <p-button label="Word" severity="secondary" [outlined]="true" [loading]="attachBusy === 'docx'" [disabled]="attachBusy !== null" (onClick)="downloadLetter('docx')">
+      <ng-template #icon><app-lucide-icon name="file-text" [size]="16" /></ng-template></p-button>
+    <p-button [label]="attachSigned ? 'PDF firmado' : 'PDF'" [loading]="attachBusy === 'pdf'" [disabled]="attachBusy !== null" (onClick)="downloadLetter('pdf')">
+      <ng-template #icon><app-lucide-icon name="download" [size]="16" /></ng-template></p-button>
   </ng-template>
 </p-dialog>
 

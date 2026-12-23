@@ -23,7 +23,7 @@ import { PATHS } from '../../../../core/constants/app-paths.constants';
 import { STATUS } from '../../../../core/constants/api-status.constants';
 import { NotificationService } from '../../../../services/notification.service';
 import {
-  DeliverableStatus, DocumentFormat, DocumentKind, DocumentSignature, DocumentVoid, VoidReason, ServiceOrder, ServiceOrderDeliverable, ServiceOrdersConfig,
+  DeliverableStatus, DocumentFormat, DocumentKind, DocumentSignature, DocumentVoid, LetterAttachment, VoidReason, ServiceOrder, ServiceOrderDeliverable, ServiceOrdersConfig,
   ServiceOrdersService, deliverableOrdinal, fromIsoDate, toIsoDate,
 } from '../../../../services/service-orders.service';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
@@ -168,6 +168,16 @@ export class ServiceOrderDetailComponent implements OnInit {
     { label: 'Falta de datos', value: 'missing' },
     { label: 'Otro motivo', value: 'other' },
   ];
+
+  /** Descarga de la carta: antes de bajarla se ve (y se ajusta) la lista de documentos que dice adjuntar. */
+  attachDialog = false;
+  attachTarget: ServiceOrderDeliverable | null = null;
+  attachRows: LetterAttachment[] = [];
+  attachNew = '';
+  attachNewError = '';
+  attachError = '';
+  attachBusy: DocumentFormat | null = null;
+  private attachOriginal = '';
 
   letterDialog = false;
   letterEditing = false;
@@ -520,6 +530,84 @@ export class ServiceOrderDetailComponent implements OnInit {
     request.subscribe({
       next: response => this.afterSave(response, () => (this.conformityDialog = false)),
       error: error => this.failSave(error),
+    });
+  }
+
+  openLetterDownload(deliverable: ServiceOrderDeliverable): void {
+    this.attachTarget = deliverable;
+    this.attachRows = deliverable.letter_attachments.map(item => ({ ...item }));
+    this.attachOriginal = JSON.stringify(this.attachRows);
+    this.attachNew = '';
+    this.attachNewError = '';
+    this.attachError = '';
+    this.attachBusy = null;
+    this.attachDialog = true;
+  }
+
+  /** Una carta firmada digitalmente tiene su PDF congelado: la lista solo se muestra. */
+  get attachSigned(): boolean {
+    return !!this.attachTarget?.letter_signature.signed;
+  }
+
+  get attachIncluded(): number {
+    return this.attachRows.filter(row => row.included).length;
+  }
+
+  addAttachment(): void {
+    const label = this.attachNew.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+    if (!label) {
+      this.attachNewError = 'Escribe el nombre del adjunto.';
+      return;
+    }
+    if (this.attachRows.some(row => row.label.toLowerCase() === label.toLowerCase())) {
+      this.attachNewError = 'Ese adjunto ya está en la lista.';
+      return;
+    }
+    if (this.attachRows.length >= 20) {
+      this.attachNewError = 'La carta admite hasta 20 adjuntos.';
+      return;
+    }
+    this.attachRows = [...this.attachRows, { key: null, label, included: true, custom: true }];
+    this.attachNew = '';
+    this.attachError = '';
+  }
+
+  removeAttachment(index: number): void {
+    this.attachRows = this.attachRows.filter((_, position) => position !== index);
+  }
+
+  /** Si la lista cambió se guarda primero, para que el Word y el PDF salgan con ella; luego se descarga. */
+  downloadLetter(format: DocumentFormat): void {
+    const target = this.attachTarget;
+    if (!target || this.attachBusy) {
+      return;
+    }
+    const changed = !this.attachSigned && JSON.stringify(this.attachRows) !== this.attachOriginal;
+    if (!changed) {
+      this.attachDialog = false;
+      this.download(target, 'letter', format);
+      return;
+    }
+    if (this.attachIncluded === 0) {
+      this.attachError = 'La carta debe llevar al menos un adjunto.';
+      return;
+    }
+    this.attachBusy = format;
+    this.service.updateLetterAttachments(target.id, this.attachRows.map(row => ({ key: row.key, label: row.custom ? row.label : null, included: row.included }))).subscribe({
+      next: response => {
+        this.attachBusy = null;
+        if (response.status === STATUS.success) {
+          this.order.set(response.payload.data);
+          this.attachDialog = false;
+          this.download(target, 'letter', format);
+        } else {
+          this.attachError = response.payload?.message || 'No se pudieron guardar los adjuntos.';
+        }
+      },
+      error: error => {
+        this.attachBusy = null;
+        this.notificationService.notifyApiData(error);
+      },
     });
   }
 

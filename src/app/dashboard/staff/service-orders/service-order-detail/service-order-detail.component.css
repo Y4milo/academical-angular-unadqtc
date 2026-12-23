@@ -55,6 +55,15 @@
   .deliverable { padding: var(--space-3); }
   .deliverable__due { margin-left: 0; width: 100%; }
 }
+.attachments { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--p-content-border-color); border-radius: var(--radius-md); }
+.attachments__row { display: flex; align-items: center; gap: var(--space-3); min-height: 2.75rem; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--p-content-border-color); }
+.attachments__row:first-child { border-top: 0; }
+.attachments__label { flex: 1 1 auto; min-width: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; cursor: pointer; }
+.attachments__label--off { color: var(--p-text-muted-color); text-decoration: line-through; }
+.attachments__add { display: flex; gap: var(--space-2); }
+.attachments__add input { flex: 1 1 auto; min-width: 0; }
+.attachments__count { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); background: var(--p-content-hover-background); border-radius: var(--radius-md); color: var(--p-text-muted-color); font-size: var(--text-small); }
+.attachments__count strong { color: var(--p-text-color); font-weight: var(--weight-strong); }
 .sign-option { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
 .sign-option span { display: grid; gap: var(--space-1); }
 .sign-option small { color: var(--p-text-muted-color); font-size: var(--text-small); }
