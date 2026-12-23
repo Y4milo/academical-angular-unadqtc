@@ -68,6 +68,14 @@ export function deliverableOrdinal(position: number, total: number): string {
   return total === 1 ? 'Único' : ORDINALS[position - 1] ?? `${position}.º`;
 }
 
+/** Documento que la carta dice adjuntar: fijo (`key`) o propio de esa carta (`custom`). */
+export interface LetterAttachment {
+  key: string | null;
+  label: string;
+  included: boolean;
+  custom: boolean;
+}
+
 export interface ServiceOrderDeliverable {
   id: number;
   position: number;
@@ -92,6 +100,7 @@ export interface ServiceOrderDeliverable {
   delay_days: string;
   observation: string | null;
   letter_signed: boolean;
+  letter_attachments: LetterAttachment[];
   letter_signature: DocumentSignature;
   conformity_signature: DocumentSignature;
   letter_history: DocumentVoid[];
@@ -261,6 +270,11 @@ export class ServiceOrdersService {
 
   signatureStatus(deliverableId: number, kind: DocumentKind): Observable<ApiData<SignatureStatus>> {
     return this.http.get<ApiData<SignatureStatus>>(`${this.apiURL}/service-orders/deliverables/${deliverableId}/${kind}/signature`);
+  }
+
+  /** Guarda qué adjuntos lista la carta; los fijos van por `key` y los propios por `label`. */
+  updateLetterAttachments(deliverableId: number, attachments: { key: string | null; label: string | null; included: boolean }[]): Observable<ApiData<ServiceOrder>> {
+    return this.http.patch<ApiData<ServiceOrder>>(`${this.apiURL}/service-orders/deliverables/${deliverableId}/letter/attachments`, { attachments });
   }
 
   updateLetter(deliverableId: number, body: LetterUpdate): Observable<ApiData<ServiceOrder>> {
