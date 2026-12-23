@@ -376,7 +376,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   openLetter(deliverable: ServiceOrderDeliverable): void {
     this.letterEditing = false;
     this.letterTarget = deliverable;
-    this.letterForm = { date: fromIsoDate(deliverable.suggested_letter_date), number: null, activity: deliverable.activity ?? '', signed: this.hasSignatureImages };
+    this.letterForm = { date: this.defaultLetterDate(deliverable), number: null, activity: deliverable.activity ?? '', signed: this.hasSignatureImages };
     this.letterError = '';
     this.letterDialog = true;
   }
@@ -387,6 +387,44 @@ export class ServiceOrderDetailComponent implements OnInit {
     this.letterForm = { date: fromIsoDate(deliverable.letter_date), number: deliverable.letter_number, activity: deliverable.activity ?? '', signed: deliverable.letter_signed };
     this.letterError = '';
     this.letterDialog = true;
+  }
+
+  /** Con «Hasta los» la carta se puede presentar antes: se propone hoy, sin pasar de la fecha asignada. Con «A los» es esa fecha. */
+  private defaultLetterDate(deliverable: ServiceOrderDeliverable): Date | null {
+    const assigned = fromIsoDate(deliverable.suggested_letter_date);
+    if (deliverable.deadline_mode !== 'until' || !assigned) {
+      return assigned;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const notified = fromIsoDate(this.order()?.notified_at ?? null);
+    return today > assigned || (notified && today < notified) ? assigned : today;
+  }
+
+  /** Con «A los» la fecha de la carta es obligatoriamente la asignada: al emitir no se elige. */
+  get letterDateFixed(): boolean {
+    return !this.letterEditing && this.letterTarget?.deadline_mode !== 'until';
+  }
+
+  /** Último día en que se puede presentar la carta: el vencimiento o, si no es laborable, el siguiente día hábil. */
+  get letterMaxDate(): Date | null {
+    return fromIsoDate(this.letterTarget?.suggested_letter_date ?? null);
+  }
+
+  get letterMinDate(): Date | null {
+    return this.letterTarget?.deadline_mode === 'until' ? fromIsoDate(this.order()?.notified_at ?? null) : null;
+  }
+
+  get letterDateHint(): string {
+    const target = this.letterTarget;
+    if (!target || this.letterLocked) {
+      return '';
+    }
+    const assigned = this.dayText(target.suggested_letter_date);
+    const moved = target.non_working_reason ? ' (el vencimiento no es día laborable)' : '';
+    return target.deadline_mode === 'until'
+      ? `Plazo «Hasta los»: puedes presentarla cualquier día hasta el ${assigned}${moved}.`
+      : `Plazo «A los»: la carta lleva la fecha asignada, ${assigned}${moved}.`;
   }
 
   /** Con el informe ya emitido, el N° y la fecha de la carta no cambian: el informe los cita. */
