@@ -39,12 +39,15 @@
     </app-form-field>
 
     <h3>Entregables</h3>
-    <p class="hint">Escribe los días calendario desde la notificación y la fecha se calcula; también puedes elegir la fecha y se calculan los días. Si cae en día no laborable, la carta se fecha el siguiente día hábil.</p>
+    <p class="hint">Elige cómo se redacta el plazo y escribe los días calendario desde la notificación: la fecha se calcula; también puedes elegir la fecha y se calculan los días. Si cae en día no laborable, la carta se fecha el siguiente día hábil.</p>
     <div class="rows">
       @for (row of rows; track $index) {
         <div class="deliverable">
-          <strong class="deliverable__title">{{ ordinals[$index] }} entregable</strong>
-          <app-form-field label="Días acumulados" [for]="'os-days-' + $index" [error]="rowErrors()[$index] ?? ''" [hint]="notifiedAt ? '' : 'Elige antes la notificación.'">
+          <strong class="deliverable__title">{{ ordinal($index) }} entregable</strong>
+          <app-form-field label="Plazo">
+            <p-selectbutton [name]="'mode' + $index" [(ngModel)]="row.mode" [options]="modes" optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabel="Redacción del plazo"></p-selectbutton>
+          </app-form-field>
+          <app-form-field label="Días" [for]="'os-days-' + $index" [error]="rowErrors()[$index] ?? ''" [hint]="notifiedAt ? '' : 'Elige antes la notificación.'">
             <p-inputNumber [inputId]="'os-days-' + $index" [name]="'days' + $index" [ngModel]="row.days" (ngModelChange)="onDaysChange(row, $event)" [min]="1" [useGrouping]="false" suffix=" días"></p-inputNumber>
           </app-form-field>
           <app-form-field label="Vence" [for]="'os-due-' + $index">
@@ -53,6 +56,9 @@
           <app-form-field label="Actividad" [for]="'os-activity-' + $index">
             <input pInputText [id]="'os-activity-' + $index" [name]="'activity' + $index" [(ngModel)]="row.activity" autocomplete="off" placeholder="Sale en la carta">
           </app-form-field>
+          @if (deadlineText(row); as text) {
+            <p class="deliverable__preview"><app-lucide-icon name="file-text" [size]="16" /><span>En la conformidad: <strong>«{{ text }}»</strong></span></p>
+          }
         </div>
       }
     </div>
