@@ -5,15 +5,18 @@ import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
 import { FormFieldComponent } from '../../../../core/components/form-field.component';
 import { PATHS } from '../../../../core/constants/app-paths.constants';
 import { STATUS } from '../../../../core/constants/api-status.constants';
 import { NotificationService } from '../../../../services/notification.service';
-import { ServiceOrdersService, addDays, daysBetween, toIsoDate } from '../../../../services/service-orders.service';
+import { DEADLINE_LABELS, DeadlineMode, ServiceOrdersService, addDays, daysBetween, deliverableOrdinal, toIsoDate } from '../../../../services/service-orders.service';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
 
 interface DeliverableRow {
+  /** Cómo se redacta el plazo en la conformidad. */
+  mode: DeadlineMode;
   /** Días calendario desde la notificación hasta el vencimiento. */
   days: number | null;
   due: Date | null;
@@ -22,17 +25,18 @@ interface DeliverableRow {
 
 type FieldErrors = Partial<Record<'ruc' | 'contractor' | 'orderNumber' | 'notifiedAt' | 'amount' | 'denomination', string>>;
 
-const ORDINALS = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Undécimo', 'Duodécimo'];
-
 /** Alta de una orden de servicio: contratista (por RUC, desde Core), datos de la orden y fecha de cada entregable. */
 @Component({
   selector: 'app-service-order-form',
-  imports: [AppLucideIconComponent, FormsModule, ButtonModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule, FormFieldComponent],
+  imports: [AppLucideIconComponent, FormsModule, ButtonModule, DatePickerModule, InputNumberModule, InputTextModule, SelectButtonModule, TextareaModule, FormFieldComponent],
   templateUrl: './service-order-form.component.html',
   styleUrl: './service-order-form.component.css',
 })
 export class ServiceOrderFormComponent {
-  readonly ordinals = ORDINALS;
+  readonly modes: { label: string; value: DeadlineMode }[] = [
+    { label: DEADLINE_LABELS.until, value: 'until' },
+    { label: DEADLINE_LABELS.at, value: 'at' },
+  ];
 
   ruc = '';
   contractorName = '';
@@ -87,8 +91,17 @@ export class ServiceOrderFormComponent {
 
   setCount(value: number | null): void {
     this.count = Math.min(12, Math.max(1, Math.round(value ?? 1)));
-    this.rows = Array.from({ length: this.count }, (_, index) => this.rows[index] ?? { days: null, due: null, activity: '' });
+    this.rows = Array.from({ length: this.count }, (_, index) => this.rows[index] ?? { mode: 'at', days: null, due: null, activity: '' });
     this.revalidateRows();
+  }
+
+  ordinal(index: number): string {
+    return deliverableOrdinal(index + 1, this.count);
+  }
+
+  /** Frase del plazo tal como saldrá en la conformidad; vacía mientras no haya días. */
+  deadlineText(row: DeliverableRow): string {
+    return row.days === null ? '' : `${DEADLINE_LABELS[row.mode]} ${row.days} días calendario, al día siguiente de la notificación`;
   }
 
   /** Al cambiar los días, el vencimiento se calcula desde la notificación. */
@@ -177,7 +190,7 @@ export class ServiceOrderFormComponent {
       amount_per_deliverable: this.amount!,
       deliverables_count: this.count,
       denomination: this.denomination.trim(),
-      deliverables: this.rows.map(row => ({ due_date: toIsoDate(row.due)!, activity: row.activity.trim() || null })),
+      deliverables: this.rows.map(row => ({ due_date: toIsoDate(row.due)!, deadline_mode: row.mode, activity: row.activity.trim() || null })),
     }).subscribe({
       next: response => {
         this.saving.set(false);
@@ -203,6 +216,6 @@ export class ServiceOrderFormComponent {
   }
 
   private emptyRows(count: number): DeliverableRow[] {
-    return Array.from({ length: count }, () => ({ days: null, due: null, activity: '' }));
+    return Array.from({ length: count }, () => ({ mode: 'at' as DeadlineMode, days: null, due: null, activity: '' }));
   }
 }

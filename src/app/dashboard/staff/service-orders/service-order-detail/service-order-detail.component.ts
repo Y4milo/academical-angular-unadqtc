@@ -24,7 +24,7 @@ import { STATUS } from '../../../../core/constants/api-status.constants';
 import { NotificationService } from '../../../../services/notification.service';
 import {
   DeliverableStatus, DocumentFormat, DocumentKind, DocumentSignature, DocumentVoid, VoidReason, ServiceOrder, ServiceOrderDeliverable, ServiceOrdersConfig,
-  ServiceOrdersService, fromIsoDate, toIsoDate,
+  ServiceOrdersService, deliverableOrdinal, fromIsoDate, toIsoDate,
 } from '../../../../services/service-orders.service';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
 import {lucideClass} from '../../../../core/utils/lucide-icon.util';
@@ -32,7 +32,6 @@ import {LucideClassPipe} from '../../../../core/pipes/lucide-class.pipe';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'secondary';
 
-const ORDINALS = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Undécimo', 'Duodécimo'];
 const STATUS_LABELS: Record<DeliverableStatus, { label: string; severity: TagSeverity }> = {
   locked: { label: 'Bloqueado', severity: 'secondary' },
   pending_letter: { label: 'Falta la carta', severity: 'warn' },
@@ -225,7 +224,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   ordinal(deliverable: ServiceOrderDeliverable): string {
-    return ORDINALS[deliverable.position - 1] ?? `${deliverable.position}.º`;
+    return deliverableOrdinal(deliverable.position, this.order()?.deliverables_count ?? 0);
   }
 
   statusOf(deliverable: ServiceOrderDeliverable) {

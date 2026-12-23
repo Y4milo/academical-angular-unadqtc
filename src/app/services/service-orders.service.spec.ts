@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ServiceOrdersService, addDays, daysBetween, fromIsoDate, toIsoDate } from './service-orders.service';
+import { ServiceOrdersService, addDays, daysBetween, deliverableOrdinal, fromIsoDate, toIsoDate } from './service-orders.service';
 
 describe('ServiceOrdersService', () => {
   let service: ServiceOrdersService;
@@ -59,5 +59,12 @@ describe('ServiceOrdersService', () => {
     const request = http.expectOne(req => req.url.endsWith('/service-orders/config/signature-images/fingerprint'));
     expect(request.request.responseType).toBe('blob');
     request.flush(new Blob(['png'], { type: 'image/png' }));
+  });
+
+  it('names the only deliverable of an order "Único" and the rest by their ordinal', () => {
+    expect(deliverableOrdinal(1, 1)).toBe('Único');
+    expect(deliverableOrdinal(1, 3)).toBe('Primer');
+    expect(deliverableOrdinal(3, 3)).toBe('Tercer');
+    expect(deliverableOrdinal(13, 13)).toBe('13.º');
   });
 });

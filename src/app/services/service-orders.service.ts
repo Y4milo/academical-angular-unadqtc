@@ -56,12 +56,25 @@ export interface SigningConfig {
   port: number;
 }
 
+/** Redacción del plazo en la conformidad: `at` = «A los N días», `until` = «Hasta los N días». */
+export type DeadlineMode = 'at' | 'until';
+
+export const DEADLINE_LABELS: Record<DeadlineMode, string> = { until: 'Hasta los', at: 'A los' };
+
+const ORDINALS = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Undécimo', 'Duodécimo'];
+
+/** «Primer», «Segundo»…; cuando la orden tiene un solo entregable se le llama «Único». */
+export function deliverableOrdinal(position: number, total: number): string {
+  return total === 1 ? 'Único' : ORDINALS[position - 1] ?? `${position}.º`;
+}
+
 export interface ServiceOrderDeliverable {
   id: number;
   position: number;
   status: DeliverableStatus;
   activity: string | null;
   due_date: string;
+  deadline_mode: DeadlineMode;
   working_date: string;
   non_working_reason: string | null;
   suggested_letter_date: string;
@@ -107,7 +120,7 @@ export interface ServiceOrderCreate {
   amount_per_deliverable: number;
   deliverables_count: number;
   denomination: string;
-  deliverables: { due_date: string; activity: string | null }[];
+  deliverables: { due_date: string; deadline_mode: DeadlineMode; activity: string | null }[];
 }
 
 export interface Taxpayer {
