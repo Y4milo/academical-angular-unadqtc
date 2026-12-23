@@ -158,8 +158,8 @@
   @if (letterTarget; as t) {
     <div class="dialog-form">
       <p class="hint">{{ ordinal(t) }} entregable · vence {{ dayText(t.due_date) }}</p>
-      <app-form-field label="Fecha de la carta" for="letter-date" [required]="true" [hint]="t.non_working_reason ? 'El vencimiento no es día laborable: se sugiere el siguiente día hábil.' : ''">
-        <p-datepicker inputId="letter-date" name="letterDate" [(ngModel)]="letterForm.date" [disabled]="letterLocked" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker>
+      <app-form-field label="Fecha de la carta" for="letter-date" [required]="true" [hint]="letterDateHint">
+        <p-datepicker inputId="letter-date" name="letterDate" [(ngModel)]="letterForm.date" [disabled]="letterLocked || letterDateFixed" [minDate]="letterMinDate" [maxDate]="letterMaxDate" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"></p-datepicker>
       </app-form-field>
       <app-form-field label="N° de carta" for="letter-number" [hint]="letterLocked ? 'El informe ya cita este número y esta fecha: no se pueden cambiar.' : (letterEditing ? '' : 'Si lo dejas vacío se asigna el N°' + (config()?.next_letter_number ?? '') + '.')">
         <p-inputNumber inputId="letter-number" name="letterNumber" [(ngModel)]="letterForm.number" [disabled]="letterLocked" [useGrouping]="false" [min]="1"></p-inputNumber>
