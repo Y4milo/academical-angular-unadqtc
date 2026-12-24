@@ -14,6 +14,7 @@ export interface ServiceOrderSummary {
   year: number;
   denomination: string;
   contractor_name: string;
+  office_acronym: string | null;
   deliverables_count: number;
   finished_count: number;
 }
@@ -105,6 +106,9 @@ export interface ServiceOrderDeliverable {
   conformity_signature: DocumentSignature;
   letter_history: DocumentVoid[];
   conformity_history: DocumentVoid[];
+  /** Autoridades guardadas al emitir cada documento; null en los emitidos antes de leerlas de Core. */
+  letter_authorities: Record<string, string> | null;
+  conformity_authorities: Record<string, string> | null;
 }
 
 export interface ServiceOrder {
@@ -118,7 +122,53 @@ export interface ServiceOrder {
   amount_per_deliverable: string;
   deliverables_count: number;
   denomination: string;
+  office_code: string | null;
+  office_acronym: string | null;
+  office_name: string | null;
+  /** Sigla de las cartas del contratista («YAPL-SI») y el número que tomaría su próxima carta. */
+  letter_suffix: string;
+  next_letter_number: number;
   deliverables: ServiceOrderDeliverable[];
+}
+
+/** Oficina de Core que puede dar una conformidad, con el sufijo que llevaría su informe. */
+export interface ServiceOrderOffice {
+  code: string;
+  acronym: string | null;
+  name: string;
+  report_suffix: string;
+}
+
+export interface ServiceOrderOffices {
+  is_admin: boolean;
+  /** La oficina fija de quien no es administrador. */
+  office_code: string | null;
+  offices: ServiceOrderOffice[];
+}
+
+/** Una autoridad tal como Core la tiene hoy; `condition` distingue al titular del encargado. */
+export interface ServiceOrderAuthority {
+  name: string;
+  title: string;
+  condition: string | null;
+  expires_at: string | null;
+  note: string | null;
+}
+
+/** Lo que Core dice hoy de una oficina; `stale` avisa que Core no respondió y es la última lectura. */
+export interface ServiceOrderAuthorities {
+  office: { code: string; acronym: string | null; name: string };
+  report_suffix: string;
+  head: ServiceOrderAuthority | null;
+  administration: ServiceOrderAuthority | null;
+  president: ServiceOrderAuthority | null;
+  read_at: string;
+  stale: boolean;
+}
+
+/** Iniciales del contratista para la sigla de sus cartas: «Yamil Alberto Peña Loayza» → «YAPL». */
+export function contractorInitials(name: string): string {
+  return name.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean).map(word => word.charAt(0).toUpperCase()).join('').slice(0, 8);
 }
 
 export interface ServiceOrderCreate {
@@ -129,6 +179,9 @@ export interface ServiceOrderCreate {
   amount_per_deliverable: number;
   deliverables_count: number;
   denomination: string;
+  office_code: string | null;
+  letter_acronym: string;
+  letter_acronym_second: string | null;
   deliverables: { due_date: string; deadline_mode: DeadlineMode; activity: string | null }[];
 }
 
@@ -163,7 +216,10 @@ export interface ConformityBody {
 export interface ServiceOrdersConfig {
   settings: Record<string, string>;
   year: number;
-  next_letter_number: number;
+  /** Presidencia y Administración según Core; null si no se pudieron leer. */
+  authorities: Pick<ServiceOrderAuthorities, 'president' | 'administration' | 'read_at' | 'stale'> | null;
+  /** Numeración de las cartas, una por sigla de contratista. */
+  letter_sequences: { suffix: string; kind: string; next_number: number }[];
   next_report_number: number;
   has_signature: boolean;
   has_fingerprint: boolean;
@@ -174,7 +230,7 @@ export type SignatureKind = 'signature' | 'fingerprint';
 
 export interface ConfigUpdate {
   settings?: Record<string, string>;
-  sequences?: { kind: 'letter' | 'report'; year: number; last_number: number }[];
+  sequences?: { kind: string; year: number; last_number: number }[];
 }
 
 /** Fecha local como AAAA-MM-DD, sin pasar por UTC (que corre el día en la noche de Perú). */
@@ -221,6 +277,20 @@ export class ServiceOrdersService {
 
   taxpayer(ruc: string): Observable<ApiData<Taxpayer>> {
     return this.http.get<ApiData<Taxpayer>>(`${this.apiURL}/service-orders/taxpayer/${ruc}`);
+  }
+
+  /** Oficinas entre las que se elige al crear la orden (una sola para quien no es administrador). */
+  offices(): Observable<ApiData<ServiceOrderOffices>> {
+    return this.http.get<ApiData<ServiceOrderOffices>>(`${this.apiURL}/service-orders/offices`);
+  }
+
+  authorities(officeCode: string): Observable<ApiData<ServiceOrderAuthorities>> {
+    return this.http.get<ApiData<ServiceOrderAuthorities>>(`${this.apiURL}/service-orders/authorities/${encodeURIComponent(officeCode)}`);
+  }
+
+  /** Vuelve a leer de Core las autoridades de un documento emitido y sin firma digital. */
+  refreshAuthorities(deliverableId: number, kind: DocumentKind): Observable<ApiData<ServiceOrder>> {
+    return this.http.post<ApiData<ServiceOrder>>(`${this.apiURL}/service-orders/deliverables/${deliverableId}/${kind}/authorities`, {});
   }
 
   create(body: ServiceOrderCreate): Observable<ApiData<ServiceOrder>> {
