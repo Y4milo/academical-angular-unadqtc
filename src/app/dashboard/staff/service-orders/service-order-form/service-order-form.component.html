@@ -5,6 +5,34 @@
   </div>
 
   <form class="card" (ngSubmit)="save()" novalidate>
+    <h3>Oficina que da la conformidad</h3>
+    <p class="hint">{{ isAdmin() ? 'Como administrador eliges la oficina. Sus autoridades se llenan solas desde Core.' : 'Tu oficina viene de tu perfil en Core. Sale el jefe o encargado que figura hoy.' }}</p>
+    @if (officesError()) {
+      <p-message severity="warn">No se pudo leer la lista de oficinas de Core.</p-message>
+      <div><p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="loadOffices()"></p-button></div>
+    } @else {
+      <div class="grid">
+        <app-form-field label="Oficina" for="os-office" [required]="true" [error]="errors().office ?? ''" [hint]="isAdmin() ? 'Lista de oficinas de Core.' : 'No se puede cambiar: es la oficina de tu perfil.'">
+          <p-select inputId="os-office" name="office" [options]="offices()" optionLabel="label" optionValue="code" [ngModel]="officeCode" (ngModelChange)="pickOffice($event)"
+            [filter]="offices().length > 8" filterBy="label" [disabled]="!isAdmin()" [loading]="loadingOffices()" placeholder="Elige la oficina" appendTo="body"></p-select>
+        </app-form-field>
+        <app-form-field label="Sufijo del informe" hint="Se arma con las siglas de la oficina y de quien depende.">
+          <div class="readonly"><span>{{ authorities()?.report_suffix ?? '—' }}</span><p-tag severity="success" value="De Core"></p-tag></div>
+        </app-form-field>
+      </div>
+      @if (loadingAuthorities()) {
+        <p-skeleton height="9rem"></p-skeleton>
+      } @else if (authoritiesError(); as message) {
+        <p-message severity="warn">{{ message }}</p-message>
+      } @else if (authorities(); as a) {
+        @if (a.stale) {
+          <p-message severity="warn">Core no responde: se muestra la última lectura.</p-message>
+        }
+        <app-authorities-list [rows]="authorityRows()" />
+        <p class="hint">Leído de Core el {{ readAt() }}: no se escriben aquí. Si cambia la designación en Core, cambia sola.</p>
+      }
+    }
+
     <h3>Contratista</h3>
     <div class="grid">
       <app-form-field label="RUC" for="os-ruc" [required]="true" [error]="errors().ruc ?? ''" hint="Se busca en Core.">
@@ -15,7 +43,14 @@
         </div>
       </app-form-field>
       <app-form-field label="Contratista" for="os-contractor" [required]="true" [error]="errors().contractor ?? ''">
-        <input pInputText id="os-contractor" name="contractor" [(ngModel)]="contractorName" autocomplete="off">
+        <input pInputText id="os-contractor" name="contractor" [ngModel]="contractorName" (ngModelChange)="onContractorChange($event)" autocomplete="off">
+      </app-form-field>
+      <app-form-field label="Sigla de sus cartas" for="os-acronym" [required]="true" [error]="errors().acronym ?? ''" [hint]="'Sus cartas saldrán como «CARTA N°…-' + letterSuffix + '». Son las iniciales del contratista; se puede corregir.'">
+        <div class="acronym">
+          <input pInputText id="os-acronym" name="acronym" [ngModel]="acronym" (ngModelChange)="onAcronymChange($event)" maxlength="8" autocomplete="off">
+          <span aria-hidden="true">-</span>
+          <input pInputText name="acronymSecond" [(ngModel)]="acronymSecond" maxlength="8" autocomplete="off" aria-label="Segunda parte de la sigla (opcional)" placeholder="Opcional">
+        </div>
       </app-form-field>
     </div>
 

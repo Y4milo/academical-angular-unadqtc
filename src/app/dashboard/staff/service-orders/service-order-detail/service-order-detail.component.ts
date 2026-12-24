@@ -146,6 +146,9 @@ export class ServiceOrderDetailComponent implements OnInit {
         const items: MenuItem[] = signed
           ? [{ label: 'Corregir…', icon: lucideClass('pencil'), command: () => this.openCorrect(d, kind) }]
           : [{ label: 'Editar datos', icon: lucideClass('pencil'), command: () => (kind === 'letter' ? this.openLetterEdit(d) : this.openConformityEdit(d)) }];
+        if (!signed) {
+          items.push({ label: 'Actualizar autoridades de Core', icon: lucideClass('refresh-cw'), command: () => this.refreshAuthorities(d, kind) });
+        }
         if (canSign && signed) {
           items.push({ label: 'Agregar otra firma', icon: lucideClass('signature'), command: () => this.openSign(d, kind) });
         }
@@ -154,6 +157,21 @@ export class ServiceOrderDetailComponent implements OnInit {
     }
     return result;
   });
+
+  /** Vuelve a leer de Core las autoridades del documento (cambió una designación después de emitirlo). */
+  refreshAuthorities(deliverable: ServiceOrderDeliverable, kind: DocumentKind): void {
+    this.service.refreshAuthorities(deliverable.id, kind).subscribe({
+      next: response => {
+        if (response.status === STATUS.success) {
+          this.order.set(response.payload.data);
+          this.notificationService.success('Autoridades actualizadas', 'El documento se generará con las autoridades que Core tiene hoy.');
+        } else {
+          this.notificationService.notifyApiData(response);
+        }
+      },
+      error: error => this.notificationService.notifyApiData(error),
+    });
+  }
 
   /** Historiales abiertos, por entregable y documento. */
   readonly openHistories = signal<ReadonlySet<string>>(new Set());

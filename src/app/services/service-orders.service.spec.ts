@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ServiceOrdersService, addDays, daysBetween, deliverableOrdinal, fromIsoDate, toIsoDate } from './service-orders.service';
+import { ServiceOrdersService, addDays, contractorInitials, daysBetween, deliverableOrdinal, fromIsoDate, toIsoDate } from './service-orders.service';
 
 describe('ServiceOrdersService', () => {
   let service: ServiceOrdersService;
@@ -59,6 +59,20 @@ describe('ServiceOrdersService', () => {
     const request = http.expectOne(req => req.url.endsWith('/service-orders/config/signature-images/fingerprint'));
     expect(request.request.responseType).toBe('blob');
     request.flush(new Blob(['png'], { type: 'image/png' }));
+  });
+
+  it('proposes the letter acronym from the initials of the contractor', () => {
+    expect(contractorInitials('Yamil Alberto Peña Loayza')).toBe('YAPL');
+    expect(contractorInitials('  servicios   generales  s.a.c. ')).toBe('SGS');
+    expect(contractorInitials('')).toBe('');
+  });
+
+  it('asks for the authorities of an office and refreshes the ones of a document', () => {
+    service.authorities('oti').subscribe();
+    http.expectOne(req => req.method === 'GET' && req.url.endsWith('/service-orders/authorities/oti')).flush({ status: 'success', payload: { data: {} } });
+
+    service.refreshAuthorities(7, 'conformity').subscribe();
+    http.expectOne(req => req.method === 'POST' && req.url.endsWith('/service-orders/deliverables/7/conformity/authorities')).flush({ status: 'success', payload: { data: {} } });
   });
 
   it('names the only deliverable of an order "Único" and the rest by their ordinal', () => {

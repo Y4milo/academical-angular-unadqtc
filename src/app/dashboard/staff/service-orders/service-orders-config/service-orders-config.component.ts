@@ -1,8 +1,7 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { FormFieldComponent } from '../../../../core/components/form-field.component';
@@ -10,37 +9,16 @@ import { STATUS } from '../../../../core/constants/api-status.constants';
 import { NotificationService } from '../../../../services/notification.service';
 import { ServiceOrdersConfig, ServiceOrdersService, SignatureKind } from '../../../../services/service-orders.service';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { AuthoritiesListComponent, AuthorityRow } from '../authorities-list/authorities-list.component';
 
-interface SettingField {
-  key: string;
-  label: string;
-  hint?: string;
-}
-
-const PEOPLE: SettingField[] = [
-  { key: 'president_name', label: 'Presidente de la Comisión Organizadora', hint: 'Destinatario de la carta.' },
-  { key: 'oti_name', label: 'Jefe de la Oficina de Tecnologías de la Información' },
-  { key: 'oti_title', label: 'Cargo del jefe de la oficina' },
-  { key: 'dga_name', label: 'Director de Administración', hint: 'Destinatario del informe de conformidad.' },
-  { key: 'dga_title', label: 'Cargo del director de Administración' },
-  { key: 'conformity_signer_document', label: 'DNI de quien firma el informe', hint: 'Opcional. Si firma otra persona, se avisa pero no se bloquea.' },
-];
-
-const SUFFIXES: SettingField[] = [
-  { key: 'letter_suffix', label: 'Sufijo de la carta', hint: 'Sale en "CARTA N°007-YAPL-SI". Separa las dos partes con guion.' },
-  { key: 'report_suffix', label: 'Sufijo del informe', hint: 'Sale en "INFORME N°169-2026-UNADQTC/PCO-OTI".' },
-];
-
-/** Autoridades y numeración de las cartas e informes de conformidad. */
+/** Autoridades (solo lectura, de Core), numeración de las cartas e informes y firma del contratista. */
 @Component({
   selector: 'app-service-orders-config',
-  imports: [AppLucideIconComponent, FormsModule, ButtonModule, InputNumberModule, InputTextModule, MessageModule, SkeletonModule, FormFieldComponent],
+  imports: [AppLucideIconComponent, FormsModule, ButtonModule, InputNumberModule, MessageModule, SkeletonModule, FormFieldComponent, AuthoritiesListComponent],
   templateUrl: './service-orders-config.component.html',
   styleUrl: './service-orders-config.component.css',
 })
 export class ServiceOrdersConfigComponent implements OnInit, OnDestroy {
-  readonly people = PEOPLE;
-  readonly suffixes = SUFFIXES;
   readonly images: { kind: SignatureKind; label: string }[] = [
     { kind: 'signature', label: 'Firma' },
     { kind: 'fingerprint', label: 'Huella digital' },
@@ -54,9 +32,18 @@ export class ServiceOrdersConfigComponent implements OnInit, OnDestroy {
   readonly loadError = signal(false);
   readonly saving = signal(false);
 
-  settings: Record<string, string> = {};
-  /** Último número usado: el siguiente que se asigna es este más uno. */
-  lastLetter = 0;
+  readonly refreshing = signal(false);
+  readonly authorityRows = computed<AuthorityRow[]>(() => {
+    const a = this.config()?.authorities;
+    return a ? [
+      { role: 'Presidencia de la Comisión Organizadora · destinatario de la carta', person: a.president },
+      { role: 'Dirección General de Administración · destinatario del informe', person: a.administration },
+      { role: 'Jefe de cada oficina · firma el informe', person: null, empty: 'Se toma al crear la orden, con su grado y su DNI' },
+    ] : [];
+  });
+
+  /** Último número usado por cada sigla de contratista: el siguiente que se asigna es este más uno. */
+  letters: { suffix: string; kind: string; last: number }[] = [];
   lastReport = 0;
 
   constructor(
@@ -87,6 +74,29 @@ export class ServiceOrdersConfigComponent implements OnInit, OnDestroy {
         this.notificationService.notifyApiData(error);
       },
     });
+  }
+
+  /** Vuelve a leer las autoridades de Core sin tocar lo que se esté editando. */
+  refresh(): void {
+    this.refreshing.set(true);
+    this.service.config().subscribe({
+      next: response => {
+        this.refreshing.set(false);
+        if (response.status === STATUS.success) {
+          this.config.update(current => (current ? { ...current, authorities: response.payload.data.authorities } : response.payload.data));
+        } else {
+          this.notificationService.notifyApiData(response);
+        }
+      },
+      error: error => {
+        this.refreshing.set(false);
+        this.notificationService.notifyApiData(error);
+      },
+    });
+  }
+
+  pad(value: number): string {
+    return String(value).padStart(3, '0');
   }
 
   ngOnDestroy(): void {
@@ -150,9 +160,8 @@ export class ServiceOrdersConfigComponent implements OnInit, OnDestroy {
     }
     this.saving.set(true);
     this.service.updateConfig({
-      settings: this.settings,
       sequences: [
-        { kind: 'letter', year: config.year, last_number: this.lastLetter },
+        ...this.letters.map(sequence => ({ kind: sequence.kind, year: config.year, last_number: sequence.last })),
         { kind: 'report', year: config.year, last_number: this.lastReport },
       ],
     }).subscribe({
@@ -174,8 +183,7 @@ export class ServiceOrdersConfigComponent implements OnInit, OnDestroy {
 
   private apply(config: ServiceOrdersConfig): void {
     this.config.set(config);
-    this.settings = { ...config.settings };
-    this.lastLetter = config.next_letter_number - 1;
+    this.letters = config.letter_sequences.map(sequence => ({ suffix: sequence.suffix, kind: sequence.kind, last: sequence.next_number - 1 }));
     this.lastReport = config.next_report_number - 1;
     this.images.filter(image => this.hasImage(image.kind) && !this.previews()[image.kind]).forEach(image => this.loadPreview(image.kind));
   }

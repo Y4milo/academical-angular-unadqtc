@@ -1,7 +1,7 @@
 <div class="so-config">
   <div class="page-heading">
     <h2>Configuración de documentos</h2>
-    <p>Autoridades que salen en las cartas y los informes, y la numeración de cada año.</p>
+    <p>Numeración y firma del contratista. Las autoridades ya no se configuran: vienen de Core.</p>
   </div>
 
   @if (loading()) {
@@ -16,38 +16,36 @@
     @if (config(); as c) {
       <form class="stack" (ngSubmit)="save()">
         <section class="card">
+          <div class="card__head">
+            <h3>Autoridades</h3>
+            <p-button label="Actualizar de Core" severity="secondary" [outlined]="true" size="small" [loading]="refreshing()" (onClick)="refresh()">
+              <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="16" /></ng-template></p-button>
+          </div>
+          <p class="hint">Solo lectura. Para cambiarlas se registra la designación en Core.</p>
+          @if (c.authorities; as a) {
+            @if (a.stale) {
+              <p-message severity="warn">Core no responde: se muestra la última lectura.</p-message>
+            }
+            <app-authorities-list [rows]="authorityRows()" />
+          } @else {
+            <p-message severity="warn">No se pudieron leer las autoridades de Core. Los documentos no se pueden emitir hasta que Core responda.</p-message>
+          }
+        </section>
+
+        <section class="card">
           <h3>Numeración {{ c.year }}</h3>
-          <p class="hint">Escribe el último número que ya usaste. El siguiente documento toma ese número más uno, y cada año vuelve a empezar.</p>
+          <p class="hint">Escribe el último número que ya se usó. El siguiente documento toma ese número más uno, y cada año vuelve a empezar. Las cartas se numeran por contratista.</p>
           <div class="grid">
-            <app-form-field label="Última carta usada" for="so-last-letter" [hint]="'La próxima será la N°' + (lastLetter + 1) + '.'">
-              <p-inputNumber inputId="so-last-letter" name="lastLetter" [(ngModel)]="lastLetter" [useGrouping]="false" [min]="0"></p-inputNumber>
-            </app-form-field>
+            @for (sequence of letters; track sequence.kind) {
+              <app-form-field [label]="'Última carta usada · ' + sequence.suffix" [for]="'so-last-' + sequence.kind" [hint]="'La próxima será la N°' + pad(sequence.last + 1) + '-' + sequence.suffix + '.'">
+                <p-inputNumber [inputId]="'so-last-' + sequence.kind" [name]="'last-' + sequence.kind" [(ngModel)]="sequence.last" [useGrouping]="false" [min]="0"></p-inputNumber>
+              </app-form-field>
+            } @empty {
+              <p class="hint">Todavía no hay contratistas con cartas.</p>
+            }
             <app-form-field label="Último informe usado" for="so-last-report" [hint]="'El próximo será el N°' + (lastReport + 1) + '.'">
               <p-inputNumber inputId="so-last-report" name="lastReport" [(ngModel)]="lastReport" [useGrouping]="false" [min]="0"></p-inputNumber>
             </app-form-field>
-          </div>
-        </section>
-
-        <section class="card">
-          <h3>Autoridades</h3>
-          <p class="hint">Cámbialas cuando cambie la persona. Los documentos ya emitidos se vuelven a generar con los datos de ahora.</p>
-          <div class="grid">
-            @for (field of people; track field.key) {
-              <app-form-field [label]="field.label" [for]="'so-' + field.key" [hint]="field.hint ?? ''">
-                <input pInputText [id]="'so-' + field.key" [name]="field.key" [(ngModel)]="settings[field.key]" autocomplete="off">
-              </app-form-field>
-            }
-          </div>
-        </section>
-
-        <section class="card">
-          <h3>Sufijos de numeración</h3>
-          <div class="grid">
-            @for (field of suffixes; track field.key) {
-              <app-form-field [label]="field.label" [for]="'so-' + field.key" [hint]="field.hint ?? ''">
-                <input pInputText [id]="'so-' + field.key" [name]="field.key" [(ngModel)]="settings[field.key]" autocomplete="off">
-              </app-form-field>
-            }
           </div>
         </section>
 
