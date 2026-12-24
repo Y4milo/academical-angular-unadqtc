@@ -132,6 +132,17 @@ export const PATHS = {
       path: `exports`,
       link: `degrees-titles/exports`,
     },
+    // Inscription of research projects: the office's book and its form.
+    researchProjects: {
+      path: `research-projects`,
+      link: `degrees-titles/research-projects`,
+      newPath: `nueva`,
+    },
+  },
+  // The tray of the head who signs the inscriptions: any member of staff may open it; Core decides who signs.
+  researchProjectSigning: {
+    path: `proyectos-de-investigacion/firmas`,
+    link: `proyectos-de-investigacion/firmas`,
   },
   userAdmin: {
     path: `users`,

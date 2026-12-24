@@ -1,0 +1,42 @@
+import { InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
+
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
+
+/** One wording and one colour per state, on every screen of the module. */
+export const INSCRIPTION_STATUS: Record<InscriptionStatus, { label: string; severity: Severity }> = {
+  draft: { label: 'Borrador', severity: 'secondary' },
+  in_signature: { label: 'En firma', severity: 'info' },
+  returned: { label: 'Devuelta', severity: 'danger' },
+  pending_attachment: { label: 'Por adjuntar', severity: 'warn' },
+  signed: { label: 'Firmada', severity: 'success' },
+};
+
+export const STATUS_OPTIONS = (Object.keys(INSCRIPTION_STATUS) as InscriptionStatus[]).map(value => ({ value, label: INSCRIPTION_STATUS[value].label }));
+
+/** «392-2026-UNADQTC/VPA-JFA». */
+export function documentLabel(inscription: Pick<ResearchInscription, 'document'>): string {
+  const document = inscription.document;
+
+  return document ? `${document.number}-${document.year}-${document.code}` : '';
+}
+
+/** «6350-2026». */
+export function expedienteLabel(expediente: { year: number; number: number }): string {
+  return `${expediente.number}-${expediente.year}`;
+}
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** «4 de noviembre del 2026» from `YYYY-MM-DD`, cut from the text so the day never moves with the time zone. */
+export function longDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+
+  return match ? `${Number(match[3])} de ${MONTHS[Number(match[2]) - 1]} del ${match[1]}` : '';
+}
+
+/** What an API answer says went wrong, in its own words when it has them. */
+export function apiMessage(error: unknown, fallback: string): string {
+  const body = (error as { error?: { payload?: { message?: string }; message?: string } })?.error;
+
+  return body?.payload?.message || body?.message || fallback;
+}

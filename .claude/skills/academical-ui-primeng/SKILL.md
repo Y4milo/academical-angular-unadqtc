@@ -176,3 +176,6 @@ Referencia en `dashboard/staff/users/user-accounts/` (`user-accounts.component` 
 ## Maquetas fieles a la app
 
 Una maqueta que se muestra al usuario debe parecerse a la pantalla real, no a un boceto genérico. Antes de dibujarla se lee el CSS y el tema reales (`src/styles.css`, `app.config.ts`, el layout y su `.css`) y se copian sus valores literalmente: fuente `'Segoe UI','Selawik',Roboto`, cuerpo 15 px, pequeño 13 px, etiqueta 12 px, h1 28 px/700, título de tarjeta 18 px/600, radio .5rem, barra lateral de 17rem, primario `#d40f1c` (claro) y `#fb7185` (oscuro), fondos y bordes `--p-content-*` en los dos temas. Se reutiliza el layout existente (barra lateral, cajón en teléfono) en lugar de inventar uno y se incluye un interruptor de tema claro/oscuro.
+
+## Proyectos de investigación
+Libro, inscripción y bandeja de firma en `dashboard/staff/research-projects`. Tabla que pasa a tarjetas por el ancho de su contenedor (`@container`), `p-autocomplete` con `[forceSelection]` para personas, vista previa del documento en HTML y firma con `FirmaPeruSignerService` avisando siempre al servidor al cancelar. Detalle en `docs/frontend-components.md`.

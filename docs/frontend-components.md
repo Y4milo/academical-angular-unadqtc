@@ -130,3 +130,13 @@ All icons are **Lucide**; PrimeIcons (`pi pi-...`) are not used.
 | A spinner | `<app-lucide-icon name="loader-circle" class="lucide-spin" />` |
 
 A name that is not in the registry of `src/app/core/utils/lucide-icon.util.ts` falls back to a circle: add the icon there (import `LucideXxx` and one line in `LUCIDE_ICONS`) in the same change. Names follow Lucide's (`circle-check`, `triangle-alert`, `file-text`).
+
+## Proyectos de investigación (inscripción y firma)
+
+Módulo en `dashboard/staff/research-projects`, servicio `services/research-projects.service.ts`. Tres pantallas:
+
+- **Libro** (`/degrees-titles/research-projects`, rol de Grados y títulos): `p-table size="small"` que pasa a tarjetas por el ancho de su panel (`container: book / inline-size` + `@container`, no por el ancho de la ventana), búsqueda local, `p-selectbutton` de jefatura y `p-select` de estado. Avisos fijos (`p-message`) con lo que espera a la oficina: devueltas y firmadas sin adjuntar.
+- **Inscripción** (`.../nueva` y `.../:id`): tarjetas numeradas (`p-card`), expediente consultado al SGD, estudiante propuesto por el API (uno: se elige solo; varios: `p-listbox`; ninguno: `p-autocomplete`), docentes con `p-autocomplete` y `[forceSelection]` (solo cuenta una persona elegida, nunca el texto escrito), vista previa en HTML (`research-project-paper.component.ts`) que marca lo cargado, lo que falta y lo que se asigna al firmar. «Enviar a firma» pide confirmación (`p-confirmdialog`). Enviada, la pantalla solo muestra cómo va.
+- **Inscripciones por firmar** (`/proyectos-de-investigacion/firmas`, cualquier rol; el API decide con el Core quién firma y el menú solo se lo muestra a esa persona): PDF en `<iframe>` con el archivo pedido como `blob`, tarjeta «Tu firma», devolución con observación en `p-dialog`. Reutiliza `FirmaPeruSignerService`. Al cancelar, agotarse el tiempo o fallar el firmador se avisa siempre al servidor (`cancel`), que devuelve los números al libro salvo que la firma sí se haya hecho. La confirmación tras firmar son pocas consultas acotadas, con temporizadores fuera de la zona de Angular; no es una consulta periódica.
+
+Estados con el mismo color en las tres pantallas (`research-project-status.ts`): Borrador = secondary, En firma = info, Devuelta = danger, Por adjuntar = warn, Firmada = success.

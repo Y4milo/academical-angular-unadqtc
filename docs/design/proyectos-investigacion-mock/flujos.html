@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujos: Proyectos de investigación</title>
+<style>
+/* Tokens de Academical: src/styles.css + InstitutionalPreset (app.config.ts). Documento de propuesta; acompaña a index.html (simulación). */
+:root{
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-5:1.5rem;--space-6:2rem;
+  --radius-md:.5rem;--radius-lg:.75rem;
+  --font-sans:'Segoe UI','Selawik',Roboto,'Helvetica Neue',sans-serif;
+  --text-title:1.75rem;--text-card-title:1.125rem;--text-body:.9375rem;--text-small:.8125rem;--text-label:.75rem;
+  --weight-regular:400;--weight-strong:600;--weight-title:700;
+  --p-primary-color:#D61016;--p-primary-contrast-color:#fff;
+  --ground:#FAFAFA;--p-content-background:#fff;--p-content-hover-background:#F4F4F5;--p-content-border-color:#E4E4E7;
+  --p-text-color:#3D393B;--p-text-muted-color:#6B6B6A;--field-border:#D4D4D8;
+  --p-highlight-background:#FCEEEF;--p-highlight-color:#960B0F;
+  --ok-bg:#dcfce7;--ok-fg:#15803d;--info-bg:#e0f2fe;--info-fg:#0369a1;--warn-bg:#ffedd5;--warn-fg:#c2410c;--sec-bg:#F4F4F5;--sec-fg:#52525B;--err-bg:#fee2e2;--err-fg:#b91c1c;
+}
+html.app-dark{
+  --p-primary-color:#E14E53;--p-primary-contrast-color:#18181B;
+  --ground:#09090B;--p-content-background:#18181B;--p-content-hover-background:#27272A;--p-content-border-color:#3f3f46;
+  --p-text-color:#fff;--p-text-muted-color:#A1A1AA;--field-border:#52525B;
+  --p-highlight-background:rgba(225,78,83,.16);--p-highlight-color:#F2B3B4;
+  --ok-bg:rgba(34,197,94,.16);--ok-fg:#86efac;--info-bg:rgba(14,165,233,.16);--info-fg:#7dd3fc;--warn-bg:rgba(249,115,22,.16);--warn-fg:#fdba74;--sec-bg:#27272A;--sec-fg:#D4D4D8;--err-bg:rgba(239,68,68,.16);--err-fg:#fca5a5;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans);font-size:var(--text-body);line-height:1.5;background:var(--ground);color:var(--p-text-color)}
+h1{font-size:var(--text-title);font-weight:var(--weight-title);line-height:1.25;margin:0}
+h2,h3{font-size:var(--text-card-title);font-weight:var(--weight-strong);line-height:1.25;margin:0}
+h3{font-size:var(--text-body)}
+p{margin:0}
+.muted{color:var(--p-text-muted-color)}.small{font-size:var(--text-small)}
+.mockbar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color);background:var(--p-content-background);position:sticky;top:0;z-index:5}
+.mockbar strong{margin-right:auto}
+.btn{font:inherit;font-weight:var(--weight-strong);border-radius:var(--radius-md);padding:.5rem .875rem;border:1px solid var(--field-border);background:transparent;color:var(--p-text-color);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:var(--p-content-hover-background)}
+.page{max-width:76rem;margin:0 auto;padding:var(--space-5);display:grid;gap:var(--space-5);min-width:0}
+.card{background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);min-width:0}
+.card__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);justify-content:space-between}
+.tag{display:inline-flex;align-items:center;font-size:var(--text-label);font-weight:var(--weight-strong);padding:.25rem .625rem;border-radius:var(--radius-md);white-space:nowrap}
+.a-ofi{background:var(--sec-bg);color:var(--sec-fg)}
+.a-aca{background:var(--p-highlight-background);color:var(--p-highlight-color)}
+.a-core{background:var(--info-bg);color:var(--info-fg)}
+.a-sgd{background:var(--warn-bg);color:var(--warn-fg)}
+.a-jefa{background:var(--ok-bg);color:var(--ok-fg)}
+.num{display:inline-grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:999px;background:var(--sec-bg);color:var(--sec-fg);font-size:var(--text-small);font-weight:var(--weight-strong);flex:none}
+
+/* Quién hace qué */
+.roles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-3)}
+.role{border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-2);align-content:start}
+.role .tag{justify-self:start}
+
+/* Carriles */
+.lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-2) var(--space-3)}
+.lane-h{text-align:center;justify-content:center;padding:.5rem}
+.phase{grid-column:1/-1;font-size:var(--text-small);font-weight:var(--weight-strong);color:var(--p-text-muted-color);border-top:1px solid var(--p-content-border-color);padding-top:var(--space-3);margin-top:var(--space-2)}
+.step{border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3);display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-2) var(--space-3);align-items:start;background:var(--p-content-background)}
+.step .tag{display:none;grid-column:2;justify-self:start}
+.step p{grid-column:2;font-size:var(--text-small)}
+.step b{grid-column:2;overflow-wrap:anywhere}
+.step .num{grid-row:1 / span 3}
+.c1{grid-column:1}.c2{grid-column:2}.c3{grid-column:3}.c4{grid-column:4}.c5{grid-column:5}
+.step.c1{border-left:3px solid var(--sec-fg)}.step.c2{border-left:3px solid var(--p-primary-color)}.step.c3{border-left:3px solid var(--info-fg)}.step.c4{border-left:3px solid var(--warn-fg)}.step.c5{border-left:3px solid var(--ok-fg)}
+
+/* Estados */
+.states{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:stretch}
+.state{flex:1 1 11rem;border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-2);align-content:start}
+.state .tag{justify-self:start}
+.s-info{background:var(--info-bg);color:var(--info-fg)}.s-ok{background:var(--ok-bg);color:var(--ok-fg)}.s-warn{background:var(--warn-bg);color:var(--warn-fg)}.s-sec{background:var(--sec-bg);color:var(--sec-fg)}
+.arrow{align-self:center;color:var(--p-text-muted-color);font-weight:var(--weight-strong)}
+
+/* Casos alternos */
+.cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+.case{border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3);align-content:start}
+.case dl{margin:0;display:grid;gap:var(--space-2)}
+.case dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.case dd{margin:0;font-size:var(--text-small)}
+.case header{display:flex;gap:var(--space-2);align-items:flex-start}
+.open{display:grid;gap:var(--space-2);margin:0;padding-left:1.1rem}
+
+@media (max-width:1000px){
+  .roles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cases{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lanes{grid-template-columns:minmax(0,1fr)}
+  .lane-h{display:none}
+  .step,.c1,.c2,.c3,.c4,.c5{grid-column:1}
+  .step .tag{display:inline-flex}
+}
+@media (max-width:640px){
+  .page{padding:var(--space-4)}.card{padding:var(--space-4)}
+  .roles,.cases{grid-template-columns:minmax(0,1fr)}
+  .arrow{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="mockbar">
+  <strong>Flujos · Proyectos de investigación</strong>
+  <a class="btn" href="index.html">Ver la simulación</a>
+  <button class="btn" id="theme" type="button">Tema oscuro</button>
+</div>
+
+<main class="page">
+  <header>
+    <h1>Flujos de la inscripción de proyecto de investigación</h1>
+    <p class="muted">Quién hace cada paso, entre la oficina, Academical, el Core, el SGD y la jefa. Propuesta para revisar; nada de esto está construido salvo la consulta de expediente del SGD.</p>
+  </header>
+
+  <section class="card">
+    <h2>Quién hace qué</h2>
+    <div class="roles">
+      <div class="role"><span class="tag a-ofi">Oficina</span><p class="small">Personal de la jefatura. Busca el expediente, completa los datos y envía a firma.</p></div>
+      <div class="role"><span class="tag a-aca">Academical</span><p class="small">La pantalla. Arma el documento, guarda el libro y hace la firma.</p></div>
+      <div class="role"><span class="tag a-core">Core</span><p class="small">Estudiantes, docentes, asesores y quién es la jefa de cada oficina.</p></div>
+      <div class="role"><span class="tag a-sgd">SGD</span><p class="small">El expediente, el número del documento, el numeral y el folio. Guarda el PDF firmado.</p></div>
+      <div class="role"><span class="tag a-jefa">Jefa</span><p class="small">Jefa de la oficina según el Core el día de la firma. Revisa y firma, o devuelve.</p></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>Flujo principal</h2><span class="muted small">13 pasos, de arriba hacia abajo</span></div>
+    <div class="lanes">
+      <span class="tag a-ofi lane-h c1">Oficina</span><span class="tag a-aca lane-h c2">Academical</span><span class="tag a-core lane-h c3">Core</span><span class="tag a-sgd lane-h c4">SGD</span><span class="tag a-jefa lane-h c5">Jefa</span>
+
+      <div class="phase">A. Preparar la inscripción</div>
+      <div class="step c1"><span class="num">1</span><span class="tag a-ofi">Oficina</span><b>Escribe el expediente</b><p>Año y número, por ejemplo 6350-2026.</p></div>
+      <div class="step c4"><span class="num">2</span><span class="tag a-sgd">SGD</span><b>Entrega el expediente</b><p>Fecha, asunto, interesado con su DNI, archivos y páginas.</p></div>
+      <div class="step c3"><span class="num">3</span><span class="tag a-core">Core</span><b>Encuentra al estudiante</b><p>Por DNI: sexo, facultad y carrera.</p></div>
+      <div class="step c2"><span class="num">4</span><span class="tag a-aca">Academical</span><b>Genera el título y la jefatura</b><p>Título según carrera y sexo. La carrera define Arte o Educación.</p></div>
+      <div class="step c1"><span class="num">5</span><span class="tag a-ofi">Oficina</span><b>Completa los datos</b><p>Título del proyecto, informe del docente y dos asesores, buscados en el Core.</p></div>
+      <div class="step c2"><span class="num">6</span><span class="tag a-aca">Academical</span><b>Arma el borrador y lo envía</b><p>Con la plantilla del SGD. Queda «En firma», sin número.</p></div>
+
+      <div class="phase">B. Firmar</div>
+      <div class="step c3"><span class="num">7</span><span class="tag a-core">Core</span><b>Dice quién es la jefa</b><p>La jefa vigente de esa oficina, con su cargo.</p></div>
+      <div class="step c5"><span class="num">8</span><span class="tag a-jefa">Jefa</span><b>Revisa y pulsa Firmar</b><p>Ve el documento completo en su bandeja «Por firmar».</p></div>
+      <div class="step c4"><span class="num">9</span><span class="tag a-sgd">SGD</span><b>Reserva los números</b><p>Número del documento, numeral y folio de esa jefatura y año.</p></div>
+      <div class="step c2"><span class="num">10</span><span class="tag a-aca">Academical</span><b>Genera el PDF final</b><p>Con los números reservados y la fecha del día.</p></div>
+      <div class="step c5"><span class="num">11</span><span class="tag a-jefa">Jefa</span><b>Firma con Firma Perú</b><p>Con su certificado digital.</p></div>
+
+      <div class="phase">C. Cerrar</div>
+      <div class="step c4"><span class="num">12</span><span class="tag a-sgd">SGD</span><b>Adjunta el PDF firmado</b><p>Al mismo expediente. No lo deriva a ninguna oficina.</p></div>
+      <div class="step c2"><span class="num">13</span><span class="tag a-aca">Academical</span><b>Registra en el libro</b><p>La inscripción queda «Firmado» con numeral y folio.</p></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Estados de una inscripción</h2>
+    <div class="states">
+      <div class="state"><span class="tag s-sec">Borrador</span><p class="small">La oficina la está llenando. Se puede editar todo.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="state"><span class="tag s-info">En firma</span><p class="small">Espera a la jefa. La oficina ya no la edita.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="state"><span class="tag s-warn">Por adjuntar</span><p class="small">Firmada, pero el SGD aún no confirmó el adjunto. Se reintenta solo.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="state"><span class="tag s-ok">Firmado</span><p class="small">Con número, numeral y folio. El PDF está en el expediente.</p></div>
+    </div>
+    <div class="states">
+      <div class="state"><span class="tag s-warn">Devuelto</span><p class="small">Desde «En firma», cuando la jefa observa. Vuelve a la oficina, que corrige y reenvía. No gasta números.</p></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>Casos que se salen del flujo principal</h2><span class="muted small">9 casos</span></div>
+    <div class="cases">
+      <article class="case"><header><span class="num">A</span><h3>El expediente no existe</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El SGD no tiene ese año y número (paso 2).</dd></div>
+        <div><dt>Qué pasa</dt><dd>Mensaje «El SGD no tiene el expediente». No se puede continuar hasta corregir el número.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">B</span><h3>El interesado no es el estudiante</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>Lo presentó un docente o un tercero, o el expediente no trae DNI (paso 3).</dd></div>
+        <div><dt>Qué pasa</dt><dd>La oficina busca al estudiante por nombre, apellidos o DNI y lo elige.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">C</span><h3>Varios registros académicos</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El estudiante tiene dos carreras, o hay varios con el mismo nombre (paso 3).</dd></div>
+        <div><dt>Qué pasa</dt><dd>Se listan y la oficina elige uno. Esa elección fija el título y la jefatura.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">D</span><h3>Ya tiene una inscripción</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El expediente ya tiene una inscripción en firma o firmada (paso 2).</dd></div>
+        <div><dt>Qué pasa</dt><dd>Se muestra la existente con su estado. No se crea otra.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">E</span><h3>La oficina no tiene jefa</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El Core no tiene jefa vigente para esa oficina (paso 6).</dd></div>
+        <div><dt>Qué pasa</dt><dd>No se puede enviar a firma. El borrador se guarda y se avisa que falta la designación en el Core.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">F</span><h3>Cambia la jefa</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El Core designa a otra persona, o a una encargada (E), con pendientes en firma.</dd></div>
+        <div><dt>Qué pasa</dt><dd>Los pendientes pasan a la nueva jefa. La anterior deja de verlos. El documento lleva el nombre y cargo de quien firma.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">G</span><h3>La jefa devuelve</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>Encuentra un error al revisar (paso 8).</dd></div>
+        <div><dt>Qué pasa</dt><dd>Escribe la observación. La inscripción vuelve a la oficina como «Devuelto». Aún no se reservó ningún número.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">H</span><h3>La firma falla o se cancela</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>Firma Perú da error o la jefa cierra la ventana (paso 11), con los números ya reservados.</dd></div>
+        <div><dt>Qué pasa</dt><dd>Se libera la reserva y la inscripción sigue «En firma». El siguiente documento usa ese número: no quedan huecos.</dd></div></dl></article>
+
+      <article class="case"><header><span class="num">I</span><h3>El SGD no responde al adjuntar</h3></header><dl>
+        <div><dt>Cuándo</dt><dd>El documento ya está firmado, pero el SGD no confirma el adjunto (paso 12).</dd></div>
+        <div><dt>Qué pasa</dt><dd>Queda «Por adjuntar» con sus números. Academical reintenta solo y muestra un botón para reintentar. No se vuelve a firmar.</dd></div></dl></article>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Falta decidir</h2>
+    <ul class="open small">
+      <li><b>Inicio de cada libro.</b> Último numeral y folio del libro en papel de Arte y de Educación, y si el numeral continúa de un año al siguiente. El folio avanza de uno en uno (decidido).</li>
+      <li><b>Qué PDF cuenta las páginas.</b> El expediente trae varios. Propuesta: el que se llame «proyecto», con opción de cambiarlo.</li>
+      <li><b>Anular una inscripción firmada.</b> No está en la propuesta. Si hace falta, hay que definir quién puede y qué pasa con el numeral.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+document.getElementById('theme').addEventListener('click',function(){
+  var d=document.documentElement.classList.toggle('app-dark'); this.textContent=d?'Tema claro':'Tema oscuro';
+});
+</script>
+</body>
+</html>

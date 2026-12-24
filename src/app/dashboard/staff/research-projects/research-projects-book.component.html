@@ -1,0 +1,103 @@
+<div class="book">
+  <div class="book__top">
+    <app-page-header title="Proyectos de investigación" subtitle="Libro de inscripciones. El numeral y el folio se asignan solos cuando la jefatura firma." />
+    <a pButton [routerLink]="newLink" label="Nueva inscripción" [icon]="'plus' | lucideClass"></a>
+  </div>
+
+  @if (loadError()) {
+    <p-message severity="error">
+      <div class="book__notice">
+        <span>No se pudieron cargar las inscripciones. Revisa tu conexión e inténtalo de nuevo.</span>
+        <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()" />
+      </div>
+    </p-message>
+  } @else if (!loading()) {
+    @if (attention().returned > 0) {
+      <p-message severity="error" [icon]="'undo-2' | lucideClass">
+        <div class="book__notice">
+          <span>{{ attention().returned === 1 ? 'La jefatura devolvió 1 inscripción' : 'La jefatura devolvió ' + attention().returned + ' inscripciones' }} con observación.</span>
+          <p-button label="Verlas" severity="secondary" [outlined]="true" size="small" (onClick)="status.set('returned')" />
+        </div>
+      </p-message>
+    }
+    @if (attention().unattached > 0) {
+      <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+        <div class="book__notice">
+          <span>{{ attention().unattached === 1 ? '1 inscripción firmada todavía no está' : attention().unattached + ' inscripciones firmadas todavía no están' }} en su expediente del SGD.</span>
+          <p-button label="Verlas" severity="secondary" [outlined]="true" size="small" (onClick)="status.set('pending_attachment')" />
+        </div>
+      </p-message>
+    }
+  }
+
+  <section class="book__panel" aria-label="Inscripciones">
+    @if (loading()) {
+      <div class="book__skeleton" aria-busy="true">
+        @for (row of skeletonRows; track row) {
+          <div class="book__skeleton-row">
+            <p-skeleton width="3rem" height="1rem" /><p-skeleton width="45%" height="1rem" /><p-skeleton width="6rem" height="1rem" /><p-skeleton width="5rem" height="1.25rem" />
+          </div>
+        }
+      </div>
+    } @else if (!loadError() && rows().length === 0) {
+      <div class="book__empty">
+        <app-lucide-icon name="file-signature" [size]="28" />
+        <strong>Todavía no hay inscripciones</strong>
+        <span>Empieza con el número de un expediente del SGD.</span>
+        <a pButton [routerLink]="newLink" label="Nueva inscripción" severity="secondary" [outlined]="true"></a>
+      </div>
+    } @else if (!loadError()) {
+      <div class="book__filters">
+        <p-iconfield class="book__search">
+          <p-inputicon><app-lucide-icon name="search" size="1em" /></p-inputicon>
+          <input pInputText class="w-full" [ngModel]="term()" (ngModelChange)="term.set($event)" placeholder="Estudiante, proyecto, expediente o numeral" aria-label="Buscar en el libro" />
+        </p-iconfield>
+        <p-selectbutton [options]="headshipOptions" optionLabel="label" optionValue="value" [ngModel]="headship()" (ngModelChange)="headship.set($event)" [allowEmpty]="false" ariaLabel="Jefatura" />
+        <p-select [options]="statusOptions" optionLabel="label" optionValue="value" [ngModel]="status()" (ngModelChange)="status.set($event)" [showClear]="true" placeholder="Todos los estados"
+                  ariaLabel="Estado" styleClass="book__status" />
+      </div>
+
+      @if (filtered().length === 0) {
+        <div class="book__empty">
+          <strong>Ninguna inscripción coincide</strong>
+          <span>Cambia la búsqueda o quita los filtros.</span>
+          <p-button label="Quitar filtros" severity="secondary" [outlined]="true" (onClick)="clearFilters()" />
+        </div>
+      } @else {
+        <p-table [value]="filtered()" size="small" [paginator]="filtered().length > 20" [rows]="20" [rowsPerPageOptions]="[20, 50, 100]" styleClass="book__table">
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Numeral</th>
+              <th>Folio</th>
+              <th>Estudiante y proyecto</th>
+              <th>Expediente</th>
+              <th>Documento</th>
+              <th>Firmada</th>
+              <th>Estado</th>
+              <th class="book__actions" aria-label="Acciones"></th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr class="book__row" (click)="open($event, row)">
+              <td data-label="Numeral">{{ row.numeral ?? '—' }}</td>
+              <td data-label="Folio">{{ row.folio ?? '—' }}</td>
+              <td class="book__main">
+                <a class="book__name" [routerLink]="link(row)">{{ row.student?.name ?? 'Sin estudiante' }}</a>
+                <span class="book__muted">{{ row.project_title ?? 'Sin título del proyecto' }}</span>
+                <span class="book__muted">{{ row.headship_label }}</span>
+              </td>
+              <td data-label="Expediente">{{ expediente(row) }}</td>
+              <td data-label="Documento">{{ document(row) || '—' }}</td>
+              <td data-label="Firmada">{{ row.signed_at ? (row.signed_at | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td data-label="Estado"><app-status-tag [value]="tag(row).label" [severity]="tag(row).severity" /></td>
+              <td class="book__actions"><a pButton [routerLink]="link(row)" [label]="action(row)" severity="secondary" [outlined]="true" size="small"></a></td>
+            </tr>
+          </ng-template>
+        </p-table>
+        @if (filtering()) {
+          <p class="book__count">{{ filtered().length }} de {{ rows().length }} inscripciones</p>
+        }
+      }
+    }
+  </section>
+</div>

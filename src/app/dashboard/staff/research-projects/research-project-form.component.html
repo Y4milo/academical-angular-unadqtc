@@ -1,0 +1,337 @@
+<div class="rp">
+  <div class="rp__top">
+    <app-page-header
+      [title]="id() === null ? 'Nueva inscripción de proyecto' : 'Inscripción de proyecto'"
+      [subtitle]="editable() ? 'Empieza por el expediente: el resto se completa solo donde es posible.' : 'La inscripción ya salió de la oficina; aquí ves cómo va.'"
+      backLabel="Libro de inscripciones" (back)="toBook()" />
+    @if (inscription()) {
+      <app-status-tag [value]="status().label" [severity]="status().severity" />
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="rp__skeleton" aria-busy="true">
+      <p-skeleton height="7rem" /><p-skeleton height="10rem" /><p-skeleton height="8rem" />
+    </div>
+  } @else if (loadError()) {
+    <p-message severity="error">
+      <div class="rp__notice">
+        <span>{{ loadError() }}</span>
+        <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()" />
+      </div>
+    </p-message>
+  } @else {
+    @if (inscription()?.status === 'returned') {
+      <p-message severity="error" [icon]="'undo-2' | lucideClass">
+        <div class="rp__notice-text"><strong>La jefatura devolvió la inscripción</strong><span>{{ inscription()?.return_reason }}</span><span>Corrige lo observado y vuelve a enviarla.</span></div>
+      </p-message>
+    }
+
+    <div class="rp__cols">
+      <div class="rp__stack">
+        @if (!editable()) {
+          <!-- Sent: the office only follows it -->
+          <p-card>
+            <ng-template #title><div class="rp__card-head"><h2>Cómo va</h2></div></ng-template>
+            <div class="rp__stack rp__stack--tight">
+              @switch (inscription()?.status) {
+                @case ('in_signature') {
+                  <p-message severity="info" [icon]="'clock' | lucideClass">
+                    En la bandeja de {{ head()?.head?.name ?? 'la jefatura' }}. El número del documento, el numeral y el folio se asignan cuando firme.
+                  </p-message>
+                }
+                @case ('pending_attachment') {
+                  <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+                    <div class="rp__notice">
+                      <span>El documento ya está firmado, pero el SGD todavía no lo recibió en el expediente. No hace falta firmar de nuevo.</span>
+                      <p-button label="Adjuntar al expediente" severity="secondary" [outlined]="true" size="small" [loading]="retrying()" (onClick)="retryAttachment()" />
+                    </div>
+                  </p-message>
+                }
+                @case ('signed') {
+                  <p-message severity="success" [icon]="'circle-check' | lucideClass">Firmada y adjunta al expediente {{ expedienteText() }} en el SGD.</p-message>
+                }
+              }
+              <dl class="rp__kv">
+                <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
+                <div><dt>Jefatura</dt><dd>{{ inscription()?.headship_label }}</dd></div>
+                <div><dt>Documento</dt><dd>{{ documentText() || 'Se asigna al firmar' }}</dd></div>
+                <div><dt>Numeral</dt><dd>{{ inscription()?.numeral ?? 'Se asigna al firmar' }}</dd></div>
+                <div><dt>Folio</dt><dd>{{ inscription()?.folio ?? 'Se asigna al firmar' }}</dd></div>
+                <div><dt>Firmó</dt><dd>{{ inscription()?.signed_by?.name ?? 'Todavía nadie' }}</dd></div>
+                @if (inscription()?.signed_by?.verification_code) {
+                  <div><dt>Código de verificación</dt><dd>{{ inscription()?.signed_by?.verification_code }}</dd></div>
+                }
+              </dl>
+              @if (actionError()) {
+                <p-message severity="error">{{ actionError() }}</p-message>
+              }
+              <div class="rp__row">
+                <p-button [label]="inscription()?.status === 'in_signature' ? 'Ver documento' : 'Ver documento firmado'" [icon]="'file-text' | lucideClass" (onClick)="openPdf()" />
+              </div>
+            </div>
+          </p-card>
+        } @else {
+          <!-- 1. Expediente -->
+          <p-card>
+            <ng-template #title>
+              <div class="rp__card-head"><h2><span class="rp__num">1</span>Expediente</h2><app-status-tag value="Consulta al SGD" severity="info" /></div>
+            </ng-template>
+            @if (id() === null) {
+              <div class="rp__search">
+                <app-form-field label="N.° de expediente" for="rp-exp-number" [required]="true" [error]="searched() && !expNumber() ? 'Escribe el número del expediente.' : ''">
+                  <p-inputnumber inputId="rp-exp-number" [ngModel]="expNumber()" (ngModelChange)="expNumber.set($event)" [useGrouping]="false" [min]="1" [max]="9999999"
+                                 placeholder="Ej. 6350" styleClass="w-full" inputStyleClass="w-full" (keydown.enter)="searchExpediente()" />
+                </app-form-field>
+                <app-form-field label="Año" for="rp-exp-year" [required]="true" [error]="searched() && !expYear() ? 'Escribe el año.' : ''">
+                  <p-inputnumber inputId="rp-exp-year" [ngModel]="expYear()" (ngModelChange)="expYear.set($event)" [useGrouping]="false" [min]="2000" [max]="2100"
+                                 styleClass="w-full" inputStyleClass="w-full" (keydown.enter)="searchExpediente()" />
+                </app-form-field>
+                <p-button label="Buscar" [icon]="'search' | lucideClass" severity="secondary" [outlined]="true" [loading]="searching()" (onClick)="searchExpediente()" />
+              </div>
+            }
+            @if (expError()) {
+              <p-message severity="error" styleClass="rp__gap">{{ expError() }}</p-message>
+            }
+            @if (existing(); as other) {
+              <p-message severity="warn" styleClass="rp__gap">
+                <div class="rp__notice">
+                  <span>Este expediente ya tiene una inscripción ({{ statuses[other.status].label.toLowerCase() }}).</span>
+                  <a pButton [routerLink]="[...bookLink, other.id]" label="Abrirla" severity="secondary" [outlined]="true" size="small"></a>
+                </div>
+              </p-message>
+            }
+            @if (started()) {
+              <dl class="rp__kv" [class.rp__gap]="id() === null">
+                <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
+                <div><dt>Fecha</dt><dd>{{ expedienteDateText() || 'Sin fecha en el SGD' }}</dd></div>
+                @if (expediente(); as exp) {
+                  <div><dt>Presentado por</dt><dd>{{ exp.applicant.name || 'Sin nombre' }}@if (exp.applicant.document_number) { · DNI {{ exp.applicant.document_number }} }</dd></div>
+                  <div class="rp__kv-wide"><dt>Asunto</dt><dd>{{ exp.subject || 'Sin asunto' }}</dd></div>
+                  <div class="rp__kv-wide"><dt>Archivos</dt>
+                    <dd>
+                      @if (exp.files.length === 0) { El expediente no tiene archivos }
+                      @for (file of exp.files; track file.name) {
+                        <span class="rp__file">{{ file.name }}@if (file.pages) { <span class="rp__muted"> · {{ file.pages }} pág.</span> }</span>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            } @else if (!existing() && !expError()) {
+              <p class="rp__hint rp__gap">El SGD devuelve la fecha, quién lo presentó y sus archivos. Con el DNI de quien lo presentó se busca al estudiante en el Core.</p>
+            }
+          </p-card>
+
+          @if (started()) {
+            <!-- 2. Student -->
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">2</span>Estudiante</h2><app-status-tag value="Datos del Core" severity="info" /></div>
+              </ng-template>
+              <div class="rp__stack rp__stack--tight">
+                @if (student() && !changingStudent()) {
+                  <div class="rp__person">
+                    <div class="rp__person-main">
+                      <strong>{{ student()!.name }}</strong>
+                      <span class="rp__muted">{{ studentLine(student()!) }}</span>
+                      <span class="rp__muted">{{ student()!.faculty }}@if (student()!.document_number) { · DNI {{ student()!.document_number }} }</span>
+                    </div>
+                    <div class="rp__tags">
+                      @if (student()!.headship) {
+                        <app-status-tag [value]="head()?.label ?? 'Jefatura'" severity="info" />
+                      }
+                      <app-status-tag [value]="student()!.gender === 'F' ? 'Mujer' : student()!.gender === 'M' ? 'Varón' : 'Sexo sin dato'" severity="secondary" />
+                      @if (!student()!.active) {
+                        <app-status-tag value="No activo" severity="warn" />
+                      }
+                    </div>
+                    <p-button label="Cambiar" severity="secondary" [text]="true" size="small" (onClick)="changeStudent()" />
+                  </div>
+                  @if (!student()!.headship) {
+                    <p-message severity="error">Su facultad no corresponde a la Jefatura de Arte ni a la de Educación, así que no hay quién firme. Revisa su carrera en el Core.</p-message>
+                  }
+                } @else {
+                  @if (coreUnavailable()) {
+                    <p-message severity="warn">El Core no respondió al buscar al estudiante. Búscalo abajo en unos minutos.</p-message>
+                  } @else if (candidates().length > 1) {
+                    <p-message severity="info">
+                      {{ searchedBy() === 'document' ? 'El DNI de quien presentó el expediente tiene' : 'Por el nombre de quien presentó el expediente hay' }} {{ candidates().length }} registros de estudiante. Elige el que corresponde.
+                    </p-message>
+                    <p-listbox [options]="candidates()" optionLabel="name" [ngModel]="student()" (ngModelChange)="chooseStudent($event)" ariaLabel="Estudiantes encontrados" styleClass="w-full">
+                      <ng-template #item let-option>
+                        <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ studentLine(option) }}</span></div>
+                      </ng-template>
+                    </p-listbox>
+                  } @else if (candidates().length === 0 && !student()) {
+                    <p-message severity="warn">No se encontró un estudiante con los datos de quien presentó el expediente. Búscalo por nombres, apellidos, DNI o código.</p-message>
+                  }
+                  <app-form-field label="Buscar estudiante" for="rp-student" [error]="studentSearchError() || (submitted() && !student() ? 'Busca y elige al estudiante.' : '')">
+                    <p-autocomplete inputId="rp-student" [suggestions]="studentSuggestions()" optionLabel="name" [minLength]="3" [delay]="350" [forceSelection]="true"
+                                    placeholder="Nombres, apellidos, DNI o código" appendTo="body" styleClass="w-full" inputStyleClass="w-full"
+                                    (completeMethod)="searchStudents($event)" (onSelect)="chooseStudent($event.value)">
+                      <ng-template #item let-option>
+                        <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ studentLine(option) }}</span></div>
+                      </ng-template>
+                    </p-autocomplete>
+                  </app-form-field>
+                }
+                <app-form-field label="Título profesional que obtendrá" for="rp-title" [required]="true" [error]="required(professionalTitle(), 'Escribe el título profesional.')"
+                                hint="Sale de la carrera y el sexo del estudiante, como en Grados y títulos. Corrígelo solo si no corresponde.">
+                  <input pInputText id="rp-title" class="w-full" [ngModel]="professionalTitle()" (ngModelChange)="professionalTitle.set($event)" maxlength="200" />
+                </app-form-field>
+              </div>
+            </p-card>
+
+            <!-- 3. Project -->
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">3</span>Proyecto</h2><app-status-tag value="Lo escribes tú" severity="secondary" /></div>
+              </ng-template>
+              <div class="rp__grid">
+                <div class="rp__grid-wide">
+                  <app-form-field label="Título del proyecto" for="rp-project" [required]="true" [error]="required(projectTitle(), 'Escribe el título del proyecto.')"
+                                  hint="Se imprime en mayúsculas, tal como lo escribes.">
+                    <textarea pTextarea id="rp-project" class="w-full" rows="3" [autoResize]="true" maxlength="1000" [ngModel]="projectTitle()" (ngModelChange)="projectTitle.set($event)"
+                              placeholder="Escribe el título tal como figura en el proyecto"></textarea>
+                  </app-form-field>
+                </div>
+                <app-form-field label="Páginas del proyecto" for="rp-pages"
+                                [hint]="projectFile() ? 'Contadas en «' + projectFile() + '». Corrígelas si no coinciden.' : 'No se reconoció el archivo del proyecto: escribe cuántas páginas tiene.'">
+                  <p-inputnumber inputId="rp-pages" [ngModel]="pages()" (ngModelChange)="pages.set($event)" [min]="1" [max]="5000" [useGrouping]="false" styleClass="w-full" inputStyleClass="w-full" />
+                </app-form-field>
+              </div>
+            </p-card>
+
+            <!-- 4. Report -->
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">4</span>Informe con opinión favorable</h2><app-status-tag value="Personal del Core" severity="info" /></div>
+              </ng-template>
+              <div class="rp__grid">
+                <div class="rp__grid-wide">
+                  <app-form-field label="Docente que informa" for="rp-report" [required]="true" [error]="staffError('report', 'al docente que informa')">
+                    <p-autocomplete inputId="rp-report" [ngModel]="reportTeacher()" (ngModelChange)="setStaff('report', $event)" [suggestions]="staffSuggestions()" optionLabel="name"
+                                    [minLength]="2" [delay]="300" [forceSelection]="true" [showClear]="true" placeholder="Nombres, apellidos o DNI" appendTo="body"
+                                    styleClass="w-full" inputStyleClass="w-full" (completeMethod)="searchStaff($event)">
+                      <ng-template #item let-option>
+                        <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
+                      </ng-template>
+                    </p-autocomplete>
+                  </app-form-field>
+                </div>
+                <app-form-field label="N.° de informe" for="rp-report-number" [required]="true" [error]="required(reportNumber(), 'Escribe el número del informe.')">
+                  <input pInputText id="rp-report-number" class="w-full" [ngModel]="reportNumber()" (ngModelChange)="reportNumber.set($event)" maxlength="20" placeholder="Ej. 31" />
+                </app-form-field>
+                <app-form-field label="Sigla del informe" for="rp-report-acronym" hint="Lo que sigue al número, tal como está en el informe.">
+                  <input pInputText id="rp-report-acronym" class="w-full" [ngModel]="reportAcronym()" (ngModelChange)="reportAcronym.set($event)" maxlength="60" placeholder="Ej. 2026-UNADQTC-MLH" />
+                </app-form-field>
+              </div>
+            </p-card>
+
+            <!-- 5. Advisers -->
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">5</span>Asesores</h2><app-status-tag value="Personal del Core" severity="info" /></div>
+              </ng-template>
+              <div class="rp__grid">
+                <app-form-field label="Asesor de especialidad" for="rp-adviser-1" [required]="true" [error]="staffError('adviser1', 'al asesor de especialidad')">
+                  <p-autocomplete inputId="rp-adviser-1" [ngModel]="adviser1()" (ngModelChange)="setStaff('adviser1', $event)" [suggestions]="staffSuggestions()" optionLabel="name"
+                                  [minLength]="2" [delay]="300" [forceSelection]="true" [showClear]="true" placeholder="Nombres, apellidos o DNI" appendTo="body"
+                                  styleClass="w-full" inputStyleClass="w-full" (completeMethod)="searchStaff($event)">
+                    <ng-template #item let-option>
+                      <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
+                    </ng-template>
+                  </p-autocomplete>
+                </app-form-field>
+                <app-form-field label="Asesor metodológico" for="rp-adviser-2" [required]="true" [error]="staffError('adviser2', 'al asesor metodológico')">
+                  <p-autocomplete inputId="rp-adviser-2" [ngModel]="adviser2()" (ngModelChange)="setStaff('adviser2', $event)" [suggestions]="staffSuggestions()" optionLabel="name"
+                                  [minLength]="2" [delay]="300" [forceSelection]="true" [showClear]="true" placeholder="Nombres, apellidos o DNI" appendTo="body"
+                                  styleClass="w-full" inputStyleClass="w-full" (completeMethod)="searchStaff($event)">
+                    <ng-template #item let-option>
+                      <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
+                    </ng-template>
+                  </p-autocomplete>
+                </app-form-field>
+              </div>
+            </p-card>
+
+            <!-- 6. Book -->
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">6</span>Inscripción en el libro</h2><app-status-tag value="Automático al firmar" severity="success" /></div>
+              </ng-template>
+              <div class="rp__stack rp__stack--tight">
+                <p class="rp__hint">El número del documento, el numeral, el folio y la fecha los pone el SGD en el momento de la firma. No se escriben aquí.</p>
+                @if (head(); as signer) {
+                  @if (signer.head) {
+                    <div class="rp__person">
+                      <div class="rp__person-main"><strong>{{ signer.head.name }}</strong><span class="rp__muted">{{ signer.head.title }}</span></div>
+                      <app-status-tag value="Firma según el Core" severity="info" />
+                    </div>
+                  } @else {
+                    <p-message severity="error">
+                      {{ signer.core_unavailable ? 'El Core no responde y no se puede saber quién firma.' : 'El Core no tiene designada a la jefa de ' + signer.label + '. Sin jefa vigente no se puede enviar a firma.' }}
+                    </p-message>
+                  }
+                }
+              </div>
+            </p-card>
+
+            @if (actionError()) {
+              <p-message severity="error">{{ actionError() }}</p-message>
+            }
+            <div class="rp__actions">
+              <div class="rp__missing" role="status">
+                @if (missing().length > 0) {
+                  <span [class.rp__missing--error]="submitted()">Falta: {{ missing().join(', ') }}</span>
+                } @else if (savedNotice()) {
+                  <span>Borrador guardado</span>
+                } @else {
+                  <span>Todo listo para enviar a firma</span>
+                }
+              </div>
+              <div class="rp__row">
+                @if (inscription()?.status === 'draft') {
+                  <p-button label="Eliminar borrador" severity="danger" [text]="true" [disabled]="busy()" (onClick)="askDelete()" />
+                }
+                @if (id() !== null) {
+                  <p-button label="Ver PDF" [icon]="'file-text' | lucideClass" severity="secondary" [text]="true" [disabled]="busy()" (onClick)="openPdf()" pTooltip="El último borrador guardado" />
+                }
+                <p-button label="Guardar borrador" severity="secondary" [outlined]="true" [loading]="saving()" [disabled]="sending()" (onClick)="save()" />
+                <p-button label="Enviar a firma" [icon]="'send' | lucideClass" [loading]="sending()" [disabled]="saving()" (onClick)="askSend()" />
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      @if (started()) {
+        <aside class="rp__preview">
+          <p-card>
+            <ng-template #title><div class="rp__card-head"><h2>Vista previa</h2><app-status-tag value="Plantilla del SGD" severity="secondary" /></div></ng-template>
+            <app-research-project-paper [values]="paper()" />
+          </p-card>
+        </aside>
+      }
+    </div>
+  }
+</div>
+
+<p-confirmdialog [style]="{ width: 'min(94vw, 32rem)' }" />
+
+<p-dialog header="Documento de inscripción" [visible]="pdfOpen()" (visibleChange)="pdfOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: 'min(94vw, 64rem)' }">
+  @if (pdfLoading()) {
+    <p-skeleton height="60vh" />
+  } @else if (pdfError()) {
+    <p-message severity="error">{{ pdfError() }}</p-message>
+  } @else if (pdfUrl()) {
+    <iframe class="rp__pdf" [src]="pdfUrl()" title="Documento de inscripción"></iframe>
+  }
+  <ng-template #footer>
+    @if (pdfHref()) {
+      <a pButton [href]="pdfHref()" target="_blank" rel="noopener" label="Abrir en otra pestaña" severity="secondary" [outlined]="true"></a>
+    }
+    <p-button label="Cerrar" (onClick)="pdfOpen.set(false)" />
+  </ng-template>
+</p-dialog>

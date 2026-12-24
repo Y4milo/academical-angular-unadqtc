@@ -137,6 +137,18 @@ export const routes: Routes = [
             path: PATHS.degreesTitles.records.path,
             loadComponent: () => import('./dashboard/staff/degrees-titles/degree-records.component').then(m => m.DegreeRecordsComponent),
           },
+          {
+            path: PATHS.degreesTitles.researchProjects.path,
+            loadComponent: () => import('./dashboard/staff/research-projects/research-projects-book.component').then(m => m.ResearchProjectsBookComponent),
+          },
+          {
+            path: `${PATHS.degreesTitles.researchProjects.path}/${PATHS.degreesTitles.researchProjects.newPath}`,
+            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
+          },
+          {
+            path: `${PATHS.degreesTitles.researchProjects.path}/:id`,
+            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
+          },
           // The SUNEDU export lives in each call now: the old page address lands on Convocatorias.
           {path: PATHS.degreesTitles.exports.path, pathMatch: 'full', redirectTo: PATHS.degreesTitles.calls.path},
         ],
@@ -295,6 +307,13 @@ export const routes: Routes = [
       {path: `${PATHS.directives.legacyPath}/configuracion`, pathMatch: 'full', redirectTo: PATHS.directives.settingsPath},
       {path: `${PATHS.directives.legacyPath}/:id`, pathMatch: 'full', redirectTo: `${PATHS.directives.path}/:id`},
       {path: `${PATHS.directives.legacyPath}/:id/:action`, pathMatch: 'full', redirectTo: `${PATHS.directives.path}/:id/:action`},
+      {
+        // Research project inscriptions to sign: any member of staff may open the tray; Core (through the API) decides who signs.
+        path: PATHS.researchProjectSigning.path,
+        canActivate: [AuthRoleGuard],
+        data: {roles: [ROLE.admin, ROLE.administrative, ROLE.professor, ROLE.accounting, ROLE.academic, ROLE.degrees_titles, ROLE.hr, ROLE.dbu_admin, ROLE.dbu]},
+        loadComponent: () => import('./dashboard/staff/research-projects/research-project-signing.component').then(m => m.ResearchProjectSigningComponent),
+      },
       {
         // Documentos de gestión con firma digital: los ve quien Core autoriza (el menú y el API lo deciden); cualquier rol del personal puede entrar.
         path: PATHS.directives.path,
