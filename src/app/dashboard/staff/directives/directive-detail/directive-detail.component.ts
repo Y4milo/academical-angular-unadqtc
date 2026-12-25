@@ -1,6 +1,5 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MenuItem, PrimeTemplate } from 'primeng/api';
 import { FormsModule } from '@angular/forms';
@@ -35,6 +34,7 @@ import { PageCount, countPdfPages, pagesLabel, pagesTag } from '../pdf-pages';
 import { documentTypeColor, documentTypeText } from '../document-type';
 import { DIRECTIVE_EVENT_LABELS, DIRECTIVE_NOTICE_FAILURES, DIRECTIVE_NOTICE_LABELS, DIRECTIVE_PROGRESS, DIRECTIVE_PROGRESS_CANCELLED, DIRECTIVE_PROGRESS_RETURNED, DIRECTIVE_SIGNED_FAILURES, DIRECTIVE_STATUS, STEP_ROLE, formatBytes } from '../directive-status';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { PdfViewerComponent } from '../../../../core/components/pdf-viewer/pdf-viewer.component';
 import {lucideClass} from '../../../../core/utils/lucide-icon.util';
 import {LucideClassPipe} from '../../../../core/pipes/lucide-class.pipe';
 
@@ -50,7 +50,7 @@ interface StagedPdf {
  */
 @Component({
   selector: 'app-directive-detail',
-  imports: [SignatureStepsComponent, LucideClassPipe, AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, MenuModule, PanelModule, ConfirmDialogModule, DialogModule, FileUploadModule, MessageModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, TooltipModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent, LiveStatusComponent],
+  imports: [SignatureStepsComponent, LucideClassPipe, AppLucideIconComponent, PdfViewerComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, MenuModule, PanelModule, ConfirmDialogModule, DialogModule, FileUploadModule, MessageModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, TooltipModule, DirectiveRouteStepsComponent, DirectiveTrackingComponent, DirectiveLogDrawerComponent, LiveStatusComponent],
   providers: [ConfirmationService],
   templateUrl: './directive-detail.component.html',
   styleUrl: './directive-detail.component.css',
@@ -85,7 +85,8 @@ export class DirectiveDetailComponent implements OnInit {
   readonly routeError = signal('');
   readonly opening = signal<string | null>(null);
   /** El PDF que se está viendo en la ventana de vista previa (la misma forma de verlo que la pantalla de firmar: sin pestañas nuevas que el navegador bloquee). */
-  readonly viewer = signal<{ title: string; url: SafeResourceUrl; raw: string } | null>(null);
+  readonly viewerFailed = signal(false);
+  readonly viewer = signal<{ title: string; file: Blob; raw: string } | null>(null);
   readonly deleting = signal(false);
   readonly sending = signal(false);
   readonly sendError = signal('');
@@ -159,7 +160,6 @@ export class DirectiveDetailComponent implements OnInit {
     private confirmation: ConfirmationService,
     private router: Router,
     private activatedRoute: ActivatedRoute,
-    private sanitizer: DomSanitizer,
   ) {}
 
   private readonly realtime = inject(RealtimeService);
@@ -266,7 +266,7 @@ export class DirectiveDetailComponent implements OnInit {
         this.closeViewer();
         const raw = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
         const label = kind === 'resolution' ? 'Resolución que lo aprueba' : 'Documento de gestión';
-        this.viewer.set({ title: version ? `${label} · versión ${version}` : label, url: this.sanitizer.bypassSecurityTrustResourceUrl(raw), raw });
+        this.viewer.set({ title: version ? `${label} · versión ${version}` : label, file: blob, raw });
       },
       error: () => {
         this.opening.set(null);
@@ -279,6 +279,7 @@ export class DirectiveDetailComponent implements OnInit {
     const current = this.viewer();
     if (current) URL.revokeObjectURL(current.raw);
     this.viewer.set(null);
+    this.viewerFailed.set(false);
   }
 
   edit(): void {

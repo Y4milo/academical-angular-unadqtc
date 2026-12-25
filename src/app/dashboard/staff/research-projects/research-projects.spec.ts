@@ -1,7 +1,7 @@
 import { Type } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { PdfLoaderService } from '../../../core/components/pdf-viewer/pdf-loader.service';
 import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
@@ -586,7 +586,7 @@ describe('Research project inscriptions', () => {
       TestBed.configureTestingModule({
         imports: [ResearchProjectSigningComponent],
         providers: [
-          realtimeOff,
+          realtimeOff, noPdf,
           { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: (_port: number, _param: string, given: SignerHandlers) => (handlers = given) } },
           { provide: ResearchProjectsService, useValue: {
             signingAccess: () => answer({ can_sign: canSign, headships: canSign ? ['arte'] : [], core_unavailable: false }),
@@ -611,6 +611,26 @@ describe('Research project inscriptions', () => {
 
       expect(text(fixture)).toContain('Esta bandeja es de la jefatura');
       expect(text(fixture)).not.toContain('Firmar con Firma Perú');
+    });
+
+    it('shows the PDF in the viewer of this system, and never the one of another inscription', async () => {
+      const slow = new Subject<Blob>();
+      const other = new Blob(['%PDF-2']);
+      const fixture = create({ pendingSignature: () => answer([inscription(), inscription({ id: 99 })]), signingPdf: (id: number) => (id === 99 ? of(other) : slow) });
+      await fixture.whenStable();
+      const tray = fixture.componentInstance;
+      tray.select(tray.pending()[1]);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('app-pdf-viewer')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('iframe')).toBeNull();
+      expect(tray.pdfTools()).toBe('basic');
+
+      slow.next(new Blob(['%PDF-1']));
+      expect(tray.pdfFile()).toBe(other);
+
+      tray.select(tray.pending()[0]);
+      expect(tray.pdfFile()).not.toBe(other);
     });
 
     it('signs: shows the numbers, confirms with the server and ends with the signed document', async () => {

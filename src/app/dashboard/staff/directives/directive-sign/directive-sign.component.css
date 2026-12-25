@@ -22,7 +22,7 @@
 .check-marker[data-state='now'] { border-color: var(--p-primary-color); color: var(--p-primary-color); }
 :host ::ng-deep .check-timeline .p-timeline-event-opposite { flex: 0; padding: 0; }
 .side { display: grid; gap: var(--space-5); min-width: 0; }
-.preview { width: 100%; height: 32rem; border: 1px solid var(--p-content-border-color); border-radius: var(--radius-md); background: var(--p-content-background); }
+.preview { height: 32rem; }
 .signs-as { display: grid; gap: var(--space-1); justify-items: start; padding: var(--space-3); border: 1px solid var(--p-content-border-color); border-radius: var(--radius-md); }
 .signs-as strong { color: var(--p-text-color); }
 .reason { display: grid; gap: var(--space-1); margin: 0; }

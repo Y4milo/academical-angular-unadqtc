@@ -1,7 +1,6 @@
 import { Component, DestroyRef, HostListener, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MenuItem, PrimeTemplate } from 'primeng/api';
 import { BreadcrumbModule } from 'primeng/breadcrumb';
@@ -25,6 +24,7 @@ import { SignatureSheetViewComponent } from '../signature-sheet-view/signature-s
 import { STEP_ROLE } from '../directive-status';
 import { documentTypeColor, documentTypeText } from '../document-type';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import { PdfViewerComponent } from '../../../../core/components/pdf-viewer/pdf-viewer.component';
 import { LiveStatusComponent } from '../../../../core/realtime/live-status.component';
 import { liveRefresh } from '../../../../core/realtime/live-refresh';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
@@ -50,7 +50,7 @@ const REFUSAL_EVERY_MS = 1500;
  */
 @Component({
   selector: 'app-directive-sign',
-  imports: [AppLucideIconComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, ConfirmDialogModule, DialogModule, MessageModule, SelectButtonModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, DirectiveTrackingComponent, SignatureSheetViewComponent, LiveStatusComponent],
+  imports: [AppLucideIconComponent, PdfViewerComponent, DatePipe, FormsModule, PrimeTemplate, BreadcrumbModule, ButtonModule, CardModule, CheckboxModule, ConfirmDialogModule, DialogModule, MessageModule, SelectButtonModule, SkeletonModule, TagModule, TextareaModule, TimelineModule, DirectiveTrackingComponent, SignatureSheetViewComponent, LiveStatusComponent],
   providers: [ConfirmationService],
   templateUrl: './directive-sign.component.html',
   styleUrl: './directive-sign.component.css',
@@ -66,7 +66,7 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
   readonly signError = signal('');
   readonly notice = signal('');
   readonly kind = signal<DirectiveFileKind>('directive');
-  readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  readonly previewFile = signal<Blob | null>(null);
   readonly previewLoading = signal(false);
   readonly previewError = signal('');
   readonly confirmed = signal(false);
@@ -161,7 +161,6 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private poll: ReturnType<typeof setTimeout> | null = null;
-  private objectUrls: string[] = [];
   private destroyed = false;
   private countdown: ReturnType<typeof setInterval> | null = null;
 
@@ -169,7 +168,6 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
     private service: DirectivesService,
     private confirmation: ConfirmationService,
     private signer: FirmaPeruSignerService,
-    private sanitizer: DomSanitizer,
     private zone: NgZone,
     private router: Router,
     private activatedRoute: ActivatedRoute,
@@ -217,7 +215,6 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
     if (this.phase() === 'waiting') this.report('cancelled', 'La persona salió de la página');
     this.clearTimers();
     this.stopCountdown();
-    this.objectUrls.forEach(url => URL.revokeObjectURL(url));
   }
 
   /** Closing or reloading the tab while Firma Perú is open: the browser shows its own warning (its text cannot be changed). */
@@ -315,13 +312,11 @@ export class DirectiveSignComponent implements OnInit, OnDestroy {
     this.kind.set(kind);
     this.previewLoading.set(true);
     this.previewError.set('');
-    this.previewUrl.set(null);
+    this.previewFile.set(null);
     this.service.file(this.id, kind).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-        this.objectUrls.push(url);
         this.previewLoading.set(false);
-        if (this.kind() === kind) this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
+        if (this.kind() === kind) this.previewFile.set(blob);
       },
       error: () => {
         this.previewLoading.set(false);

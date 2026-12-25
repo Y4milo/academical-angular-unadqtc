@@ -1,7 +1,6 @@
 import { Location } from '@angular/common';
 import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
@@ -61,7 +60,6 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly confirmation = inject(ConfirmationService);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -139,7 +137,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly pdfOpen = signal(false);
   readonly pdfLoading = signal(false);
   readonly pdfError = signal('');
-  readonly pdfUrl = signal<SafeResourceUrl | null>(null);
+  readonly pdfFile = signal<Blob | null>(null);
   readonly pdfHref = signal('');
 
   // Beside the form: the last document of the expediente, to review it, or the inscription as it stands.
@@ -487,7 +485,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       next: blob => {
         const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
         this.pdfHref.set(url);
-        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
+        this.pdfFile.set(blob);
         this.pdfLoading.set(false);
       },
       error: () => {
@@ -657,6 +655,6 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private releasePdf(): void {
     if (this.pdfHref()) URL.revokeObjectURL(this.pdfHref());
     this.pdfHref.set('');
-    this.pdfUrl.set(null);
+    this.pdfFile.set(null);
   }
 }
