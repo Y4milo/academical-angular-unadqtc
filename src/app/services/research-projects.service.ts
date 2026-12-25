@@ -100,6 +100,8 @@ export interface InscriptionInput {
   expediente_year?: number;
   expediente_number?: number;
   student_code?: string | null;
+  /** Only the administrator, and only when the student's career gives no headship. */
+  headship?: HeadshipKey | null;
   professional_title?: string | null;
   project_title?: string | null;
   project_file?: string | null;

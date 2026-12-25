@@ -9,6 +9,8 @@ export interface PaperValues {
   expediente: string | null;
   expedienteDate: string | null;
   student: ResearchStudent | null;
+  /** Faculty of the headship the administrator chose, for a student Core has without one. */
+  facultyFallback?: string | null;
   professionalTitle: string | null;
   projectTitle: string | null;
   report: (ResearchStaffOption & { number: string | null; acronym: string | null }) | null;
@@ -134,7 +136,7 @@ export class ResearchProjectPaperComponent {
       expedienteDate: filled(longDate(values.expedienteDate), 'fecha'),
       article: student?.gender === 'F' ? 'la' : 'el',
       student: filled(student?.name, 'estudiante'),
-      faculty: filled(student?.faculty, 'facultad'),
+      faculty: filled(facultyName(student?.faculty ?? values.facultyFallback ?? null), 'facultad'),
       project: filled(values.projectTitle?.trim(), 'título del proyecto'),
       title: filled(values.professionalTitle?.trim(), 'título profesional'),
       report: filled(reportText, 'informe'),
@@ -151,4 +153,11 @@ export class ResearchProjectPaperComponent {
   cls(piece: Piece): string {
     return `piece piece--${piece.kind}`;
   }
+}
+
+/** Core names the faculty «Arte»; the document says «de la Facultad de Arte». */
+function facultyName(name: string | null): string | null {
+  const text = name?.trim() ?? '';
+
+  return text === '' || text.toLowerCase().startsWith('facultad') ? text || null : `Facultad de ${text}`;
 }

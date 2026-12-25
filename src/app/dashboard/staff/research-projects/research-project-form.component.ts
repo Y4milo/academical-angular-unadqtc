@@ -13,6 +13,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { ListboxModule } from 'primeng/listbox';
 import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TextareaModule } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
@@ -24,7 +25,7 @@ import { StatusTagComponent } from '../../../core/components/status-tag.componen
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
 import {
-  Expediente, HeadshipHead, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
+  Expediente, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
 import { PaperValues, ResearchProjectPaperComponent } from './research-project-paper.component';
 import { INSCRIPTION_STATUS, apiMessage, documentLabel, expedienteLabel, longDate } from './research-project-status';
@@ -39,7 +40,7 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   selector: 'app-research-project-form',
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
-    InputTextModule, ListboxModule, MessageModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
+    InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
     ResearchProjectPaperComponent,
   ],
   providers: [ConfirmationService],
@@ -93,6 +94,10 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly staffSuggestions = signal<ResearchStaffOption[]>([]);
 
   readonly heads = signal<HeadshipHead[]>([]);
+  /** The administrator may choose the headship of a student whose career gives none. */
+  readonly canChooseHeadship = signal(false);
+  readonly chosenHeadship = signal<HeadshipKey | null>(null);
+  readonly headship = computed<HeadshipKey | null>(() => this.student()?.headship ?? this.chosenHeadship());
 
   readonly saving = signal(false);
   readonly sending = signal(false);
@@ -127,7 +132,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
     return first !== undefined && first === this.adviser2()?.document_number;
   });
-  readonly head = computed(() => this.heads().find(item => item.headship === this.student()?.headship) ?? null);
+  readonly head = computed(() => this.heads().find(item => item.headship === this.headship()) ?? null);
   readonly documentText = computed(() => (this.inscription() ? documentLabel(this.inscription()!) : ''));
 
   /** What is still missing before sending, in the words of the form. */
@@ -135,7 +140,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     const student = this.student();
     const checks: [string, boolean][] = [
       ['el estudiante', student === null],
-      ['la jefatura del estudiante', student !== null && student.headship === null],
+      ['la jefatura del estudiante', student !== null && this.headship() === null],
       ['el título profesional', this.professionalTitle().trim() === ''],
       ['el título del proyecto', this.projectTitle().trim() === ''],
       ['el docente del informe', this.reportTeacher() === null],
@@ -156,6 +161,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       expediente: this.expedienteText(),
       expedienteDate: this.expedienteDate(),
       student: this.student(),
+      facultyFallback: this.student()?.headship ? null : (this.head()?.label.replace('Jefatura', 'Facultad') ?? null),
       professionalTitle: this.professionalTitle(),
       projectTitle: this.projectTitle(),
       report: report ? { ...report, number: this.reportNumber().trim() || null, acronym: this.reportAcronym().trim() || null } : null,
@@ -167,7 +173,13 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this.service.heads().subscribe({ next: response => this.heads.set(response.payload.data ?? []), error: () => this.heads.set([]) });
+    this.service.heads().subscribe({
+      next: response => {
+        this.heads.set(response.payload.data ?? []);
+        this.canChooseHeadship.set((response.payload as { can_choose_headship?: boolean }).can_choose_headship === true);
+      },
+      error: () => this.heads.set([]),
+    });
 
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (id > 0) {
@@ -238,6 +250,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   chooseStudent(student: ResearchStudent | null): void {
     if (!student) return;
     this.student.set(student);
+    this.chosenHeadship.set(null);
     this.professionalTitle.set(student.professional_title ?? '');
     this.changingStudent.set(false);
     this.studentSearchError.set('');
@@ -410,6 +423,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     const report = this.reportTeacher();
     const body: InscriptionInput = {
       student_code: this.student()?.code ?? null,
+      ...(this.student() && !this.student()!.headship && this.canChooseHeadship() ? { headship: this.chosenHeadship() } : {}),
       professional_title: this.professionalTitle().trim() || null,
       project_title: this.projectTitle().trim() || null,
       project_file: this.projectFile(),
@@ -435,6 +449,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private apply(inscription: ResearchInscription): void {
     this.inscription.set(inscription);
     this.student.set(inscription.student);
+    this.chosenHeadship.set(inscription.student?.headship ? null : inscription.headship);
     this.professionalTitle.set(inscription.professional_title ?? '');
     this.projectTitle.set(inscription.project_title ?? '');
     this.pages.set(inscription.project_pages);

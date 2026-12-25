@@ -94,6 +94,51 @@ describe('Research project inscriptions', () => {
       expect(text(fixture)).toContain('Maria Bravo');
     });
 
+    it('sends to the OTI when Core has no academic data of the student or the career has no headship', async () => {
+      const without = { ...student, faculty: null, career: null, career_code: null, headship: null, professional_title: null };
+      const fixture = create({ expediente: () => answer(lookup) });
+      fixture.componentInstance.expNumber.set(6350);
+      fixture.componentInstance.searchExpediente();
+      await fixture.whenStable();
+      fixture.componentInstance.student.set(without);
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('El Core no tiene la facultad ni la carrera de este estudiante');
+      expect(text(fixture)).toContain('Oficina de Tecnologías de la Información (OTI) para que actualice los datos del estudiante');
+
+      fixture.componentInstance.student.set({ ...student, headship: null });
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Su carrera no corresponde a la Jefatura de Arte ni a la de Educación');
+      expect(text(fixture)).toContain('OTI) para que revise los datos del estudiante');
+    });
+
+    it('lets the administrator choose the headship of a student whose career gives none, and sends it', async () => {
+      const sent: unknown[] = [];
+      const fixture = create({
+        heads: () => of({ payload: { data: heads, can_choose_headship: true } }),
+        expediente: () => answer(lookup),
+        create: (body: unknown) => { sent.push(body); return answer(inscription({ status: 'draft' })); },
+      });
+      const screen = fixture.componentInstance;
+      screen.expNumber.set(6350);
+      screen.searchExpediente();
+      await fixture.whenStable();
+      screen.student.set({ ...student, faculty: null, career: null, career_code: null, headship: null });
+      await fixture.whenStable();
+
+      expect(text(fixture)).toContain('Como administrador puedes elegirla');
+      expect(text(fixture)).not.toContain('Comunícate con la Oficina');
+      expect(screen.missing()).toContain('la jefatura del estudiante');
+
+      screen.chosenHeadship.set('arte');
+      await fixture.whenStable();
+      expect(screen.missing()).not.toContain('la jefatura del estudiante');
+      expect(screen.head()?.label).toBe('Jefatura de Arte');
+      expect(text(fixture)).toContain('Facultad de Arte');
+
+      screen.save();
+      expect((sent[0] as { headship?: string }).headship).toBe('arte');
+    });
+
     it('does not start a second inscription for an expediente that already has one', async () => {
       const fixture = create({ expediente: () => answer({ ...lookup, inscription: inscription() }) });
       fixture.componentInstance.expNumber.set(6350);
