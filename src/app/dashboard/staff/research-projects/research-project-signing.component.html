@@ -1,5 +1,8 @@
 <div class="sg">
-  <app-page-header title="Inscripciones por firmar" subtitle="Firma quien el Core tiene como jefa de la jefatura el día de la firma. Nadie más ve esta bandeja." />
+  <div class="sg__top">
+    <app-page-header title="Inscripciones por firmar" subtitle="Firma quien el Core tiene como jefa de la jefatura el día de la firma. Nadie más ve esta bandeja." />
+    @if (canSign()) { <app-live-status /> }
+  </div>
 
   @if (loading()) {
     <div class="sg__cols" aria-busy="true"><p-skeleton height="28rem" /><p-skeleton height="16rem" /></div>
@@ -63,6 +66,10 @@
       <p-message severity="info" [icon]="'undo-2' | lucideClass" [closable]="true" (onClose)="returned.set(null)">
         Devolviste a la oficina la inscripción del expediente {{ expediente(back) }}. No se gastó ningún número.
       </p-message>
+    }
+
+    @if (gone()) {
+      <p-message severity="info" [closable]="true" (onClose)="gone.set('')" role="status">{{ gone() }}</p-message>
     }
 
     @if (pending().length === 0) {

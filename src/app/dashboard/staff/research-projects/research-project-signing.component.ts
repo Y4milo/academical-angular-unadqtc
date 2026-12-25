@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, NgZone, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ButtonModule } from 'primeng/button';
@@ -15,6 +15,9 @@ import { AppLucideIconComponent } from '../../../core/components/lucide-icon/luc
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { liveRefresh } from '../../../core/realtime/live-refresh';
+import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
 import { ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
 import { apiMessage, documentLabel, expedienteLabel } from './research-project-status';
@@ -34,7 +37,7 @@ const MIN_REASON = 10;
   selector: 'app-research-project-signing',
   imports: [
     LucideClassPipe, FormsModule, NgTemplateOutlet, ButtonModule, CardModule, DialogModule, ListboxModule, MessageModule, ProgressSpinnerModule, SkeletonModule, TextareaModule,
-    FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent,
+    FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent, LiveStatusComponent,
   ],
   templateUrl: './research-project-signing.component.html',
   styleUrl: './research-project-signing.component.css',
@@ -44,6 +47,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   private readonly signer = inject(FirmaPeruSignerService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly zone = inject(NgZone);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly minReason = MIN_REASON;
 
@@ -59,6 +64,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   readonly signError = signal('');
   readonly notice = signal('');
   readonly unconfirmed = signal(false);
+  /** Says why the document she was reading is no longer there. */
+  readonly gone = signal('');
   readonly result = signal<ResearchInscription | null>(null);
   readonly attaching = signal(false);
 
@@ -89,6 +96,17 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  private live = false;
+  /** A notice that arrived while she was signing or sending one back: the tray is read when that ends. */
+  private refreshLater = false;
+  private readonly working = computed(() => this.busy() || this.returnSending() || this.attaching());
+
+  constructor() {
+    effect(() => {
+      if (this.working() || !this.refreshLater) return;
+      untracked(() => this.refresh());
+    });
+  }
 
   ngOnInit(): void {
     this.load();
@@ -112,12 +130,32 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
           return;
         }
+        this.listenLive(access.payload.data.headships);
         this.loadPending();
       },
       error: error => {
         this.loading.set(false);
         this.loadError.set(apiMessage(error, 'No se pudo cargar tu bandeja. Revisa tu conexión e inténtalo de nuevo.'));
       },
+    });
+  }
+
+  /** Something changed in the tray: reads it again without touching a signature in course or what she is reading. */
+  refresh(): void {
+    if (this.working()) {
+      this.refreshLater = true;
+
+      return;
+    }
+    this.refreshLater = false;
+    if (this.loading()) return;
+    this.service.pendingSignature().subscribe({
+      next: response => {
+        // She started something while the answer travelled: read again when it ends.
+        if (this.working()) this.refreshLater = true;
+        else this.follow(response.payload.data ?? []);
+      },
+      error: () => undefined,
     });
   }
 
@@ -245,6 +283,37 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
         this.loadError.set(apiMessage(error, 'No se pudo cargar tu bandeja. Revisa tu conexión e inténtalo de nuevo.'));
       },
     });
+  }
+
+  private listenLive(headships: string[]): void {
+    if (this.live) return;
+    this.live = true;
+    liveRefresh(this.realtime, this.destroyRef, {
+      channels: headships.map(headship => ({ name: `research-project-signing.${headship}`, event: '.changed' })), refresh: () => this.refresh(),
+    });
+  }
+
+  private follow(rows: ResearchInscription[]): void {
+    const before = this.selected();
+    this.pending.set(rows);
+    if (this.result()) return;
+    const now = this.selected();
+    if (now) {
+      if (before && this.version(now) !== this.version(before)) this.loadPdf();
+
+      return;
+    }
+    this.returnOpen.set(false);
+    this.returnReason.set('');
+    this.releasePdf();
+    this.resetWork();
+    this.selectFirst();
+    if (before) this.gone.set(`La inscripción de ${before.student?.name ?? 'ese estudiante'} ya no está en tu bandeja.`);
+    else if (rows.length > 0) this.gone.set('');
+  }
+
+  private version(row: ResearchInscription): string {
+    return [row.status, row.sent_at, row.document?.number, row.numeral].join('|');
   }
 
   private startSigner(session: ResearchSigningSession): void {

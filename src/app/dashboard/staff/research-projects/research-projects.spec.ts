@@ -1,9 +1,13 @@
+import { Type } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
-import { ResearchInscription, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { LoginService } from '../../../services/login.service';
+import { ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectFormComponent } from './research-project-form.component';
+import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { ResearchProjectSigningComponent } from './research-project-signing.component';
 import { ResearchProjectsBookComponent } from './research-projects-book.component';
 
@@ -28,12 +32,21 @@ function inscription(more: Partial<ResearchInscription> = {}): ResearchInscripti
 const heads = [{ headship: 'arte', label: 'Jefatura de Arte', head: { person_id: 77, name: 'Maria Bravo', title: 'Jefa de la Facultad de Arte', condition: 'titular' }, core_unavailable: false }];
 const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 } }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null };
 
+const numbering = (more: Partial<ResearchNumbering['books'][0]> = {}): ResearchNumbering => ({
+  year: 2026,
+  books: [
+    { headship: 'arte', label: 'Arte', code: 'UNADQTC/VPA-JFA', last: { numeral: 397, folio: 404 }, used: { numeral: 397, folio: 404 }, last_document: 395, signing: false, ...more },
+    { headship: 'educacion', label: 'Educación', code: 'UNADQTC/VPA-JFE', last: null, used: { numeral: 0, folio: 0 }, last_document: 62, signing: false },
+  ],
+  changes: [{ label: 'Arte', from: null, to: { numeral: 397, folio: 404 }, reason: null, actor: 'oti', at: '2026-12-25 09:10:00' }],
+});
+
 describe('Research project inscriptions', () => {
   const text = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement.textContent ?? '';
 
   describe('book', () => {
     function create(list = answer([inscription({ id: 1, status: 'signed', numeral: 395, folio: 402, document: { number: 391, year: 2026, code: 'UNADQTC/VPA-JFA' } }), inscription({ id: 2, status: 'returned' }), inscription({ id: 3, status: 'pending_attachment' })])) {
-      TestBed.configureTestingModule({ imports: [ResearchProjectsBookComponent], providers: [provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => list } }] });
+      TestBed.configureTestingModule({ imports: [ResearchProjectsBookComponent], providers: [realtimeOff, provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => list, numbering: () => answer(numbering()) } }, { provide: LoginService, useValue: { getUser: () => ({ role: { value: 'admin' } }) } }] });
       const fixture = TestBed.createComponent(ResearchProjectsBookComponent);
       fixture.autoDetectChanges();
 
@@ -64,11 +77,124 @@ describe('Research project inscriptions', () => {
     });
   });
 
+  describe('numbering of the books', () => {
+    /** The dialog is drawn on the body, out of the fixture. */
+    const dialog = () => document.querySelector('.p-dialog')?.textContent ?? '';
+
+    async function open(service: Partial<Record<keyof ResearchProjectsService, unknown>> = {}) {
+      TestBed.configureTestingModule({ imports: [ResearchProjectNumberingComponent], providers: [{ provide: ResearchProjectsService, useValue: { numbering: () => answer(numbering()), ...service } }] });
+      const fixture = TestBed.createComponent(ResearchProjectNumberingComponent);
+      fixture.autoDetectChanges();
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+
+      return { fixture, screen, write: async (headship: string, numeral: string, folio: string) => {
+        // The same drawn book for both fields, as when the browser fills them at once.
+        const book = screen.books().find(item => item.headship === headship)!;
+        screen.write(book, 'numeral', numeral);
+        screen.write(book, 'folio', folio);
+        await fixture.whenStable();
+      } };
+    }
+
+    it('says in the book which headship was not started, only to who may number', async () => {
+      const show = async (role: string) => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          imports: [ResearchProjectsBookComponent],
+          providers: [realtimeOff, provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => answer([]), numbering: () => answer(numbering()) } }, { provide: LoginService, useValue: { getUser: () => ({ role: { value: role }, permissions: [] }) } }],
+        });
+        const fixture = TestBed.createComponent(ResearchProjectsBookComponent);
+        fixture.autoDetectChanges();
+        await fixture.whenStable();
+
+        return text(fixture);
+      };
+
+      expect(await show('admin')).toContain('Falta iniciar el libro 2026 de Educación.');
+      const other = await show('administrative');
+      expect(other).not.toContain('Falta iniciar');
+      expect(other).not.toContain('Numeración');
+    });
+
+    it('shows the next numbers while typing and starts a book without asking why', async () => {
+      let sent: unknown = null;
+      const { screen, write, fixture } = await open({ saveNumbering: (body: unknown) => { sent = body; return answer(numbering()); } });
+      expect(dialog()).toContain('Numeral 398 · Folio 405');
+      expect(dialog()).toContain('Completa los dos números');
+      expect(dialog()).toContain('N.° 063-2026-UNADQTC/VPA-JFE');
+
+      await write('educacion', '332', '212');
+      expect(dialog()).toContain('Numeral 333 · Folio 213');
+      screen.review();
+      await fixture.whenStable();
+      expect(dialog()).toContain('Confirma la numeración');
+      expect(dialog()).toContain('Sin iniciar');
+
+      screen.save();
+      expect(sent).toEqual({ year: 2026, reason: null, books: [{ headship: 'educacion', numeral: 332, folio: 212, previous: null }] });
+      expect(screen.visible()).toBeFalse();
+    });
+
+    it('refuses numbers already used and asks why a started book changes', async () => {
+      const { screen, write, fixture } = await open();
+      await write('arte', '300', '405');
+      screen.review();
+      await fixture.whenStable();
+      expect(screen.step()).toBe('edit');
+      expect(dialog()).toContain('El 397 ya se usó');
+      expect(dialog()).toContain('Escribe por qué cambias');
+
+      await write('arte', '398', '0');
+      expect(dialog()).toContain('Solo números, desde 1.');
+      await write('arte', '398', '405');
+      screen.reason.set('Según el libro');
+      screen.review();
+      expect(screen.step()).toBe('confirm');
+    });
+
+    it('reads the numbers again when the SGD says the book changed, and keeps them when it does not answer', async () => {
+      let reads = 0;
+      let status = 503;
+      const { screen, write, fixture } = await open({ numbering: () => { reads++; return answer(numbering()); }, saveNumbering: () => refusal('El libro cambió.', status) });
+      await write('educacion', '332', '212');
+      screen.review();
+      screen.save();
+      expect(reads).toBe(1);
+      expect(screen.step()).toBe('confirm');
+      expect(screen.changedBooks().length).toBe(1);
+
+      status = 409;
+      screen.save();
+      await fixture.whenStable();
+      expect(reads).toBe(2);
+      expect(screen.step()).toBe('edit');
+      expect(screen.changedBooks().length).toBe(0);
+      expect(dialog()).toContain('El libro cambió.');
+    });
+
+    it('locks the book of a signature in course', async () => {
+      const { fixture } = await open({ numbering: () => answer(numbering({ signing: true })) });
+      await fixture.whenStable();
+      expect(dialog()).toContain('Hay una firma en curso en Arte');
+      expect((document.getElementById('num-arte-numeral') as HTMLInputElement).disabled).toBeTrue();
+      expect((document.getElementById('num-educacion-numeral') as HTMLInputElement).disabled).toBeFalse();
+    });
+
+    it('says why the numbers cannot be read and lets the person try again', async () => {
+      await open({ numbering: () => refusal('El SGD no responde.', 503) });
+      expect(dialog()).toContain('El SGD no responde.');
+      expect(dialog()).toContain('Reintentar');
+    });
+  });
+
   describe('form', () => {
     function create(service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null) {
       TestBed.configureTestingModule({
         imports: [ResearchProjectFormComponent],
         providers: [
+          realtimeOff,
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
           { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), ...service } },
@@ -216,6 +342,7 @@ describe('Research project inscriptions', () => {
       TestBed.configureTestingModule({
         imports: [ResearchProjectSigningComponent],
         providers: [
+          realtimeOff,
           { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: (_port: number, _param: string, given: SignerHandlers) => (handlers = given) } },
           { provide: ResearchProjectsService, useValue: {
             signingAccess: () => answer({ can_sign: canSign, headships: canSign ? ['arte'] : [], core_unavailable: false }),
@@ -304,6 +431,153 @@ describe('Research project inscriptions', () => {
 
       expect(fixture.componentInstance.result()?.status).toBe('pending_attachment');
       expect(text(fixture)).toContain('No hace falta firmar de nuevo');
+    });
+  });
+
+  describe('live', () => {
+    const admin = { provide: LoginService, useValue: { getUser: () => ({ role: { value: 'admin' } }) } };
+
+    function open<T>(component: Type<T>, service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null) {
+      TestBed.configureTestingModule({ imports: [component], providers: [
+        realtimeOff, provideRouter([]), admin,
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
+        { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: () => undefined } },
+        { provide: ResearchProjectsService, useValue: {
+          heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), expediente: () => answer(lookup), numbering: () => answer(numbering()),
+          signingAccess: () => answer({ can_sign: true, headships: ['arte'], core_unavailable: false }), ...service,
+        } },
+      ] });
+      const fixture = TestBed.createComponent(component);
+      fixture.autoDetectChanges();
+
+      return fixture;
+    }
+
+    it('the book takes the new states without losing the search, and keeps the list when it cannot be read', async () => {
+      const list = jasmine.createSpy('list').and.returnValues(answer([inscription()]), answer([inscription({ status: 'signed', numeral: 398 })]), throwError(() => new Error('down')));
+      const fixture = open(ResearchProjectsBookComponent, { list });
+      await fixture.whenStable();
+      fixture.componentInstance.term.set('brizayda');
+
+      fixture.componentInstance.refresh();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('398');
+      expect(fixture.componentInstance.term()).toBe('brizayda');
+
+      fixture.componentInstance.refresh();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('398');
+      expect(text(fixture)).not.toContain('No se pudieron cargar');
+    });
+
+    it('the numbering window takes the numbers of a book that moved and keeps what was typed in the other', async () => {
+      const fixture = open(ResearchProjectNumberingComponent, {});
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      const type = (index: number, numeral: string, folio: string) => (['numeral', 'folio'] as const).forEach((field, i) => screen.write(screen.books()[index], field, [numeral, folio][i]));
+      type(0, '400', '410');
+      type(1, '332', '212');
+
+      fixture.componentRef.setInput('latest', numbering({ last: { numeral: 398, folio: 405 }, used: { numeral: 398, folio: 405 } }));
+      await fixture.whenStable();
+      expect(screen.books()[0].draft).toEqual({ numeral: '398', folio: '405' });
+      expect(screen.books()[1].draft).toEqual({ numeral: '332', folio: '212' });
+      expect(screen.news()).toContain('El libro de Arte acaba de cambiar: ahora su último numeral es 398 y su último folio 405.');
+    });
+
+    it('the numbering window leaves the confirmation when a signature starts in that book, and keeps what was typed for later', async () => {
+      const fixture = open(ResearchProjectNumberingComponent, {});
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      screen.write(screen.books()[0], 'numeral', '400');
+      screen.reason.set('Según el libro');
+      screen.review();
+      expect(screen.step()).toBe('confirm');
+
+      fixture.componentRef.setInput('latest', numbering({ signing: true }));
+      await fixture.whenStable();
+      expect(screen.step()).toBe('edit');
+      expect(screen.changedBooks()).toEqual([]);
+
+      fixture.componentRef.setInput('latest', numbering());
+      await fixture.whenStable();
+      expect(screen.changedBooks().map(book => book.draft.numeral)).toEqual(['400']);
+    });
+
+    it('the form shows what somebody else saved, but never over what the person is writing', async () => {
+      const draft = (title: string, at: string) => answer(inscription({ status: 'draft', project_title: title, updated_at: at }));
+      const get = jasmine.createSpy('get').and.returnValues(draft('Uno', '1'), draft('Dos', '2'), draft('Tres', '3'), draft('Tres', '3'));
+      const fixture = open(ResearchProjectFormComponent, { get }, '7');
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+
+      screen.refresh();
+      expect(screen.projectTitle()).toBe('Dos');
+
+      screen.projectTitle.set('Lo que escribo');
+      screen.refresh();
+      await fixture.whenStable();
+      expect(screen.projectTitle()).toBe('Lo que escribo');
+      expect(text(fixture)).toContain('Otra persona acaba de guardar cambios');
+
+      screen.load();
+      await fixture.whenStable();
+      expect(screen.projectTitle()).toBe('Tres');
+      expect(text(fixture)).not.toContain('Otra persona acaba de guardar cambios');
+    });
+
+    it('the form follows the signature and says when the draft was deleted', async () => {
+      const get = jasmine.createSpy('get').and.returnValues(answer(inscription()), answer(inscription({ status: 'signed', numeral: 398, folio: 405, document: { number: 396, year: 2026, code: 'UNADQTC/VPA-JFA' } })), refusal('', 404));
+      const fixture = open(ResearchProjectFormComponent, { get }, '7');
+      await fixture.whenStable();
+      fixture.componentInstance.refresh();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Firmada y adjunta al expediente');
+
+      fixture.componentInstance.refresh();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Otra persona eliminó este borrador');
+    });
+
+    it('the tray shows a new inscription at once and says when the open one is gone', async () => {
+      const other = inscription({ id: 8, student: { ...student, name: 'Otra Persona' } });
+      const pendingSignature = jasmine.createSpy('pending').and.returnValues(answer([]), answer([inscription()]), answer([inscription(), other]), answer([other]), answer([]), answer([inscription()]));
+      const fixture = open(ResearchProjectSigningComponent, { pendingSignature });
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      expect(text(fixture)).toContain('No tienes inscripciones por firmar');
+
+      screen.refresh();
+      expect(screen.selectedId()).toBe(7);
+      screen.refresh();
+      expect(screen.selectedId()).toBe(7);
+      screen.refresh();
+      await fixture.whenStable();
+      expect(screen.selectedId()).toBe(8);
+      expect(text(fixture)).toContain('La inscripción de Brizayda Huaman Rodriguez ya no está en tu bandeja.');
+
+      // Empty and then with a document again: the old message goes.
+      screen.refresh();
+      expect(screen.gone()).toContain('Otra Persona');
+      screen.refresh();
+      expect(screen.gone()).toBe('');
+    });
+
+    it('a notice never touches a signature in course: the tray is read when it ends', async () => {
+      const pendingSignature = jasmine.createSpy('pending').and.returnValue(answer([inscription()]));
+      const fixture = open(ResearchProjectSigningComponent, { pendingSignature });
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      screen.phase.set('waiting');
+      await fixture.whenStable();
+      screen.refresh();
+      expect(pendingSignature).toHaveBeenCalledTimes(1);
+
+      screen.phase.set('idle');
+      await fixture.whenStable();
+      expect(pendingSignature).toHaveBeenCalledTimes(2);
     });
   });
 });
