@@ -1,12 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
-import {navigateAfterLogin} from '../../../core/utils/return-url.util';
 import {ProgressSpinnerModule} from 'primeng/progressspinner';
 import {CoreResultComponent} from '../core-sso/core-result.component';
 import {CoreSsoService, CoreSsoStatus} from '../core-sso/core-sso.service';
 import {LoginBaseComponent} from '../../login-base/login-base.component';
 import {NotificationService} from '../../../services/notification.service';
 import {UsersService} from '../../../services/users.service';
+import {LastPlaceService} from '../../../services/last-place.service';
 import {LoginService} from '../../../services/login.service';
 import {PATHS} from '../../../core/constants/app-paths.constants';
 import {home_link, HomeKey} from '../../../core/constants/home-routes.constants';
@@ -43,6 +43,7 @@ import {NOTIFICATION_MESSAGE} from '../../../core/constants/app-messages.constan
 })
 export class LoginStaffComponent implements OnInit {
   private readonly coreSso = inject(CoreSsoService);
+  private readonly lastPlace = inject(LastPlaceService);
 
   user: string = '';
   password: string = '';
@@ -67,12 +68,13 @@ export class LoginStaffComponent implements OnInit {
    * obligatorio y el ingreso de siempre vuelve a aparecer (salida de emergencia). Un ingreso con Core que falló muestra su resultado.
    */
   ngOnInit(): void {
+    this.lastPlace.request(this.activatedRoute.snapshot.queryParamMap.get('returnUrl'));
     // The session belongs to the browser: if another tab already signed in, this one goes straight in.
     if (this.coreError) return this.checkCore();
     this.loginService.restore('staff').subscribe(signedIn => {
       const home = signedIn ? home_link[this.loginService.getUser()?.role?.value as HomeKey] : undefined;
       if (!home) return this.checkCore();
-      navigateAfterLogin(this.router, this.activatedRoute.snapshot.queryParamMap.get('returnUrl'), home);
+      this.lastPlace.open(home);
     });
   }
 
@@ -108,7 +110,7 @@ export class LoginStaffComponent implements OnInit {
           setTimeout(() => {
             // console.log('route after: ' + route)
             // console.log('staff_user.role.value: ' + staff_user.role.value);
-            navigateAfterLogin(this.router, this.activatedRoute.snapshot.queryParamMap.get('returnUrl'), route);
+            this.lastPlace.open(route);
           }, 2000);
         }
         this.notificationService.notifyApiData(loginUserData);

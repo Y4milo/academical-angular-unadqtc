@@ -2,7 +2,7 @@ import {Component, OnInit} from '@angular/core';
 import {LoginBaseComponent} from '../../login-base/login-base.component';
 import {NotificationService} from '../../../services/notification.service';
 import {ActivatedRoute, Router} from '@angular/router';
-import {navigateAfterLogin} from '../../../core/utils/return-url.util';
+import {LastPlaceService} from '../../../services/last-place.service';
 import {NOTIFICATION_MESSAGE} from '../../../core/constants/app-messages.constants';
 import {STATUS} from '../../../core/constants/api-status.constants';
 import {LoginService} from '../../../services/login.service';
@@ -35,14 +35,16 @@ export class LoginStudentComponent implements OnInit {
     private activatedRoute: ActivatedRoute,
     private studentService: StudentService,
     private loginService: LoginService,
+    private lastPlace: LastPlaceService,
   ) {}
 
   /** La sesión es del navegador: si otra pestaña ya ingresó, esta entra directo. */
   ngOnInit(): void {
+    this.lastPlace.request(this.activatedRoute.snapshot.queryParamMap.get('returnUrl'));
     this.loginService.restore('student').subscribe(signedIn => {
       if (!signedIn) return;
       const home = home_link[this.loginService.getStudent()?.role?.value as HomeKey] ?? PATHS.student.card.registration;
-      navigateAfterLogin(this.router, this.activatedRoute.snapshot.queryParamMap.get('returnUrl'), home);
+      this.lastPlace.open(home);
     });
   }
 
@@ -71,7 +73,7 @@ export class LoginStudentComponent implements OnInit {
             }
 
             setTimeout(() => {
-              navigateAfterLogin(this.router, this.activatedRoute.snapshot.queryParamMap.get('returnUrl'), route);
+              this.lastPlace.open(route);
             }, 2000);
           }
           this.notificationService.notifyApiData(loginStudentData);

@@ -4,7 +4,6 @@ import {Router} from '@angular/router';
 import {catchError, throwError} from 'rxjs';
 import {PATHS} from '../core/constants/app-paths.constants';
 import {ROLE} from '../core/constants/app-roles.constants';
-import {safeReturnUrl} from '../core/utils/return-url.util';
 import {LoginService} from '../services/login.service';
 import {NotificationService} from '../services/notification.service';
 
@@ -31,9 +30,6 @@ export const sessionExpiredInterceptor: HttpInterceptorFn = (req, next) => {
           ? PATHS.login.student
           : PATHS.login.staff;
 
-        // Sesión vencida: tras volver a entrar se regresa a la página donde estaba.
-        const returnUrl = safeReturnUrl(router.url);
-
         // Si el API dice por qué se cerró (Core cerró la sesión, duración máxima, inactividad), se le dice a la persona.
         const message = error.error?.payload?.reason ? error.error?.payload?.message : null;
         if (message && user) {
@@ -46,7 +42,8 @@ export const sessionExpiredInterceptor: HttpInterceptorFn = (req, next) => {
           title: message ? 'Sesión cerrada' : undefined,
           message: message ?? undefined,
         });
-        router.navigate([loginPath], returnUrl ? {queryParams: {returnUrl}} : {});
+        // LastPlaceService already knows the screen of this person: signing in again goes back to it (another person goes to their own start).
+        router.navigate([loginPath]);
       }
 
       return throwError(() => error);
