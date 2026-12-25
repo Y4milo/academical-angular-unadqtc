@@ -247,12 +247,8 @@
                     </p-autocomplete>
                   </app-form-field>
                 </div>
-                <app-form-field label="N.° de informe" for="rp-report-number" [required]="true" [error]="required(reportNumber(), 'Escribe el número del informe.')">
-                  <input pInputText id="rp-report-number" class="w-full" [ngModel]="reportNumber()" (ngModelChange)="reportNumber.set($event)" maxlength="20" placeholder="Ej. 31" />
-                </app-form-field>
-                <app-form-field label="Sigla del informe" for="rp-report-acronym" hint="Lo que sigue al número, tal como está en el informe.">
-                  <input pInputText id="rp-report-acronym" class="w-full" [ngModel]="reportAcronym()" (ngModelChange)="reportAcronym.set($event)" maxlength="60" placeholder="Ej. 2026-UNADQTC-MLH" />
-                </app-form-field>
+                <app-research-project-report class="rp__grid-wide" [documentNumber]="reportTeacher()?.document_number ?? null" [year]="reportYear()" [fresh]="reportPicked()"
+                                             [(number)]="reportNumber" [(acronym)]="reportAcronym" [numberError]="required(reportNumber(), 'Escribe el número del informe.')" />
               </div>
             </p-card>
 

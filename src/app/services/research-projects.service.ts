@@ -38,6 +38,23 @@ export interface ResearchReport extends ResearchStaffOption {
   acronym: string | null;
 }
 
+/** An office a report may carry: the teacher's own, one they head, or any other of the institution. */
+export interface AcronymOffice {
+  code: string;
+  name: string;
+  /** The whole acronym Core gives it: «UNADQTC/PCO-VPA-DFA». */
+  acronym: string;
+  kind: 'own' | 'head' | 'other';
+}
+
+/** What the acronym of a teacher's report is made of. Without initials the person writes it. */
+export interface ReportAcronym {
+  institution: string;
+  initials: string | null;
+  offices: AcronymOffice[];
+  other_offices: AcronymOffice[];
+}
+
 export interface ExpedienteFile {
   name: string;
   pages: number | null;
@@ -187,6 +204,11 @@ export class ResearchProjectsService {
 
   staff(term: string): Observable<ApiData<ResearchStaffOption[]>> {
     return this.http.get<ApiData<ResearchStaffOption[]>>(`${this.office}/staff`, { params: new HttpParams().set('q', term) });
+  }
+
+  /** By POST: the identity document stays out of the address. */
+  reportAcronym(documentNumber: string): Observable<ApiData<ReportAcronym>> {
+    return this.http.post<ApiData<ReportAcronym>>(`${this.office}/report-acronym`, { document_number: documentNumber });
   }
 
   heads(): Observable<ApiData<HeadshipHead[]>> {

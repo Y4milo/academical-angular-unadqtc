@@ -5,9 +5,10 @@ import { of, throwError } from 'rxjs';
 import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
 import { LoginService } from '../../../services/login.service';
-import { ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectFormComponent } from './research-project-form.component';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
+import { ResearchProjectReportComponent } from './research-project-report.component';
 import { ResearchProjectSigningComponent } from './research-project-signing.component';
 import { ResearchProjectsBookComponent } from './research-projects-book.component';
 
@@ -74,6 +75,83 @@ describe('Research project inscriptions', () => {
       const failed = create(throwError(() => new Error('down')) as never);
       await failed.whenStable();
       expect(text(failed)).toContain('No se pudieron cargar las inscripciones');
+    });
+  });
+
+  describe('number and acronym of the report', () => {
+    const own = { code: 'dgaa', name: 'Dirección de Gestión', acronym: 'UNADQTC/PCO-VPA-DGAA', kind: 'own' as const };
+    const headed = { code: 'ii', name: 'Instituto de Investigación', acronym: 'UNADQTC/PCO-VPI-II', kind: 'head' as const };
+    const daa = { code: 'daa', name: 'Departamento Académico de Arte', acronym: 'UNADQTC/PCO-VPA-DFA-DAA', kind: 'other' as const };
+    const parts = (more: Partial<ReportAcronym> = {}): ReportAcronym => ({ institution: 'UNADQTC', initials: 'MLRF', offices: [own, headed], other_offices: [daa], ...more });
+
+    async function open(inputs: Record<string, unknown> = {}, reportAcronym: () => unknown = () => answer(parts())) {
+      TestBed.configureTestingModule({ imports: [ResearchProjectReportComponent], providers: [{ provide: ResearchProjectsService, useValue: { reportAcronym } }] });
+      const fixture = TestBed.createComponent(ResearchProjectReportComponent);
+      for (const [name, value] of Object.entries({ documentNumber: '23840001', year: 2026, fresh: true, number: '9', acronym: '', ...inputs })) fixture.componentRef.setInput(name, value);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+
+      return { fixture, screen: fixture.componentInstance };
+    }
+
+    it('writes the acronym of the teacher just picked, without office', async () => {
+      const { fixture, screen } = await open();
+      expect(screen.acronym()).toBe('2026-UNADQTC-MLRF');
+      expect(text(fixture)).toContain('Automática');
+      expect(text(fixture)).toContain('INFORME N° 9-2026-UNADQTC-MLRF');
+      expect(text(fixture)).not.toContain('Su oficina');
+    });
+
+    it('adds the own office, one they head or any other', async () => {
+      const { fixture, screen } = await open();
+      screen.toggleOffice(true);
+      await fixture.whenStable();
+      expect(screen.acronym()).toBe('2026-UNADQTC/PCO-VPA-DGAA-MLRF');
+      expect(text(fixture)).toContain('Encargo vigente');
+
+      screen.pick(headed);
+      expect(screen.acronym()).toBe('2026-UNADQTC/PCO-VPI-II-MLRF');
+      screen.pickOther(null);
+      expect(screen.acronym()).toBe('2026-UNADQTC-MLRF');
+      screen.pickOther(daa);
+      expect(screen.acronym()).toBe('2026-UNADQTC/PCO-VPA-DFA-DAA-MLRF');
+      screen.toggleOffice(false);
+      expect(screen.acronym()).toBe('2026-UNADQTC-MLRF');
+    });
+
+    it('keeps what the person corrects and gives the automatic one back', async () => {
+      const { fixture, screen } = await open();
+      screen.acronym.set('2026-MLR');
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Corregida');
+      expect(text(fixture)).toContain('Volver a la automática');
+      screen.useAutomatic();
+      expect(screen.acronym()).toBe('2026-UNADQTC-MLRF');
+    });
+
+    it('does not change a saved draft and opens with the office it carries', async () => {
+      const saved = await open({ fresh: false, acronym: '2026-UNADQTC/PCO-VPA-DFA-DAA-MLRF' });
+      expect(saved.screen.acronym()).toBe('2026-UNADQTC/PCO-VPA-DFA-DAA-MLRF');
+      expect(saved.screen.withOffice()).toBeTrue();
+      expect(saved.screen.other()).toBeTrue();
+      expect(saved.screen.isAutomatic()).toBeTrue();
+
+      TestBed.resetTestingModule();
+      const empty = await open({ fresh: false });
+      expect(empty.screen.acronym()).toBe('');
+      expect(text(empty.fixture)).toContain('Usar la automática');
+    });
+
+    it('lets the person write it when Core has no initials or does not answer', async () => {
+      const without = await open({}, () => answer(parts({ initials: null })));
+      expect(without.screen.acronym()).toBe('');
+      expect(text(without.fixture)).toContain('Core no tiene las iniciales');
+      expect(text(without.fixture)).not.toContain('Agregar la oficina');
+
+      TestBed.resetTestingModule();
+      const down = await open({}, () => refusal('Core no responde', 503));
+      expect(text(down.fixture)).toContain('Core no respondió');
+      expect(down.fixture.nativeElement.querySelector('#rp-report-acronym').disabled).toBeFalse();
     });
   });
 
@@ -197,7 +275,7 @@ describe('Research project inscriptions', () => {
           realtimeOff,
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
-          { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), ...service } },
+          { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), reportAcronym: () => answer({ institution: 'UNADQTC', initials: 'MLH', offices: [], other_offices: [] }), ...service } },
         ],
       });
       const fixture = TestBed.createComponent(ResearchProjectFormComponent);
@@ -205,6 +283,21 @@ describe('Research project inscriptions', () => {
 
       return fixture;
     }
+
+    it('writes the acronym when the teacher is picked and leaves alone the one of a saved draft', async () => {
+      let sent: { report?: unknown } = {};
+      const saved = inscription({ status: 'draft', report: { ...teacher('23840001', 'Marco Luque'), number: '31', acronym: 'S/N' } });
+      const fixture = create({ get: () => answer(saved), expediente: () => answer(lookup), update: (_id: number, body: typeof sent) => { sent = body; return answer(saved); } }, '7');
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      expect(screen.reportAcronym()).toBe('S/N');
+
+      screen.setStaff('report', teacher('23840009', 'Mario León'));
+      await fixture.whenStable();
+      expect(screen.reportAcronym()).toBe('2026-UNADQTC-MLH');
+      screen.save();
+      expect(sent.report).toEqual({ document_number: '23840009', number: '31', acronym: '2026-UNADQTC-MLH' });
+    });
 
     it('fills the student and the title from the expediente and says what is missing', async () => {
       const fixture = create({ expediente: () => answer(lookup) });
@@ -509,7 +602,7 @@ describe('Research project inscriptions', () => {
     it('the form shows what somebody else saved, but never over what the person is writing', async () => {
       const draft = (title: string, at: string) => answer(inscription({ status: 'draft', project_title: title, updated_at: at }));
       const get = jasmine.createSpy('get').and.returnValues(draft('Uno', '1'), draft('Dos', '2'), draft('Tres', '3'), draft('Tres', '3'));
-      const fixture = open(ResearchProjectFormComponent, { get }, '7');
+      const fixture = open(ResearchProjectFormComponent, { get, reportAcronym: () => refusal('Core no responde', 503) }, '7');
       await fixture.whenStable();
       const screen = fixture.componentInstance;
 
@@ -530,7 +623,7 @@ describe('Research project inscriptions', () => {
 
     it('the form follows the signature and says when the draft was deleted', async () => {
       const get = jasmine.createSpy('get').and.returnValues(answer(inscription()), answer(inscription({ status: 'signed', numeral: 398, folio: 405, document: { number: 396, year: 2026, code: 'UNADQTC/VPA-JFA' } })), refusal('', 404));
-      const fixture = open(ResearchProjectFormComponent, { get }, '7');
+      const fixture = open(ResearchProjectFormComponent, { get, reportAcronym: () => refusal('Core no responde', 503) }, '7');
       await fixture.whenStable();
       fixture.componentInstance.refresh();
       await fixture.whenStable();

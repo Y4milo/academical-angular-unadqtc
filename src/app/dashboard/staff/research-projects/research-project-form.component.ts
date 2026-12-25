@@ -30,6 +30,7 @@ import { ApiData } from '../../../models/api/api-data.model';
 import {
   Expediente, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
+import { ResearchProjectReportComponent } from './research-project-report.component';
 import { INSCRIPTION_STATUS, apiMessage, documentLabel, expedienteLabel, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
@@ -43,7 +44,7 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
     InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
-    LiveStatusComponent,
+    LiveStatusComponent, ResearchProjectReportComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -93,6 +94,10 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly reportTeacher = signal<ResearchStaffOption | null>(null);
   readonly reportNumber = signal('');
   readonly reportAcronym = signal('');
+  /** Whether the teacher was just picked here: only then the acronym is written for them. */
+  readonly reportPicked = signal(false);
+  /** The report is of the year of the expediente. */
+  readonly reportYear = computed(() => this.expediente()?.year ?? this.inscription()?.expediente.year ?? new Date().getFullYear());
   readonly adviser1 = signal<ResearchStaffOption | null>(null);
   readonly adviser2 = signal<ResearchStaffOption | null>(null);
   readonly staffSuggestions = signal<ResearchStaffOption[]>([]);
@@ -336,7 +341,13 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   /** The autocomplete gives the typed text until an option is chosen: only a chosen person counts. */
   setStaff(field: StaffField, value: ResearchStaffOption | string | null): void {
     const target = field === 'report' ? this.reportTeacher : field === 'adviser1' ? this.adviser1 : this.adviser2;
-    target.set(value && typeof value === 'object' ? value : null);
+    const person = value && typeof value === 'object' ? value : null;
+    // Another teacher has another acronym: the one written belonged to the previous one.
+    if (field === 'report' && person?.document_number !== target()?.document_number) {
+      this.reportPicked.set(person !== null);
+      this.reportAcronym.set('');
+    }
+    target.set(person);
   }
 
   staffError(field: StaffField, label: string): string {
@@ -557,6 +568,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.projectTitle.set(inscription.project_title ?? '');
     this.pages.set(inscription.project_pages);
     this.projectFile.set(inscription.project_file);
+    this.reportPicked.set(false);
     this.reportTeacher.set(inscription.report);
     this.reportNumber.set(inscription.report?.number ?? '');
     this.reportAcronym.set(inscription.report?.acronym ?? '');
