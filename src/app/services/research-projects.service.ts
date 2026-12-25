@@ -61,6 +61,16 @@ export interface ExpedienteFile {
   main: boolean;
 }
 
+/** A file of the expediente as the SGD keeps it: it entered with it or an office added it on the way. */
+export interface ExpedienteDocument {
+  id: number;
+  name: string;
+  pages: number | null;
+  extension: string;
+  date: string | null;
+  added_by: ExpedienteHolder;
+}
+
 export interface Expediente {
   year: number;
   number: number;
@@ -70,6 +80,8 @@ export interface Expediente {
   applicant: { name: string | null; document_number: string | null };
   files: ExpedienteFile[];
   project_file: { name: string; pages: number | null } | null;
+  /** Every file, the newest first. Empty while the SGD does not list them. */
+  documents: ExpedienteDocument[];
 }
 
 /** Who holds the expediente: an office, or the person the headship assigned it to. */
@@ -222,6 +234,10 @@ export class ResearchProjectsService {
 
   expediente(year: number, number: number): Observable<ApiData<ExpedienteLookup>> {
     return this.http.get<ApiData<ExpedienteLookup>>(`${this.office}/expediente`, { params: new HttpParams().set('year', year).set('number', number) });
+  }
+
+  expedienteFile(year: number, number: number, id: number): Observable<Blob> {
+    return this.http.get(`${this.office}/expediente/file`, { params: new HttpParams().set('year', year).set('number', number).set('id', id), responseType: 'blob' });
   }
 
   students(term: string): Observable<ApiData<ResearchStudent[]>> {

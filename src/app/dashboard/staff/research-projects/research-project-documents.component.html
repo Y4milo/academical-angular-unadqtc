@@ -1,0 +1,21 @@
+<p-dialog [header]="'Documentos del expediente ' + number() + '-' + year()" [(visible)]="visible" [modal]="true" [dismissableMask]="true" [draggable]="false"
+          [style]="{ width: 'min(96vw, 76rem)' }" [breakpoints]="{ '640px': '100vw' }" (onHide)="chosenId.set(null)">
+  <!-- In a template: nothing is built, nor any file brought, until the window opens. -->
+  <ng-template #content>
+  @if (chosen(); as file) {
+    <div class="dc">
+      <p-listbox [options]="groups()" [group]="true" optionLabel="name" [ngModel]="marked()" (ngModelChange)="choose($event)"
+                 dataKey="id" scrollHeight="100%" ariaLabel="Documentos" styleClass="dc__list" class="dc__side">
+        <ng-template #group let-group><span class="dc__group">{{ group.label }}</span></ng-template>
+        <ng-template #item let-option>
+          <div class="dc__item">
+            <strong>{{ option.name }}</strong>
+            <span class="dc__muted">{{ line(option) }}@if (option.id === documents()[0].id) { · <b>Último</b> }</span>
+          </div>
+        </ng-template>
+      </p-listbox>
+      <app-research-project-file class="dc__file" [year]="year()" [number]="number()" [file]="file" />
+    </div>
+  }
+  </ng-template>
+</p-dialog>

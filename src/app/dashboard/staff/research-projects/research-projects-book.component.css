@@ -70,9 +70,7 @@
     content: attr(data-label);
     display: block;
     color: var(--p-text-muted-color);
-    font-size: var(--text-label);
-    font-weight: var(--weight-strong);
-    text-transform: uppercase;
+    font-size: var(--text-small);
   }
 
   :host ::ng-deep .book__table td.book__main, :host ::ng-deep .book__table td.book__actions { grid-column: 1 / -1; min-width: 0; }

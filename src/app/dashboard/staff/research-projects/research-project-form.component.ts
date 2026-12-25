@@ -14,11 +14,13 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ListboxModule } from 'primeng/listbox';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TextareaModule } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
 import { Observable, Subscription } from 'rxjs';
 import { FormFieldComponent } from '../../../core/components/form-field.component';
+import { PdfViewerComponent } from '../../../core/components/pdf-viewer/pdf-viewer.component';
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
@@ -30,9 +32,11 @@ import { ApiData } from '../../../models/api/api-data.model';
 import {
   Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
+import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
+import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { INSCRIPTION_STATUS, apiMessage, destinationLabel, documentLabel, expedienteLabel, longDate } from './research-project-status';
+import { INSCRIPTION_STATUS, apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
 
@@ -44,8 +48,8 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   selector: 'app-research-project-form',
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
-    InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
-    LiveStatusComponent, ResearchProjectReceptionComponent, ResearchProjectReportComponent,
+    InputTextModule, ListboxModule, MessageModule, SelectModule, SelectButtonModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
+    LiveStatusComponent, PdfViewerComponent, ResearchProjectDocumentsComponent, ResearchProjectFileComponent, ResearchProjectReceptionComponent, ResearchProjectReportComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -132,11 +136,19 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly pdfUrl = signal<SafeResourceUrl | null>(null);
   readonly pdfHref = signal('');
 
-  // The preview beside the form: the PDF the server builds, not an imitation.
-  readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  // Beside the form: the last document of the expediente, to review it, or the inscription as it stands.
+  readonly documents = computed(() => (this.editable() ? this.expediente()?.documents ?? [] : []));
+  readonly lastDocument = computed(() => this.documents()[0] ?? null);
+  readonly documentsOpen = signal(false);
+  readonly fileLine = fileLine;
+  readonly sideOptions = [{ label: 'Documento del SGD', value: 'document' }, { label: 'Inscripción', value: 'inscription' }];
+  readonly sideChoice = signal<'document' | 'inscription'>('document');
+  readonly side = computed(() => (!this.started() ? 'document' : this.lastDocument() === null ? 'inscription' : this.sideChoice()));
+
+  // The preview of the inscription: the PDF the server builds, not an imitation.
+  readonly previewFile = signal<Blob | null>(null);
   readonly previewLoading = signal(false);
   readonly previewError = signal('');
-  private previewHref = '';
   private previewTimer: ReturnType<typeof setTimeout> | null = null;
   private previewRequest: Subscription | null = null;
 
@@ -211,6 +223,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (id > 0) {
       this.id.set(id);
+      this.sideChoice.set('inscription');
       this.load();
       this.listenLive(id);
     }
@@ -219,7 +232,6 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.releasePdf();
     this.cancelPreview();
-    if (this.previewHref) URL.revokeObjectURL(this.previewHref);
   }
 
   load(): void {
@@ -513,10 +525,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       const source = key.startsWith('saved:') ? this.service.pdf(this.id()!) : this.service.preview(JSON.parse(key));
       this.previewRequest = source.subscribe({
         next: blob => {
-          const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-          if (this.previewHref) URL.revokeObjectURL(this.previewHref);
-          this.previewHref = url;
-          this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#toolbar=0&navpanes=0&view=FitH`));
+          this.previewFile.set(blob);
           this.previewError.set('');
           this.previewLoading.set(false);
         },

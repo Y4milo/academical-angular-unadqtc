@@ -1,4 +1,4 @@
-import { ExpedienteHolder, InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ExpedienteHolder, InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -39,6 +39,11 @@ export function momentText(value: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(value ?? '');
 
   return match ? `${match[3]}/${match[2]}/${match[1]}, ${match[4]}` : '';
+}
+
+/** «16/12/2026, 09:10 · 3 pág.», or the type of the file when it has no pages: «15/12/2026, 16:42 · DOCX». */
+export function fileLine(file: ExpedienteDocument): string {
+  return [momentText(file.date), file.pages ? `${file.pages} pág.` : file.extension === 'pdf' ? '' : file.extension.toUpperCase()].filter(Boolean).join(' · ');
 }
 
 /** Whether the signed document goes to an office or to a person: «la oficina», «la persona asignada». */

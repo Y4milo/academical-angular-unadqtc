@@ -2,10 +2,13 @@ import { Type } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { PdfLoaderService } from '../../../core/components/pdf-viewer/pdf-loader.service';
 import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
 import { LoginService } from '../../../services/login.service';
-import { ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
+import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectFormComponent } from './research-project-form.component';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
@@ -31,7 +34,12 @@ function inscription(more: Partial<ResearchInscription> = {}): ResearchInscripti
 }
 
 const heads = [{ headship: 'arte', label: 'Jefatura de Arte', head: { person_id: 77, name: 'Maria Bravo', title: 'Jefa de la Facultad de Arte', condition: 'titular' }, core_unavailable: false }];
-const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 } }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null, reception: null };
+const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 }, documents: [] as ExpedienteDocument[] }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null, reception: null };
+
+const file = (id: number, name: string, by: string, more: Partial<ExpedienteDocument> = {}): ExpedienteDocument => ({ id, name, pages: 3, extension: 'pdf', date: '2026-12-16 09:10:00', added_by: { name: by, kind: 'office' }, ...more });
+const documents = [file(4, 'INFORME 78.pdf', 'Jefatura de Arte'), file(3, 'Informe.docx', 'Jefatura de Arte', { extension: 'docx', pages: null }), file(1, 'PROYECTO.pdf', 'Mesa de Partes')];
+/** PDF.js stays out of these specs: the file never finishes opening. */
+const noPdf = { provide: PdfLoaderService, useValue: { open: () => new Promise(() => undefined) } };
 
 const step = (name: string, kind: 'office' | 'person' = 'office', received = true) => ({ name, kind, received, date: '2026-12-14 09:30:00' });
 const office = { name: 'Jefatura de Arte', kind: 'office' as const };
@@ -86,6 +94,58 @@ describe('Research project inscriptions', () => {
       const failed = create(throwError(() => new Error('down')) as never);
       await failed.whenStable();
       expect(text(failed)).toContain('No se pudieron cargar las inscripciones');
+    });
+  });
+
+  describe('files of the expediente', () => {
+    async function show(shown: ExpedienteDocument, expedienteFile: jasmine.Spy) {
+      TestBed.configureTestingModule({ imports: [ResearchProjectFileComponent], providers: [noPdf, { provide: ResearchProjectsService, useValue: { expedienteFile } }] });
+      const fixture = TestBed.createComponent(ResearchProjectFileComponent);
+      for (const [name, value] of Object.entries({ year: 2026, number: 6350, file: shown })) fixture.componentRef.setInput(name, value);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+
+      return fixture;
+    }
+
+    it('does not bring a file without preview until somebody downloads it', async () => {
+      const bring = jasmine.createSpy('expedienteFile').and.returnValue(of(new Blob(['x'])));
+      const fixture = await show(documents[1], bring);
+      expect(text(fixture)).toContain('Este archivo no tiene vista previa');
+      expect(bring).not.toHaveBeenCalled();
+    });
+
+    it('brings the same file once although the expediente is read again', async () => {
+      const bring = jasmine.createSpy('expedienteFile').and.returnValue(of(new Blob(['%PDF-1.4'])));
+      const fixture = await show(documents[0], bring);
+      fixture.componentRef.setInput('file', { ...documents[0] });
+      await fixture.whenStable();
+      expect(bring).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a file the SGD no longer has from an SGD that does not answer, which can be tried again', async () => {
+      const gone = await show(documents[0], jasmine.createSpy().and.returnValue(refusal('', 404)));
+      expect(text(gone)).toContain('El archivo no está en el SGD');
+      expect(text(gone)).not.toContain('Reintentar');
+
+      TestBed.resetTestingModule();
+      const down = await show(documents[0], jasmine.createSpy().and.returnValue(refusal('', 503)));
+      expect(text(down)).toContain('No se pudo abrir el archivo');
+      expect(text(down)).toContain('Reintentar');
+    });
+
+    it('lists them by who added them and starts with the last one', () => {
+      TestBed.configureTestingModule({ imports: [ResearchProjectDocumentsComponent], providers: [noPdf, { provide: ResearchProjectsService, useValue: {} }] });
+      const fixture = TestBed.createComponent(ResearchProjectDocumentsComponent);
+      for (const [name, value] of Object.entries({ year: 2026, number: 6350, documents })) fixture.componentRef.setInput(name, value);
+      const screen = fixture.componentInstance;
+
+      expect(screen.groups().map(group => [group.label, group.items.length])).toEqual([['Jefatura de Arte', 2], ['Mesa de Partes', 1]]);
+      expect(screen.chosen()?.id).toBe(4);
+      screen.choose(documents[2]);
+      screen.choose(null);
+      expect(screen.marked()?.id).toBe(1);
+      fixture.destroy();
     });
   });
 
@@ -282,7 +342,7 @@ describe('Research project inscriptions', () => {
     function create(service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null) {
       TestBed.configureTestingModule({
         imports: [ResearchProjectFormComponent],
-        providers: [
+        providers: [noPdf, 
           realtimeOff,
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
@@ -450,9 +510,29 @@ describe('Research project inscriptions', () => {
       expect(preview).toHaveBeenCalledTimes(1);
       expect(preview.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ expediente_year: 2026, expediente_number: 6350, student_code: '2019001', project_title: 'Un mueble policromado' }));
       expect(screen.previewLoading()).toBeFalse();
-      expect(fixture.nativeElement.querySelector('iframe.rp__pdf--preview')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('app-pdf-viewer')).not.toBeNull();
       fixture.destroy();
     }));
+
+    it('shows the last document of the expediente beside the form and leaves the rest for the window', async () => {
+      const expedienteFile = jasmine.createSpy('expedienteFile').and.returnValue(of(new Blob(['%PDF-1.4'])));
+      const fixture = create({ expediente: () => answer({ ...lookup, expediente: { ...lookup.expediente, documents } }), expedienteFile });
+      const screen = fixture.componentInstance;
+      screen.expNumber.set(6350);
+      screen.searchExpediente();
+      await fixture.whenStable();
+
+      expect(screen.side()).toBe('document');
+      expect(expedienteFile.calls.allArgs()).toEqual([[2026, 6350, 4]]);
+      expect(text(fixture)).toContain('INFORME 78.pdf');
+      expect(text(fixture)).toContain('Último, agregado por Jefatura de Arte · 16/12/2026, 09:10 · 3 pág.');
+      expect(text(fixture)).toContain('Ver todos (3)');
+      expect(text(fixture)).not.toContain('Informe.docx');
+
+      screen.sideChoice.set('inscription');
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('app-research-project-file')).toBeNull();
+    });
 
     it('does not start a second inscription for an expediente that already has one', async () => {
       const fixture = create({ expediente: () => answer({ ...lookup, inscription: inscription() }) });

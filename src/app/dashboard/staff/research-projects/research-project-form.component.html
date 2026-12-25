@@ -121,9 +121,18 @@
                   <div class="rp__kv-wide"><dt>Asunto</dt><dd>{{ exp.subject || 'Sin asunto' }}</dd></div>
                   <div class="rp__kv-wide"><dt>Archivos</dt>
                     <dd>
-                      @if (exp.files.length === 0) { El expediente no tiene archivos }
-                      @for (file of exp.files; track file.name) {
-                        <span class="rp__file">{{ file.name }}@if (file.pages) { <span class="rp__muted"> · {{ file.pages }} pág.</span> }</span>
+                      @if (lastDocument(); as file) {
+                        <div class="rp__last">
+                          <div class="rp__last-name">
+                            <span>{{ file.name }}</span>
+                            <span class="rp__muted">{{ documents().length > 1 ? 'Último, agregado' : 'Agregado' }} por {{ file.added_by.name }} · {{ fileLine(file) }}</span>
+                          </div>
+                          <p-button [label]="documents().length > 1 ? 'Ver todos (' + documents().length + ')' : 'Ver en grande'" severity="secondary" [outlined]="true" size="small" (onClick)="documentsOpen.set(true)" />
+                        </div>
+                      } @else {
+                        @for (file of exp.files; track $index) {
+                          <span class="rp__file">{{ file.name }}@if (file.pages) { <span class="rp__muted"> · {{ file.pages }} pág.</span> }</span>
+                        } @empty { El expediente no tiene archivos }
                       }
                     </dd>
                   </div>
@@ -346,21 +355,32 @@
         }
       </div>
 
-      @if (started()) {
+      @if (started() || lastDocument()) {
         <aside class="rp__preview">
           <p-card>
-            <ng-template #title><div class="rp__card-head"><h2>Vista previa</h2><app-status-tag [value]="previewLoading() ? 'Actualizando…' : 'Documento real'" [severity]="previewLoading() ? 'warn' : 'secondary'" /></div></ng-template>
+            <ng-template #title><div class="rp__card-head"><h2>Vista previa</h2>
+              @if (side() === 'inscription') { <app-status-tag [value]="previewLoading() ? 'Actualizando…' : 'Documento real'" [severity]="previewLoading() ? 'warn' : 'secondary'" /> }
+            </div></ng-template>
             <div class="rp__stack rp__stack--tight">
+              @if (started() && lastDocument()) {
+                <p-selectbutton [options]="sideOptions" optionLabel="label" optionValue="value" [allowEmpty]="false" [fluid]="true" size="small" ariaLabel="Qué se ve"
+                                [ngModel]="side()" (ngModelChange)="sideChoice.set($event)" />
+              }
+              @if (side() === 'document' && lastDocument(); as file) {
+                <p class="rp__hint rp__file-name">Último documento: {{ file.name }}</p>
+                <app-research-project-file class="rp__viewer" [year]="expediente()!.year" [number]="expediente()!.number" [file]="file" />
+              } @else {
               @if (previewError()) {
                 <p-message severity="warn">{{ previewError() }}</p-message>
               }
-              @if (previewUrl()) {
-                <iframe class="rp__pdf rp__pdf--preview" [class.rp__pdf--stale]="previewLoading()" [src]="previewUrl()" title="Vista previa del documento"></iframe>
+              @if (previewFile(); as blob) {
+                <app-pdf-viewer class="rp__viewer" [class.rp__viewer--stale]="previewLoading()" [data]="blob" name="la inscripción" tools="basic" />
               } @else if (!previewError()) {
                 <p-skeleton height="60vh" />
               }
               @if (editable()) {
                 <p class="rp__hint">Es el mismo PDF que firmará la jefatura. Hasta la firma el número dice «S/N», y el numeral, el folio y la fecha llevan una raya; también lo que aún falte llenar.</p>
+              }
               }
             </div>
           </p-card>
@@ -369,6 +389,10 @@
     </div>
   }
 </div>
+
+@if (expediente(); as exp) {
+  <app-research-project-documents [(visible)]="documentsOpen" [year]="exp.year" [number]="exp.number" [documents]="documents()" />
+}
 
 <p-confirmdialog [style]="{ width: 'min(94vw, 32rem)' }" />
 
