@@ -110,6 +110,12 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly adviser1 = signal<ResearchStaffOption | null>(null);
   readonly adviser2 = signal<ResearchStaffOption | null>(null);
   readonly staffSuggestions = signal<ResearchStaffOption[]>([]);
+  /** Why the last staff search failed; empty when it answered. */
+  readonly staffSearchError = signal('');
+  /** What the list says when it has nobody: a search that failed is not a person who does not exist. */
+  readonly staffEmpty = computed(() => this.staffSearchError()
+    ? {title: 'No se pudo buscar.', detail: this.staffSearchError()}
+    : {title: 'No se encontró a esa persona entre el personal activo.', detail: 'Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.'});
 
   readonly heads = signal<HeadshipHead[]>([]);
   /** The administrator may choose the headship of a student whose career gives none. */
@@ -365,8 +371,14 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
   searchStaff(event: AutoCompleteCompleteEvent): void {
     this.service.staff(event.query.trim()).subscribe({
-      next: response => this.staffSuggestions.set(response.payload.data ?? []),
-      error: () => this.staffSuggestions.set([]),
+      next: response => {
+        this.staffSearchError.set('');
+        this.staffSuggestions.set(response.payload.data ?? []);
+      },
+      error: error => {
+        this.staffSearchError.set(error?.status === 401 ? 'Tu sesión terminó. Vuelve a ingresar para continuar.' : 'Intenta de nuevo en unos minutos.');
+        this.staffSuggestions.set([]);
+      },
     });
   }
 

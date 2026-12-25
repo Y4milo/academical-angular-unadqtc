@@ -1,5 +1,5 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { routes } from './app.routes';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeuix/themes/aura';
@@ -9,6 +9,7 @@ import {provideHttpClient, withInterceptors} from '@angular/common/http';
 import {credentialsInterceptor} from './interceptors/credentials.interceptor';
 import {sessionExpiredInterceptor} from './interceptors/session-expired.interceptor';
 import {LastPlaceService} from './services/last-place.service';
+import {staleChunkNavigationHandler} from './services/stale-chunk-reload';
 import {SessionSyncService} from './services/session-sync.service';
 
 /**
@@ -114,7 +115,7 @@ export const appConfig: ApplicationConfig = {
       ])
     ),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes),
+    provideRouter(routes, withNavigationErrorHandler(staleChunkNavigationHandler)),
     providePrimeNG({
       theme: {
         preset: InstitutionalPreset,
