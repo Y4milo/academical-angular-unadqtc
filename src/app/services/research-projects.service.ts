@@ -179,6 +179,11 @@ export class ResearchProjectsService {
   }
 
   /** The document as it stands: preview without numbers, the one being signed, or the signed one. */
+  /** The document as the form stands, before saving: the PDF the head will sign, without numbers. */
+  preview(input: InscriptionInput & { inscription_id?: number | null; expediente_date?: string | null }): Observable<Blob> {
+    return this.http.post(`${this.office}/preview`, input, { responseType: 'blob' });
+  }
+
   pdf(id: number): Observable<Blob> {
     return this.http.get(`${this.office}/${id}/pdf`, { responseType: 'blob' });
   }

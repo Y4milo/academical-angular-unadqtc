@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +17,7 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TextareaModule } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { FormFieldComponent } from '../../../core/components/form-field.component';
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
@@ -27,7 +27,6 @@ import { ApiData } from '../../../models/api/api-data.model';
 import {
   Expediente, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
-import { PaperValues, ResearchProjectPaperComponent } from './research-project-paper.component';
 import { INSCRIPTION_STATUS, apiMessage, documentLabel, expedienteLabel, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
@@ -41,7 +40,6 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
     InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
-    ResearchProjectPaperComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -112,6 +110,14 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly pdfUrl = signal<SafeResourceUrl | null>(null);
   readonly pdfHref = signal('');
 
+  // The preview beside the form: the PDF the server builds, not an imitation.
+  readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  readonly previewLoading = signal(false);
+  readonly previewError = signal('');
+  private previewHref = '';
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  private previewRequest: Subscription | null = null;
+
   readonly busy = computed(() => this.saving() || this.sending());
   readonly editable = computed(() => {
     const status = this.inscription()?.status;
@@ -151,26 +157,23 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     return checks.filter(([, lacks]) => lacks).map(([label]) => label);
   });
 
-  readonly paper = computed<PaperValues>(() => {
+  /** What the preview is drawn from: it changes whenever the document would. */
+  private readonly previewKey = computed(() => {
+    if (!this.started()) return '';
     const inscription = this.inscription();
-    const report = this.reportTeacher();
+    if (!this.editable()) return `saved:${inscription!.id}:${inscription!.status}:${inscription!.document?.number ?? ''}`;
+    const expediente = inscription?.expediente ?? this.expediente();
 
-    return {
-      office: inscription?.headship_label ?? this.head()?.label ?? null,
-      documentNumber: this.documentText() || null,
-      expediente: this.expedienteText(),
-      expedienteDate: this.expedienteDate(),
-      student: this.student(),
-      facultyFallback: this.student()?.headship ? null : (this.head()?.label.replace('Jefatura', 'Facultad') ?? null),
-      professionalTitle: this.professionalTitle(),
-      projectTitle: this.projectTitle(),
-      report: report ? { ...report, number: this.reportNumber().trim() || null, acronym: this.reportAcronym().trim() || null } : null,
-      advisers: [this.adviser1(), this.adviser2()],
-      numeral: inscription?.numeral ?? null,
-      folio: inscription?.folio ?? null,
-      pages: this.pages(),
-    };
+    return JSON.stringify({ inscription_id: this.id(), expediente_year: expediente?.year, expediente_number: expediente?.number, expediente_date: expediente?.date ?? null, ...this.input() });
   });
+
+  constructor() {
+    // The preview is the real PDF, so it is asked for only once the office stops typing.
+    effect(() => {
+      const key = this.previewKey();
+      untracked(() => this.schedulePreview(key));
+    });
+  }
 
   ngOnInit(): void {
     this.service.heads().subscribe({
@@ -190,6 +193,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.releasePdf();
+    this.cancelPreview();
+    if (this.previewHref) URL.revokeObjectURL(this.previewHref);
   }
 
   load(): void {
@@ -419,9 +424,41 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  private persist(): Observable<ApiData<ResearchInscription>> {
+  private schedulePreview(key: string): void {
+    this.cancelPreview();
+    if (key === '') return;
+    this.previewLoading.set(true);
+    this.previewTimer = setTimeout(() => {
+      const source = key.startsWith('saved:') ? this.service.pdf(this.id()!) : this.service.preview(JSON.parse(key));
+      this.previewRequest = source.subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+          if (this.previewHref) URL.revokeObjectURL(this.previewHref);
+          this.previewHref = url;
+          this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#toolbar=0&navpanes=0&view=FitH`));
+          this.previewError.set('');
+          this.previewLoading.set(false);
+        },
+        error: () => {
+          this.previewError.set('No se pudo generar la vista previa. Los datos no se pierden; se intentará de nuevo al cambiar algo.');
+          this.previewLoading.set(false);
+        },
+      });
+    }, 900);
+  }
+
+  private cancelPreview(): void {
+    if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.previewTimer = null;
+    this.previewRequest?.unsubscribe();
+    this.previewRequest = null;
+  }
+
+  /** What the form holds, as the server takes it. */
+  private input(): InscriptionInput {
     const report = this.reportTeacher();
-    const body: InscriptionInput = {
+
+    return {
       student_code: this.student()?.code ?? null,
       ...(this.student() && !this.student()!.headship && this.canChooseHeadship() ? { headship: this.chosenHeadship() } : {}),
       professional_title: this.professionalTitle().trim() || null,
@@ -431,6 +468,10 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       report: report ? { document_number: report.document_number, number: this.reportNumber().trim() || null, acronym: this.reportAcronym().trim() || null } : null,
       advisers: this.sameAdviser() ? [] : [this.adviser1(), this.adviser2()].filter((person): person is ResearchStaffOption => person !== null).map(person => ({ document_number: person.document_number })),
     };
+  }
+
+  private persist(): Observable<ApiData<ResearchInscription>> {
+    const body = this.input();
     const id = this.id();
     const expediente = this.expediente();
 
