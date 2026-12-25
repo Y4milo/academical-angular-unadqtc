@@ -17,7 +17,7 @@ export const STATUS_OPTIONS = (Object.keys(INSCRIPTION_STATUS) as InscriptionSta
 export function documentLabel(inscription: Pick<ResearchInscription, 'document'>): string {
   const document = inscription.document;
 
-  return document ? `${document.number}-${document.year}-${document.code}` : '';
+  return document ? `${documentNumber(document.number)}-${document.year}-${document.code}` : '';
 }
 
 /** «6350-2026». */
@@ -39,4 +39,9 @@ export function apiMessage(error: unknown, fallback: string): string {
   const body = (error as { error?: { payload?: { message?: string }; message?: string } })?.error;
 
   return body?.payload?.message || body?.message || fallback;
+}
+
+/** The document number as it is written: at least three figures («005», «062», «392», «1392»). */
+export function documentNumber(value: number | string): string {
+  return String(value).padStart(3, '0');
 }
