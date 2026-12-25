@@ -2,9 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, NgZone, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
-import { ListboxModule } from 'primeng/listbox';
 import { MessageModule } from 'primeng/message';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -36,7 +34,7 @@ const MIN_REASON = 10;
 @Component({
   selector: 'app-research-project-signing',
   imports: [
-    LucideClassPipe, FormsModule, NgTemplateOutlet, ButtonModule, CardModule, DialogModule, ListboxModule, MessageModule, ProgressSpinnerModule, SkeletonModule, TextareaModule,
+    LucideClassPipe, FormsModule, NgTemplateOutlet, ButtonModule, DialogModule, MessageModule, ProgressSpinnerModule, SkeletonModule, TextareaModule,
     FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, PdfViewerComponent, StatusTagComponent, LiveStatusComponent,
   ],
   templateUrl: './research-project-signing.component.html',
@@ -86,7 +84,10 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   readonly selected = computed(() => this.pending().find(row => row.id === this.selectedId()) ?? null);
   readonly busy = computed(() => this.phase() === 'opening' || this.phase() === 'waiting' || this.phase() === 'confirming');
-  readonly others = computed(() => this.pending().length - 1);
+  /** The window with the document and its signature: open while there is one chosen or just signed. */
+  readonly open = computed(() => this.result() !== null || this.selected() !== null);
+  readonly locked = computed(() => this.busy() || this.attaching());
+  readonly title = computed(() => (this.result() || this.selected()?.status === 'pending_attachment' ? 'Documento firmado' : 'Firmar inscripción'));
   readonly progress = computed(() => {
     switch (this.phase()) {
       case 'opening': return 'Reservando el número, el numeral y el folio en el SGD…';
@@ -171,10 +172,18 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   select(row: ResearchInscription | null): void {
     if (!row || this.busy() || row.id === this.selectedId()) return;
+    this.returned.set(null);
+    this.gone.set('');
     this.selectedId.set(row.id);
     this.releasePdf();
     this.resetWork();
     this.loadPdf();
+  }
+
+  /** Back to the tray without signing. Numbers already reserved stay with the inscription for the next try. */
+  close(): void {
+    if (this.locked()) return;
+    this.leave();
   }
 
   expediente(row: ResearchInscription): string {
@@ -257,9 +266,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
         this.returnReason.set('');
         this.returned.set(response.payload.data);
         this.drop(row.id);
-        this.releasePdf();
-        this.resetWork();
-        this.selectFirst();
+        this.leave();
       },
       error: error => {
         this.returnSending.set(false);
@@ -268,18 +275,17 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** After a signed or returned document: on to what is left in the tray. */
+  /** After a signed document: on to the next one of the tray, or back to it when none is left. */
   next(): void {
-    this.result.set(null);
-    this.returned.set(null);
-    this.resetWork();
-    this.selectFirst();
+    this.leave();
+    this.select(this.pending()[0] ?? null);
   }
 
-  private selectFirst(): void {
-    const first = this.pending()[0] ?? null;
-    this.selectedId.set(first?.id ?? null);
-    if (first) this.loadPdf();
+  private leave(): void {
+    this.result.set(null);
+    this.selectedId.set(null);
+    this.releasePdf();
+    this.resetWork();
   }
 
   private loadPending(): void {
@@ -287,7 +293,6 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
       next: response => {
         this.loading.set(false);
         this.pending.set(response.payload.data ?? []);
-        this.selectFirst();
       },
       error: error => {
         this.loading.set(false);
@@ -306,6 +311,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   private follow(rows: ResearchInscription[]): void {
     const before = this.selected();
+    if (this.pending().length === 0 && rows.length > 0) this.gone.set('');
     this.pending.set(rows);
     if (this.result()) return;
     const now = this.selected();
@@ -314,13 +320,11 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
       return;
     }
+    if (!before) return;
     this.returnOpen.set(false);
     this.returnReason.set('');
-    this.releasePdf();
-    this.resetWork();
-    this.selectFirst();
-    if (before) this.gone.set(`La inscripción de ${before.student?.name ?? 'ese estudiante'} ya no está en tu bandeja.`);
-    else if (rows.length > 0) this.gone.set('');
+    this.leave();
+    this.gone.set(`La inscripción de ${before.student?.name ?? 'ese estudiante'} ya no está en tu bandeja.`);
   }
 
   private version(row: ResearchInscription): string {

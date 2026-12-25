@@ -603,6 +603,13 @@ describe('Research project inscriptions', () => {
       return fixture;
     }
 
+    /** The tray opens nothing by itself: she chooses which one to read and sign. */
+    async function openFirst(fixture: ReturnType<typeof create>) {
+      await fixture.whenStable();
+      fixture.componentInstance.select(fixture.componentInstance.pending()[0]);
+      await fixture.whenStable();
+    }
+
     const session = { session_id: 's', expires_at: null, signing_mode: 'real', document: { number: 392, year: 2026, code: 'UNADQTC/VPA-JFA' }, numeral: 396, folio: 403, firmaperu: { script_url: 'x', port: 1, param: 'p' } };
 
     it('tells anyone who is not the head that the tray is not theirs', async () => {
@@ -633,9 +640,33 @@ describe('Research project inscriptions', () => {
       expect(tray.pdfFile()).not.toBe(other);
     });
 
+    it('opens the document in a window that cannot be closed while she signs', async () => {
+      const fixture = create({ openSigning: () => answer(session) });
+      await fixture.whenStable();
+      const tray = fixture.componentInstance;
+      expect(tray.open()).toBeFalse();
+      expect(text(fixture)).toContain('Revisar y firmar');
+      expect(text(fixture)).not.toContain('Firmar con Firma Perú');
+
+      await openFirst(fixture);
+      expect(tray.open()).toBeTrue();
+      expect(text(fixture)).toContain('Firmar con Firma Perú');
+
+      tray.sign();
+      await fixture.whenStable();
+      tray.close();
+      expect(tray.locked()).toBeTrue();
+      expect(tray.open()).toBeTrue();
+
+      tray.phase.set('idle');
+      tray.close();
+      expect(tray.open()).toBeFalse();
+      expect(tray.pending().length).toBe(1);
+    });
+
     it('signs: shows the numbers, confirms with the server and ends with the signed document', async () => {
       const fixture = create({ openSigning: () => answer(session), completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403 })) });
-      await fixture.whenStable();
+      await openFirst(fixture);
       fixture.componentInstance.sign();
       await fixture.whenStable();
       expect(fixture.componentInstance.selected()?.numeral).toBe(396);
@@ -652,7 +683,7 @@ describe('Research project inscriptions', () => {
       const destination = { name: 'Ana Rojas', kind: 'person' as const };
       const fixture = create({ signingDestination: () => answer({ destination }), openSigning: () => answer(session),
         completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403, destination })) });
-      await fixture.whenStable();
+      await openFirst(fixture);
       expect(text(fixture)).toContain('Se anexará a la persona asignada');
       fixture.componentInstance.sign();
       await fixture.whenStable();
@@ -663,7 +694,7 @@ describe('Research project inscriptions', () => {
 
       TestBed.resetTestingModule();
       const without = create({ signingDestination: () => refusal('SGD', 503) });
-      await without.whenStable();
+      await openFirst(without);
       expect(text(without)).not.toContain('Se anexará a');
       expect(text(without)).toContain('Firmar con Firma Perú');
     });
@@ -671,7 +702,7 @@ describe('Research project inscriptions', () => {
     it('gives the numbers back when the head cancels, and keeps the document waiting', async () => {
       const cancel = jasmine.createSpy('cancelSigning').and.returnValue(answer(inscription()));
       const fixture = create({ openSigning: () => answer(session), cancelSigning: cancel });
-      await fixture.whenStable();
+      await openFirst(fixture);
       fixture.componentInstance.sign();
       await fixture.whenStable();
 
@@ -686,7 +717,7 @@ describe('Research project inscriptions', () => {
     it('asks for a real observation before returning and then moves on', async () => {
       const back = jasmine.createSpy('returnToOffice').and.returnValue(answer(inscription({ status: 'returned' })));
       const fixture = create({ returnToOffice: back });
-      await fixture.whenStable();
+      await openFirst(fixture);
       const screen = fixture.componentInstance;
       screen.openReturn();
       screen.returnReason.set('corto');
@@ -708,7 +739,7 @@ describe('Research project inscriptions', () => {
         completeSigning: () => refusal('El SGD no responde.', 503),
         pendingSignature: jasmine.createSpy('pending').and.returnValues(answer([inscription()]), answer([inscription({ status: 'pending_attachment', document: session.document, numeral: 396, folio: 403 })])),
       });
-      await fixture.whenStable();
+      await openFirst(fixture);
       fixture.componentInstance.sign();
       await fixture.whenStable();
       handlers.ok();
@@ -835,17 +866,18 @@ describe('Research project inscriptions', () => {
       expect(text(fixture)).toContain('No tienes inscripciones por firmar');
 
       screen.refresh();
-      expect(screen.selectedId()).toBe(7);
+      expect(screen.selectedId()).toBeNull();
+      screen.select(screen.pending()[0]);
       screen.refresh();
       expect(screen.selectedId()).toBe(7);
       screen.refresh();
       await fixture.whenStable();
-      expect(screen.selectedId()).toBe(8);
+      expect(screen.open()).toBeFalse();
       expect(text(fixture)).toContain('La inscripción de Brizayda Huaman Rodriguez ya no está en tu bandeja.');
 
       // Empty and then with a document again: the old message goes.
       screen.refresh();
-      expect(screen.gone()).toContain('Otra Persona');
+      expect(screen.gone()).toContain('Brizayda');
       screen.refresh();
       expect(screen.gone()).toBe('');
     });
