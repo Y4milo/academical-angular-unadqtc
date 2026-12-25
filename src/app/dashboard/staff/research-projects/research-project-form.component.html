@@ -60,7 +60,7 @@
                   </p-message>
                 }
                 @case ('signed') {
-                  <p-message severity="success" [icon]="'circle-check' | lucideClass">Firmada y adjunta al expediente {{ expedienteText() }} en el SGD.</p-message>
+                  <p-message severity="success" [icon]="'circle-check' | lucideClass">Firmada y adjunta al expediente {{ expedienteText() }} en el SGD.@if (inscription()?.destination; as holder) { Se anexó a {{ destinationLabel(holder) }}: {{ holder.name }}. }</p-message>
                 }
               }
               <dl class="rp__kv">
@@ -112,7 +112,7 @@
                 </div>
               </p-message>
             }
-            @if (started()) {
+            @if (found()) {
               <dl class="rp__kv" [class.rp__gap]="id() === null">
                 <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
                 <div><dt>Fecha</dt><dd>{{ expedienteDateText() || 'Sin fecha en el SGD' }}</dd></div>
@@ -129,11 +129,22 @@
                   </div>
                 }
               </dl>
+              @if (reception(); as where) {
+                <app-research-project-reception [reception]="where" [registered]="id() !== null" [checking]="rechecking()" [checkNote]="recheckNote()" (recheck)="recheck()" />
+              }
             } @else if (!existing() && !expError()) {
               <p class="rp__hint rp__gap">El SGD devuelve la fecha, quién lo presentó y sus archivos. Con el DNI de quien lo presentó se busca al estudiante en el Core.</p>
             }
           </p-card>
 
+          @if (found() && !started()) {
+            <p-card>
+              <ng-template #title>
+                <div class="rp__card-head"><h2><span class="rp__num">2</span>Estudiante</h2><app-status-tag value="Pendiente" severity="secondary" /></div>
+              </ng-template>
+              <p class="rp__hint">Se abre cuando el expediente esté recibido.</p>
+            </p-card>
+          }
           @if (started()) {
             <!-- 2. Student -->
             <p-card>
@@ -247,12 +258,8 @@
                     </p-autocomplete>
                   </app-form-field>
                 </div>
-                <app-form-field label="N.° de informe" for="rp-report-number" [required]="true" [error]="required(reportNumber(), 'Escribe el número del informe.')">
-                  <input pInputText id="rp-report-number" class="w-full" [ngModel]="reportNumber()" (ngModelChange)="reportNumber.set($event)" maxlength="20" placeholder="Ej. 31" />
-                </app-form-field>
-                <app-form-field label="Sigla del informe" for="rp-report-acronym" hint="Lo que sigue al número, tal como está en el informe.">
-                  <input pInputText id="rp-report-acronym" class="w-full" [ngModel]="reportAcronym()" (ngModelChange)="reportAcronym.set($event)" maxlength="60" placeholder="Ej. 2026-UNADQTC-MLH" />
-                </app-form-field>
+                <app-research-project-report class="rp__grid-wide" [documentNumber]="reportTeacher()?.document_number ?? null" [year]="reportYear()" [fresh]="reportPicked()"
+                                             [(number)]="reportNumber" [(acronym)]="reportAcronym" [numberError]="required(reportNumber(), 'Escribe el número del informe.')" />
               </div>
             </p-card>
 

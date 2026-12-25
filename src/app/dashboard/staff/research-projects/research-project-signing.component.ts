@@ -19,8 +19,8 @@ import { liveRefresh } from '../../../core/realtime/live-refresh';
 import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
-import { ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
-import { apiMessage, documentLabel, expedienteLabel } from './research-project-status';
+import { ExpedienteHolder, ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
+import { apiMessage, destinationLabel, documentLabel, expedienteLabel } from './research-project-status';
 
 type Phase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
 
@@ -68,6 +68,9 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   readonly gone = signal('');
   readonly result = signal<ResearchInscription | null>(null);
   readonly attaching = signal(false);
+  /** Who will get the signed document of the selected inscription; null when the SGD does not say. */
+  readonly destination = signal<ExpedienteHolder | null>(null);
+  readonly destinationLabel = destinationLabel;
 
   readonly pdfLoading = signal(false);
   readonly pdfError = signal(false);
@@ -105,6 +108,14 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.working() || !this.refreshLater) return;
       untracked(() => this.refresh());
+    });
+    effect(onCleanup => {
+      const id = this.selectedId();
+      this.destination.set(null);
+      if (id === null) return;
+      // Only to inform: signing goes on without it.
+      const request = this.service.signingDestination(id).subscribe({ next: response => this.destination.set(response.payload.data.destination), error: () => undefined });
+      onCleanup(() => request.unsubscribe());
     });
   }
 

@@ -1,0 +1,59 @@
+<div class="report">
+  <div class="report__fields">
+    <app-form-field label="N.° de informe" for="rp-report-number" [required]="true" [error]="numberError()">
+      <input pInputText id="rp-report-number" class="w-full" [ngModel]="number()" (ngModelChange)="number.set($event)" maxlength="20" placeholder="Ej. 31" />
+    </app-form-field>
+    <app-form-field label="Sigla del informe" for="rp-report-acronym" [hint]="hint()">
+      <input pInputText id="rp-report-acronym" class="w-full" [ngModel]="acronym()" (ngModelChange)="acronym.set($event)" maxlength="60" placeholder="Ej. 2026-UNADQTC-MLH" autocomplete="off" />
+      @if (automatic()) {
+        <span class="report__state">
+          @if (acronym().trim()) {
+            <app-status-tag [value]="isAutomatic() ? 'Automática' : 'Corregida'" [severity]="isAutomatic() ? 'success' : 'secondary'" />
+          }
+          @if (!isAutomatic()) {
+            <p-button [label]="acronym().trim() ? 'Volver a la automática' : 'Usar la automática'" severity="secondary" [outlined]="true" size="small" (onClick)="useAutomatic()" />
+          }
+        </span>
+      }
+    </app-form-field>
+  </div>
+
+  @if (parts()?.initials) {
+    <div class="report__office">
+      <label class="report__switch" for="rp-report-office">
+        <p-toggleswitch inputId="rp-report-office" [ngModel]="withOffice()" (ngModelChange)="toggleOffice($event)" />
+        <span>Agregar la oficina a la sigla</span>
+      </label>
+      @if (withOffice()) {
+        <div class="report__offices" role="radiogroup" aria-label="Oficina del informe">
+          @for (item of parts()!.offices; track item.code) {
+            <label class="report__option" [class.report__option--on]="!other() && office()?.code === item.code" [for]="'rp-office-' + item.code">
+              <p-radiobutton name="rp-office" [inputId]="'rp-office-' + item.code" [value]="item.code" [ngModel]="other() ? 'other' : office()?.code" (ngModelChange)="pick(item)" />
+              <span class="report__text"><strong>{{ item.name }}</strong><span class="report__muted">{{ item.kind === 'own' ? 'Su oficina' : 'Encargo vigente' }} · {{ item.acronym }}</span></span>
+            </label>
+          }
+          @if (parts()!.other_offices.length) {
+            <label class="report__option" [class.report__option--on]="other()" for="rp-office-other">
+              <p-radiobutton name="rp-office" inputId="rp-office-other" value="other" [ngModel]="other() ? 'other' : office()?.code" (ngModelChange)="pickOther(null)" />
+              <span class="report__text"><strong>Otra oficina</strong><span class="report__muted">Búscala en la lista</span></span>
+            </label>
+          }
+        </div>
+        @if (other()) {
+          <app-form-field label="Oficina" for="rp-office-list">
+            <p-select inputId="rp-office-list" [options]="parts()!.other_offices" optionLabel="name" placeholder="Elige la oficina" [filter]="true" filterBy="name,acronym" filterPlaceholder="Nombre o sigla" emptyFilterMessage="No hay una oficina con ese nombre."
+                      [ngModel]="office()" (ngModelChange)="pickOther($event)" appendTo="body" styleClass="w-full">
+              <ng-template #item let-option>
+                <span class="report__text"><strong>{{ option.name }}</strong><span class="report__muted">{{ option.acronym }}</span></span>
+              </ng-template>
+            </p-select>
+          </app-form-field>
+        }
+      } @else {
+        <span class="report__muted">Actívalo solo si el informe la lleva.</span>
+      }
+    </div>
+  }
+
+  <p class="report__result" aria-live="polite"><span class="report__muted">En el documento saldrá</span><strong>{{ result() }}</strong></p>
+</div>
