@@ -1,4 +1,4 @@
-import { InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
+import { ExpedienteHolder, InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -32,6 +32,18 @@ export function longDate(value: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
 
   return match ? `${Number(match[3])} de ${MONTHS[Number(match[2]) - 1]} del ${match[1]}` : '';
+}
+
+/** «14/12/2026, 15:40» from the SGD's `YYYY-MM-DD HH:MM:SS`, cut from the text so it never moves with the time zone. */
+export function momentText(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(value ?? '');
+
+  return match ? `${match[3]}/${match[2]}/${match[1]}, ${match[4]}` : '';
+}
+
+/** Whether the signed document goes to an office or to a person: «la oficina», «la persona asignada». */
+export function destinationLabel(holder: ExpedienteHolder): string {
+  return holder.kind === 'person' ? 'la persona asignada' : 'la oficina';
 }
 
 /** What an API answer says went wrong, in its own words when it has them. */

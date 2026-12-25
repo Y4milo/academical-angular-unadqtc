@@ -27,7 +27,7 @@
     <!-- Result of the signature -->
     @if (done.status === 'signed') {
       <p-message severity="success" [icon]="'circle-check' | lucideClass">
-        Firmaste la inscripción N.° {{ documentOf(done) }}. El PDF firmado ya está en el expediente {{ expediente(done) }} del SGD; no se derivó a ninguna oficina.
+        Firmaste la inscripción N.° {{ documentOf(done) }}. El PDF firmado ya está en el expediente {{ expediente(done) }} del SGD, que sigue donde estaba.
       </p-message>
     } @else {
       <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
@@ -53,6 +53,9 @@
             <div><dt>Numeral</dt><dd>{{ done.numeral }}</dd></div>
             <div><dt>Folio</dt><dd>{{ done.folio }}</dd></div>
             <div><dt>Estudiante</dt><dd>{{ done.student?.name }}</dd></div>
+            @if (done.destination; as holder) {
+              <div class="sg__kv-wide"><dt>Se anexó a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
+            }
             @if (done.signed_by?.verification_code) {
               <div><dt>Código de verificación</dt><dd>{{ done.signed_by?.verification_code }}</dd></div>
             }
@@ -111,6 +114,9 @@
                   <div class="sg__kv-wide"><dt>Proyecto</dt><dd>{{ row.project_title }}</dd></div>
                   <div><dt>Documento</dt><dd>{{ documentOf(row) || 'Al firmar' }}</dd></div>
                   <div><dt>Numeral y folio</dt><dd>{{ row.numeral ? row.numeral + ' · ' + row.folio : 'Al firmar' }}</dd></div>
+                  @if (destination(); as holder) {
+                    <div class="sg__kv-wide"><dt>Se anexará a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
+                  }
                 </dl>
 
                 @if (row.status === 'pending_attachment') {

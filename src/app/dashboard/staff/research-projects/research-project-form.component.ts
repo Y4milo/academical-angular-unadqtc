@@ -28,10 +28,11 @@ import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
 import {
-  Expediente, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
+  Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
+import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { INSCRIPTION_STATUS, apiMessage, documentLabel, expedienteLabel, longDate } from './research-project-status';
+import { INSCRIPTION_STATUS, apiMessage, destinationLabel, documentLabel, expedienteLabel, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
 
@@ -44,7 +45,7 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
     InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
-    LiveStatusComponent, ResearchProjectReportComponent,
+    LiveStatusComponent, ResearchProjectReceptionComponent, ResearchProjectReportComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -62,6 +63,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
   readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
   readonly statuses = INSCRIPTION_STATUS;
+  readonly destinationLabel = destinationLabel;
 
   readonly id = signal<number | null>(null);
   readonly loading = signal(false);
@@ -76,6 +78,9 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly expError = signal('');
   readonly expediente = signal<Expediente | null>(null);
   readonly existing = signal<ResearchInscription | null>(null);
+  readonly reception = signal<ExpedienteReception | null>(null);
+  readonly rechecking = signal(false);
+  readonly recheckNote = signal('');
 
   // 2. Student
   readonly candidates = signal<ResearchStudent[]>([]);
@@ -141,7 +146,9 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
     return status === undefined || status === 'draft' || status === 'returned';
   });
-  readonly started = computed(() => this.expediente() !== null || this.inscription() !== null);
+  readonly found = computed(() => this.expediente() !== null || this.inscription() !== null);
+  /** A new inscription goes on only when the headship, or the person it assigned it to, received the expediente. */
+  readonly started = computed(() => this.inscription() !== null || (this.expediente() !== null && (this.reception()?.state ?? 'received') === 'received'));
   readonly status = computed(() => INSCRIPTION_STATUS[this.inscription()?.status ?? 'draft']);
   readonly expedienteText = computed(() => {
     const saved = this.inscription()?.expediente ?? this.expediente();
@@ -284,25 +291,38 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.expError.set('');
     this.existing.set(null);
     this.expediente.set(null);
+    this.reception.set(null);
+    this.recheckNote.set('');
     this.student.set(null);
     this.service.expediente(year, number).subscribe({
       next: response => {
         this.searching.set(false);
-        const data = response.payload.data;
-        if (data.inscription) {
-          this.existing.set(data.inscription);
-
-          return;
-        }
-        this.expediente.set(data.expediente);
-        this.offerStudents(data.students, data.students_searched_by, data.core_unavailable);
-        this.projectFile.set(data.expediente.project_file?.name ?? null);
-        this.pages.set(data.expediente.project_file?.pages ?? null);
-        if (data.students.length === 1) this.chooseStudent(data.students[0]);
+        this.showLookup(response.payload.data);
       },
       error: error => {
         this.searching.set(false);
         this.expError.set(apiMessage(error, 'No se pudo consultar el SGD. Intenta de nuevo en unos minutos.'));
+      },
+    });
+  }
+
+  /** Asks the SGD again whether it was received, without losing what is on screen. */
+  recheck(): void {
+    const shown = this.expediente();
+    if (!shown || this.rechecking()) return;
+    this.rechecking.set(true);
+    this.recheckNote.set('');
+    this.service.expediente(shown.year, shown.number).subscribe({
+      next: response => {
+        this.rechecking.set(false);
+        // Another expediente was searched while the answer travelled.
+        if (this.expediente() !== shown) return;
+        this.showLookup(response.payload.data);
+        if (!this.started() && !this.existing()) this.recheckNote.set('Comprobado ahora: sigue igual.');
+      },
+      error: error => {
+        this.rechecking.set(false);
+        this.recheckNote.set(apiMessage(error, 'No se pudo consultar el SGD. Intenta de nuevo en unos minutos.'));
       },
     });
   }
@@ -584,10 +604,27 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.service.expediente(saved.year, saved.number).subscribe({
       next: response => {
         this.expediente.set(response.payload.data.expediente);
+        this.reception.set(response.payload.data.reception);
         this.offerStudents(response.payload.data.students, response.payload.data.students_searched_by, response.payload.data.core_unavailable);
       },
       error: () => undefined,
     });
+  }
+
+  private showLookup(data: ExpedienteLookup): void {
+    if (data.inscription) {
+      this.expediente.set(null);
+      this.reception.set(null);
+      this.existing.set(data.inscription);
+
+      return;
+    }
+    this.expediente.set(data.expediente);
+    this.reception.set(data.reception);
+    this.offerStudents(data.students, data.students_searched_by, data.core_unavailable);
+    this.projectFile.set(data.expediente.project_file?.name ?? null);
+    this.pages.set(data.expediente.project_file?.pages ?? null);
+    if (data.students.length === 1) this.chooseStudent(data.students[0]);
   }
 
   private offerStudents(students: ResearchStudent[], by: 'document' | 'name' | null, coreUnavailable: boolean): void {

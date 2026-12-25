@@ -72,6 +72,28 @@ export interface Expediente {
   project_file: { name: string; pages: number | null } | null;
 }
 
+/** Who holds the expediente: an office, or the person the headship assigned it to. */
+export interface ExpedienteHolder {
+  name: string;
+  kind: 'office' | 'person';
+}
+
+export interface ExpedienteStep extends ExpedienteHolder {
+  received: boolean;
+  /** When it was received or, still waiting, when it was sent. */
+  date: string | null;
+}
+
+/** Whether the headship, or the person it assigned it to, received the expediente in the SGD. */
+export interface ExpedienteReception {
+  state: 'received' | 'pending' | 'elsewhere' | 'not_arrived';
+  route: ExpedienteStep[];
+  /** Who gets the signed document. */
+  destination: ExpedienteHolder;
+  /** Why it goes there or, not received, what is missing to register it. */
+  message: string;
+}
+
 export interface ResearchInscription {
   id: number;
   status: InscriptionStatus;
@@ -91,6 +113,8 @@ export interface ResearchInscription {
   numeral: number | null;
   folio: number | null;
   signed_by: { name?: string; title?: string; verification_code?: string | null } | null;
+  /** Who got the signed document in the SGD. */
+  destination?: ExpedienteHolder | null;
   signing_prepared: boolean;
   sent_at: string | null;
   signed_at: string | null;
@@ -99,6 +123,8 @@ export interface ResearchInscription {
 
 export interface ExpedienteLookup {
   expediente: Expediente;
+  /** Null while the SGD does not say it: then nothing is held back. */
+  reception: ExpedienteReception | null;
   students: ResearchStudent[];
   students_searched_by: 'document' | 'name' | null;
   core_unavailable: boolean;
@@ -264,6 +290,11 @@ export class ResearchProjectsService {
 
   signingPdf(id: number): Observable<Blob> {
     return this.http.get(`${this.tray}/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  /** The office or person that will get the signed document. */
+  signingDestination(id: number): Observable<ApiData<{ destination: ExpedienteHolder | null }>> {
+    return this.http.get<ApiData<{ destination: ExpedienteHolder | null }>>(`${this.tray}/${id}/destination`);
   }
 
   openSigning(id: number): Observable<ApiData<ResearchSigningSession>> {

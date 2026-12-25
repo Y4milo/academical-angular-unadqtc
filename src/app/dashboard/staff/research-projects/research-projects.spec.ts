@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
 import { LoginService } from '../../../services/login.service';
-import { ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectFormComponent } from './research-project-form.component';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
@@ -31,7 +31,18 @@ function inscription(more: Partial<ResearchInscription> = {}): ResearchInscripti
 }
 
 const heads = [{ headship: 'arte', label: 'Jefatura de Arte', head: { person_id: 77, name: 'Maria Bravo', title: 'Jefa de la Facultad de Arte', condition: 'titular' }, core_unavailable: false }];
-const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 } }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null };
+const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 } }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null, reception: null };
+
+const step = (name: string, kind: 'office' | 'person' = 'office', received = true) => ({ name, kind, received, date: '2026-12-14 09:30:00' });
+const office = { name: 'Jefatura de Arte', kind: 'office' as const };
+const received: ExpedienteReception = {
+  state: 'received', route: [step('Mesa de Partes'), step('Jefatura de Arte'), step('Ana Rojas', 'person')], destination: { name: 'Ana Rojas', kind: 'person' },
+  message: 'La Jefatura de Arte le asignó el expediente y ya lo recibió.',
+};
+const pending: ExpedienteReception = {
+  state: 'pending', route: [step('Mesa de Partes'), step('Jefatura de Arte'), step('Ana Rojas', 'person', false)], destination: office,
+  message: 'No se puede registrar todavía: falta que la persona asignada, Ana Rojas, lo reciba en «Mis asignaciones» del SGD.',
+};
 
 const numbering = (more: Partial<ResearchNumbering['books'][0]> = {}): ResearchNumbering => ({
   year: 2026,
@@ -313,6 +324,66 @@ describe('Research project inscriptions', () => {
       expect(text(fixture)).toContain('Maria Bravo');
     });
 
+    it('says who gets the signed document once the expediente was received', async () => {
+      const fixture = create({ expediente: () => answer({ ...lookup, reception: received }) });
+      fixture.componentInstance.expNumber.set(6350);
+      fixture.componentInstance.searchExpediente();
+      await fixture.whenStable();
+
+      expect(text(fixture)).toContain('El documento firmado se anexará a la persona asignada');
+      expect(text(fixture)).toContain('Recibido el 14/12/2026, 09:30');
+      expect(fixture.componentInstance.started()).toBeTrue();
+
+      fixture.componentInstance.reception.set({ ...received, route: received.route.slice(0, 2), destination: office, message: 'No hay persona asignada y la oficina ya lo recibió.' });
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('El documento firmado se anexará a la oficina');
+    });
+
+    it('does not open the rest nor save until it is received, and checks again', async () => {
+      let now: ExpedienteReception = pending;
+      const created = jasmine.createSpy('create').and.returnValue(answer(inscription({ status: 'draft' })));
+      const fixture = create({ expediente: () => answer({ ...lookup, reception: now }), create: created });
+      const screen = fixture.componentInstance;
+      screen.expNumber.set(6350);
+      screen.searchExpediente();
+      await fixture.whenStable();
+
+      expect(text(fixture)).toContain('falta que la persona asignada, Ana Rojas, lo reciba');
+      expect(text(fixture)).toContain('Asignado el 14/12/2026, 09:30 · Falta recibir');
+      expect(text(fixture)).toContain('Se abre cuando el expediente esté recibido');
+      expect(text(fixture)).not.toContain('se anexará');
+      screen.save();
+      expect(created).not.toHaveBeenCalled();
+
+      screen.recheck();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Comprobado ahora: sigue igual.');
+
+      now = received;
+      screen.recheck();
+      await fixture.whenStable();
+      expect(screen.started()).toBeTrue();
+      expect(text(fixture)).not.toContain('Falta recibir');
+      screen.save();
+      expect(created).toHaveBeenCalledTimes(1);
+    });
+
+    it('folds the middle steps of a long route and keeps the last two in sight', async () => {
+      const long = { ...received, route: [step('Mesa de Partes'), step('Decanato'), step('Vicepresidencia'), step('Jefatura de Arte'), step('Ana Rojas', 'person')] };
+      const fixture = create({ expediente: () => answer({ ...lookup, reception: long }) });
+      fixture.componentInstance.expNumber.set(6350);
+      fixture.componentInstance.searchExpediente();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Jefatura de Arte');
+      expect(text(fixture)).not.toContain('Vicepresidencia');
+
+      const more = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(button => button.textContent?.includes('Ver 2 pasos intermedios'));
+      more!.click();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Vicepresidencia');
+      expect(text(fixture)).toContain('Ocultar pasos intermedios');
+    });
+
     it('sends to the OTI when Core has no academic data of the student or the career has no headship', async () => {
       const without = { ...student, faculty: null, career: null, career_code: null, headship: null, professional_title: null };
       const fixture = create({ expediente: () => answer(lookup) });
@@ -441,6 +512,7 @@ describe('Research project inscriptions', () => {
             signingAccess: () => answer({ can_sign: canSign, headships: canSign ? ['arte'] : [], core_unavailable: false }),
             pendingSignature: () => answer([inscription()]),
             signingPdf: () => of(new Blob(['%PDF-'])),
+            signingDestination: () => answer({ destination: null }),
             ...service,
           } },
         ],
@@ -474,6 +546,26 @@ describe('Research project inscriptions', () => {
       expect(fixture.componentInstance.phase()).toBe('done');
       expect(text(fixture)).toContain('Firmaste la inscripción N.° 392-2026-UNADQTC/VPA-JFA');
       expect(fixture.componentInstance.pending().length).toBe(0);
+    });
+
+    it('says before and after signing who gets the document, and signs even when the SGD does not say', async () => {
+      const destination = { name: 'Ana Rojas', kind: 'person' as const };
+      const fixture = create({ signingDestination: () => answer({ destination }), openSigning: () => answer(session),
+        completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403, destination })) });
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Se anexará a la persona asignada');
+      fixture.componentInstance.sign();
+      await fixture.whenStable();
+      handlers.ok();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Se anexó a la persona asignada');
+      expect(text(fixture)).toContain('Ana Rojas');
+
+      TestBed.resetTestingModule();
+      const without = create({ signingDestination: () => refusal('SGD', 503) });
+      await without.whenStable();
+      expect(text(without)).not.toContain('Se anexará a');
+      expect(text(without)).toContain('Firmar con Firma Perú');
     });
 
     it('gives the numbers back when the head cancels, and keeps the document waiting', async () => {
@@ -536,7 +628,7 @@ describe('Research project inscriptions', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
         { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: () => undefined } },
         { provide: ResearchProjectsService, useValue: {
-          heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), expediente: () => answer(lookup), numbering: () => answer(numbering()),
+          heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), signingDestination: () => answer({ destination: null }), expediente: () => answer(lookup), numbering: () => answer(numbering()),
           signingAccess: () => answer({ can_sign: true, headships: ['arte'], core_unavailable: false }), ...service,
         } },
       ] });

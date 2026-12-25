@@ -1,0 +1,46 @@
+<strong class="rc__title">Recepción en el SGD</strong>
+<ol class="rc__route">
+  @for (step of first(); track $index) {
+    <ng-container [ngTemplateOutlet]="stepRow" [ngTemplateOutletContext]="{ $implicit: step }" />
+  }
+  @if (folds()) {
+    <li class="rc__step rc__step--more">
+      <span class="rc__dot" aria-hidden="true">{{ open() ? '–' : '+' }}</span>
+      <p-button [label]="open() ? 'Ocultar pasos intermedios' : 'Ver ' + hidden() + ' pasos intermedios'" severity="secondary" [text]="true" size="small"
+                [attr.aria-expanded]="open()" (onClick)="open.set(!open())" />
+    </li>
+    @for (step of middle(); track $index) {
+      <ng-container [ngTemplateOutlet]="stepRow" [ngTemplateOutletContext]="{ $implicit: step }" />
+    }
+    @for (step of last(); track $index) {
+      <ng-container [ngTemplateOutlet]="stepRow" [ngTemplateOutletContext]="{ $implicit: step }" />
+    }
+  }
+</ol>
+
+@if (received() || registered()) {
+  <p-message severity="success" [icon]="'paperclip' | lucideClass" role="status">
+    <div class="rc__text">
+      <span>El documento firmado se anexará a {{ destination() }}</span>
+      <strong>{{ reception().destination.name }}</strong>
+      @if (received()) { <span>{{ reception().message }}</span> }
+    </div>
+  </p-message>
+} @else {
+  <p-message severity="warn" [icon]="'clock' | lucideClass" role="status">
+    <div class="rc__pending">
+      <span class="rc__text">{{ reception().message }}@if (checkNote()) { <small>{{ checkNote() }}</small> }</span>
+      <p-button label="Comprobar de nuevo" severity="secondary" [outlined]="true" size="small" [loading]="checking()" (onClick)="recheck.emit()" />
+    </div>
+  </p-message>
+}
+
+<ng-template #stepRow let-step>
+  <li class="rc__step" [class.rc__step--wait]="!step.received">
+    <span class="rc__dot" aria-hidden="true">{{ step.received ? '✓' : '!' }}</span>
+    <div class="rc__who">
+      <span><strong>{{ step.name }}</strong><span class="rc__muted">{{ step.kind === 'person' ? 'Persona asignada' : 'Oficina' }}</span></span>
+      <span class="rc__muted">{{ when(step) }}</span>
+    </div>
+  </li>
+</ng-template>
