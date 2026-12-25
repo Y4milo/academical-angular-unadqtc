@@ -9,20 +9,25 @@ import { AppLucideIconComponent } from '../lucide-icon/lucide-icon.component';
 import { DragScrollDirective } from './drag-scroll.directive';
 import { FileProblem, problemOfBytes, problemOfError } from './file-problem';
 import { OpenPdf, PdfLoaderService } from './pdf-loader.service';
+import { WheelZoomDirective } from './wheel-zoom.directive';
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.25;
 const MARGIN = 24;
+/** Several notches of the wheel in a row draw the pages once, at the last size. */
+const REDRAW_WAIT = 120;
 
 interface PageBox { n: number; width: number; height: number }
+/** A point of a page (parts of its width and height) and where it is in the window. */
+interface Anchor { n: number; left: number; top: number; x: number; y: number }
 
 /**
  * PDF viewer, the same one the SGD has (its `app-visor-pdf`): PDF.js draws every page on a canvas in one continuous
  * scroll, so it looks the same in every browser and in light and dark. A page whose text reads sideways (a scan saved
  * the wrong way) is turned upright by itself.
  *
- * With the mouse the pages are also moved by dragging them (the hand).
+ * With the mouse the pages are also moved by dragging them (the hand), and Ctrl + wheel changes their size.
  *
  * `tools`: `all` for a file somebody uploaded; `basic` for a document this system draws, which comes upright and is not
  * final: only zoom and, when it has more than one page, the page arrows. With `basic` a new `data` is a newer version of
@@ -33,7 +38,7 @@ interface PageBox { n: number; width: number; height: number }
 @Component({
   selector: 'app-pdf-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, SkeletonModule, TooltipModule, AppLucideIconComponent, DragScrollDirective],
+  imports: [ButtonModule, SkeletonModule, TooltipModule, AppLucideIconComponent, DragScrollDirective, WheelZoomDirective],
   templateUrl: './pdf-viewer.component.html',
   styleUrl: './pdf-viewer.component.css',
 })
@@ -66,6 +71,8 @@ export class PdfViewerComponent {
   /** Grows with every layout; a page drawn for an older one is dropped. */
   private drawing = 0;
   private turn = 0;
+  /** The point that a change of size leaves where it was. */
+  private anchor: Anchor | null = null;
   private readonly upright = new Map<number, number>();
   private watcher: IntersectionObserver | null = null;
   private resizer: ResizeObserver | null = null;
@@ -80,7 +87,7 @@ export class PdfViewerComponent {
     // The boxes exist in the page only after Angular draws them; their canvases are queued then.
     effect(() => {
       this.boxes();
-      if (this.area()) queueMicrotask(() => this.watch());
+      if (this.area()) queueMicrotask(() => { this.placeAnchor(); this.watch(); });
     });
     inject(DestroyRef).onDestroy(() => {
       this.file++;
@@ -95,10 +102,13 @@ export class PdfViewerComponent {
     if (area && box) area.scrollTo({ top: box.offsetTop - MARGIN / 2 });
   }
 
-  /** 0 goes back to the width of the panel. */
-  changeZoom(step: number): void {
-    this.zoom.set(step === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, this.zoom() + step * ZOOM_STEP)));
-    void this.layout(true);
+  /** 0 goes back to the width of the panel. What is under `at` (the mouse, or the middle of the view) stays there. */
+  changeZoom(step: number, at?: { x: number; y: number }): void {
+    const zoom = step === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, this.zoom() + step * ZOOM_STEP));
+    if (zoom === this.zoom() || this.state() !== 'ready') return;
+    this.anchor = this.anchorAt(at);
+    this.zoom.set(zoom);
+    void this.layout(false);
   }
 
   rotate(): void {
@@ -220,6 +230,29 @@ export class PdfViewerComponent {
     if (keepPlace && page > 1) setTimeout(() => this.goTo(page));
   }
 
+  private anchorAt(at?: { x: number; y: number }): Anchor | null {
+    const area = this.area()?.nativeElement;
+    if (!area) return null;
+    const view = area.getBoundingClientRect();
+    const { x, y } = at ?? { x: view.left + area.clientWidth / 2, y: view.top + area.clientHeight / 2 };
+    const boxes = Array.from(area.querySelectorAll<HTMLElement>('[data-page]'));
+    const box = boxes.find(item => item.getBoundingClientRect().bottom > y) ?? boxes[boxes.length - 1];
+    if (!box) return null;
+    const rect = box.getBoundingClientRect();
+
+    return { n: Number(box.dataset['page']), left: (x - rect.left) / rect.width, top: (y - rect.top) / rect.height, x, y };
+  }
+
+  private placeAnchor(): void {
+    const area = this.area()?.nativeElement;
+    const anchor = this.anchor;
+    this.anchor = null;
+    const rect = anchor && area?.querySelector(`[data-page="${anchor.n}"]`)?.getBoundingClientRect();
+    if (!area || !anchor || !rect) return;
+    area.scrollLeft += rect.left + anchor.left * rect.width - anchor.x;
+    area.scrollTop += rect.top + anchor.top * rect.height - anchor.y;
+  }
+
   private pageWidth(area: HTMLElement): number {
     return Math.max(120, (area.clientWidth - MARGIN) * this.zoom());
   }
@@ -246,6 +279,8 @@ export class PdfViewerComponent {
 
   private async draw(document: PDFDocumentProxy, box: HTMLElement, drawing: number): Promise<void> {
     try {
+      if (box.firstElementChild) await new Promise(resolve => setTimeout(resolve, REDRAW_WAIT));
+      if (drawing !== this.drawing) return;
       const n = Number(box.dataset['page']);
       const page = await document.getPage(n);
       await this.straighten(page, n);
