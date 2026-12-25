@@ -171,6 +171,14 @@ export interface SigningAccess {
   core_unavailable: boolean;
 }
 
+/** The numbers a document will take if it is signed now. Nobody has them reserved yet. */
+export interface NextNumbers {
+  document: { number: number; year: number; code: string };
+  numeral: number;
+  folio: number;
+  date: string;
+}
+
 export interface ResearchSigningSession {
   session_id: string;
   expires_at: string | null;
@@ -313,8 +321,16 @@ export class ResearchProjectsService {
     return this.http.get<ApiData<{ destination: ExpedienteHolder | null }>>(`${this.tray}/${id}/destination`);
   }
 
-  openSigning(id: number): Observable<ApiData<ResearchSigningSession>> {
-    return this.http.post<ApiData<ResearchSigningSession>>(`${this.tray}/${id}/open`, {});
+  /** Null when they are already reserved or the SGD does not say. */
+  signingNumbers(id: number): Observable<ApiData<{ numbers: NextNumbers | null }>> {
+    return this.http.get<ApiData<{ numbers: NextNumbers | null }>>(`${this.tray}/${id}/numbers`);
+  }
+
+  /** `seen`: the numbers she read; the server refuses to sign with others. */
+  openSigning(id: number, seen: NextNumbers | null): Observable<ApiData<ResearchSigningSession>> {
+    const body = seen ? { seen: { number: seen.document.number, numeral: seen.numeral, folio: seen.folio, date: seen.date } } : {};
+
+    return this.http.post<ApiData<ResearchSigningSession>>(`${this.tray}/${id}/open`, body);
   }
 
   cancelSigning(id: number): Observable<ApiData<ResearchInscription>> {

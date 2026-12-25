@@ -107,7 +107,7 @@
                   <div><dt>Código de verificación</dt><dd>{{ done.signed_by?.verification_code }}</dd></div>
                 }
               </dl>
-              <p-button [label]="pending().length > 0 ? 'Siguiente por firmar' : 'Volver a la bandeja'" styleClass="w-full" (onClick)="next()" />
+              <p-button [label]="pending().length > 0 ? 'Siguiente por firmar' : 'Volver a la bandeja'" styleClass="w-full" (onClick)="goOn()" />
             </div>
           </section>
         </div>
@@ -124,8 +124,8 @@
                 <div><dt>Jefatura</dt><dd>{{ row.headship_label }}</dd></div>
                 <div class="sg__kv-wide"><dt>Estudiante</dt><dd>{{ row.student?.name }}</dd></div>
                 <div class="sg__kv-wide"><dt>Proyecto</dt><dd>{{ row.project_title }}</dd></div>
-                <div><dt>Documento</dt><dd>{{ documentOf(row) || 'Al firmar' }}</dd></div>
-                <div><dt>Numeral y folio</dt><dd>{{ row.numeral ? row.numeral + ' · ' + row.folio : 'Al firmar' }}</dd></div>
+                <div><dt>Documento</dt><dd>{{ documentOf(row) || nextDocument() || 'Al firmar' }}</dd></div>
+                <div><dt>Numeral y folio</dt><dd>@if (row.numeral) { {{ row.numeral }} · {{ row.folio }} } @else if (next(); as numbers) { {{ numbers.numeral }} · {{ numbers.folio }} } @else { Al firmar }</dd></div>
                 @if (destination(); as holder) {
                   <div class="sg__kv-wide"><dt>Se anexará a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
                 }
@@ -153,7 +153,13 @@
                 @if (busy()) {
                   <div class="sg__progress" role="status"><p-progressspinner strokeWidth="5" [style]="{ width: '1.5rem', height: '1.5rem' }" /><span>{{ progress() }}</span></div>
                 } @else {
-                  <p class="sg__hint">Al firmar, el SGD asigna el número del documento, el numeral y el folio, y el documento lleva la fecha de hoy. Si cancelas, esos números vuelven al libro.</p>
+                  <p class="sg__hint">
+                    @if (next()) {
+                      Son los números que siguen en el libro y la fecha de hoy. Se reservan al firmar; si cancelas, vuelven al libro.
+                    } @else {
+                      Al firmar, el SGD asigna el número del documento, el numeral y el folio, y el documento lleva la fecha de hoy. Si cancelas, esos números vuelven al libro.
+                    }
+                  </p>
                 }
                 <p-button label="Firmar con Firma Perú" [icon]="'signature' | lucideClass" styleClass="w-full" [disabled]="busy()" (onClick)="sign()" />
                 <p-button label="Devolver con observación" severity="secondary" [outlined]="true" styleClass="w-full" [disabled]="busy()" (onClick)="openReturn()" />

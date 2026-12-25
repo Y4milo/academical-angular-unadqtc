@@ -17,8 +17,8 @@ import { liveRefresh } from '../../../core/realtime/live-refresh';
 import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
-import { ExpedienteHolder, ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
-import { apiMessage, destinationLabel, documentLabel, expedienteLabel } from './research-project-status';
+import { ExpedienteHolder, NextNumbers, ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
+import { apiMessage, apiReason, destinationLabel, documentLabel, expedienteLabel } from './research-project-status';
 
 type Phase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
 
@@ -68,6 +68,10 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   /** Who will get the signed document of the selected inscription; null when the SGD does not say. */
   readonly destination = signal<ExpedienteHolder | null>(null);
   readonly destinationLabel = destinationLabel;
+  /** The numbers the selected inscription would take if she signed now; null when reserved already or unknown. */
+  readonly next = signal<NextNumbers | null>(null);
+
+  readonly nextDocument = computed(() => documentLabel({ document: this.next()?.document ?? null }));
 
   readonly pdfLoading = signal(false);
   readonly pdfError = signal(false);
@@ -202,7 +206,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     this.notice.set('');
     this.unconfirmed.set(false);
 
-    this.service.openSigning(row.id).subscribe({
+    this.service.openSigning(row.id, this.next()).subscribe({
       next: response => {
         const session = response.payload.data;
         this.session.set(session);
@@ -216,6 +220,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
       error: error => {
         this.phase.set('idle');
         this.signError.set(apiMessage(error, 'No se pudo preparar la firma. Inténtalo de nuevo.'));
+        // Someone else moved the book, or the day changed: she reads the document again before signing it.
+        if (apiReason(error) === 'numbers_changed') this.loadPdf();
       },
     });
   }
@@ -276,7 +282,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   }
 
   /** After a signed document: on to the next one of the tray, or back to it when none is left. */
-  next(): void {
+  goOn(): void {
     this.leave();
     this.select(this.pending()[0] ?? null);
   }
@@ -461,6 +467,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     if (id === null) return;
     this.pdfLoading.set(true);
     this.pdfError.set(false);
+    this.loadNext(id);
     this.service.signingPdf(id).subscribe({
       next: blob => {
         // She chose another one while it travelled: that one brings its own PDF.
@@ -476,12 +483,27 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     });
   }
 
+  private loadNext(id: number): void {
+    this.next.set(null);
+    const row = this.selected();
+    if (this.result() || !row || row.status !== 'in_signature' || row.document) return;
+    // Without them the window says «Al firmar», as the document does.
+    this.service.signingNumbers(id).subscribe({
+      next: response => {
+        const now = this.selected();
+        if (now?.id === id && !now.document && !this.busy()) this.next.set(response.payload.data.numbers);
+      },
+      error: () => undefined,
+    });
+  }
+
   private shownId(): number | null {
     return this.result()?.id ?? this.selectedId();
   }
 
   private releasePdf(): void {
     this.pdfFile.set(null);
+    this.next.set(null);
   }
 
   private clearTimer(): void {
