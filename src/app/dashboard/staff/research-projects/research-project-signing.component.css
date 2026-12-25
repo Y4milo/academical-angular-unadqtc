@@ -44,7 +44,7 @@
 
 .sg__kv-wide { grid-column: 1 / -1; }
 
-.sg__kv dt { color: var(--p-text-muted-color); font-size: var(--text-label); font-weight: var(--weight-strong); text-transform: uppercase; }
+.sg__kv dt { color: var(--p-text-muted-color); font-size: var(--text-small); }
 
 .sg__kv dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 
