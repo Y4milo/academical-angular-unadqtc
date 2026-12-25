@@ -88,7 +88,10 @@ describe('Research project inscriptions', () => {
       const screen = fixture.componentInstance;
 
       return { fixture, screen, write: async (headship: string, numeral: string, folio: string) => {
-        for (const [field, value] of [['numeral', numeral], ['folio', folio]] as const) screen.write(screen.books().find(book => book.headship === headship)!, field, value);
+        // The same drawn book for both fields, as when the browser fills them at once.
+        const book = screen.books().find(item => item.headship === headship)!;
+        screen.write(book, 'numeral', numeral);
+        screen.write(book, 'folio', folio);
         await fixture.whenStable();
       } };
     }

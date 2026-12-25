@@ -90,8 +90,9 @@ export class ResearchProjectNumberingComponent {
     });
   }
 
-  write(book: BookView, field: Field, value: string): void {
-    this.drafts.update(drafts => ({ ...drafts, [book.headship]: { ...book.draft, [field]: value.trim() } }));
+  write(book: BookNumbering, field: Field, value: string): void {
+    // From the draft of now, not the one drawn: two fields may change before the screen is drawn again.
+    this.drafts.update(drafts => ({ ...drafts, [book.headship]: { ...(drafts[book.headship] ?? this.savedDraft(book)), [field]: value.trim() } }));
   }
 
   review(): void {
@@ -134,7 +135,7 @@ export class ResearchProjectNumberingComponent {
   }
 
   private view(book: BookNumbering): BookView {
-    const saved: Draft = { numeral: String(book.last?.numeral ?? ''), folio: String(book.last?.folio ?? '') };
+    const saved = this.savedDraft(book);
     const draft = this.drafts()[book.headship] ?? saved;
     const errors: Draft = { numeral: this.problem(book, 'numeral', draft.numeral), folio: this.problem(book, 'folio', draft.folio) };
 
@@ -145,6 +146,10 @@ export class ResearchProjectNumberingComponent {
       nextDocument: `N.° ${documentNumber(book.last_document + 1)}-${this.numbering()?.year}-${book.code}`,
       tag: book.signing ? { label: 'Firmándose', severity: 'info' } : book.last ? { label: 'Iniciado', severity: 'success' } : { label: 'Sin iniciar', severity: 'warn' },
     };
+  }
+
+  private savedDraft(book: BookNumbering): Draft {
+    return { numeral: String(book.last?.numeral ?? ''), folio: String(book.last?.folio ?? '') };
   }
 
   private problem(book: BookNumbering, field: Field, value: string): string {
