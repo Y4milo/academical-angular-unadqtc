@@ -262,7 +262,7 @@
                         <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
                       </ng-template>
                       <ng-template #empty>
-                        <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+                        <div class="rp__option"><strong>{{ staffEmpty().title }}</strong><span class="rp__muted">{{ staffEmpty().detail }}</span></div>
                       </ng-template>
                     </p-autocomplete>
                   </app-form-field>
@@ -286,7 +286,7 @@
                       <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
                     </ng-template>
                     <ng-template #empty>
-                      <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+                      <div class="rp__option"><strong>{{ staffEmpty().title }}</strong><span class="rp__muted">{{ staffEmpty().detail }}</span></div>
                     </ng-template>
                   </p-autocomplete>
                 </app-form-field>
@@ -298,7 +298,7 @@
                       <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
                     </ng-template>
                     <ng-template #empty>
-                      <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+                      <div class="rp__option"><strong>{{ staffEmpty().title }}</strong><span class="rp__muted">{{ staffEmpty().detail }}</span></div>
                     </ng-template>
                   </p-autocomplete>
                 </app-form-field>
