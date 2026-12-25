@@ -18,7 +18,7 @@ import { PageHeaderComponent } from '../../../core/components/page-header.compon
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchProjectsService } from '../../../services/research-projects.service';
-import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, expedienteLabel } from './research-project-status';
+import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel } from './research-project-status';
 
 /** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
 @Component({
@@ -108,7 +108,7 @@ export class ResearchProjectsBookComponent implements OnInit {
   }
 
   document(row: ResearchInscription): string {
-    return row.document ? `${row.document.number}-${row.document.year}` : '';
+    return row.document ? `${documentNumber(row.document.number)}-${row.document.year}` : '';
   }
 
   tag(row: ResearchInscription): { label: string; severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary' } {
