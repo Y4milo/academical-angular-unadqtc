@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TooltipModule } from 'primeng/tooltip';
 import { AppLucideIconComponent } from '../lucide-icon/lucide-icon.component';
+import { DragScrollDirective } from './drag-scroll.directive';
 import { FileProblem, problemOfBytes, problemOfError } from './file-problem';
 import { OpenPdf, PdfLoaderService } from './pdf-loader.service';
 
@@ -21,6 +22,8 @@ interface PageBox { n: number; width: number; height: number }
  * scroll, so it looks the same in every browser and in light and dark. A page whose text reads sideways (a scan saved
  * the wrong way) is turned upright by itself.
  *
+ * With the mouse the pages are also moved by dragging them (the hand).
+ *
  * `tools`: `all` for a file somebody uploaded; `basic` for a document this system draws, which comes upright and is not
  * final: only zoom and, when it has more than one page, the page arrows. With `basic` a new `data` is a newer version of
  * the same document: what is on screen stays until the new one is ready, at the same zoom and place.
@@ -30,7 +33,7 @@ interface PageBox { n: number; width: number; height: number }
 @Component({
   selector: 'app-pdf-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, SkeletonModule, TooltipModule, AppLucideIconComponent],
+  imports: [ButtonModule, SkeletonModule, TooltipModule, AppLucideIconComponent, DragScrollDirective],
   templateUrl: './pdf-viewer.component.html',
   styleUrl: './pdf-viewer.component.css',
 })

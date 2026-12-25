@@ -29,7 +29,7 @@
       </div>
     }
   </div>
-  <div #area class="pv__pages" tabindex="0" role="document" [attr.aria-label]="'Páginas de ' + name()" [attr.aria-busy]="state() === 'loading'" (scroll)="onScroll()">
+  <div #area appDragScroll class="pv__pages" tabindex="0" role="document" [attr.aria-label]="'Páginas de ' + name()" [attr.aria-busy]="state() === 'loading'" (scroll)="onScroll()">
     @for (box of boxes(); track box.n) {
       <div class="pv__page" [attr.data-page]="box.n" role="img" [attr.aria-label]="'Página ' + box.n" [style.width.px]="box.width" [style.height.px]="box.height"></div>
     }
