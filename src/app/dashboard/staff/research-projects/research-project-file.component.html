@@ -1,0 +1,17 @@
+@if (detail(); as why) {
+  <div class="fl__empty" role="status">
+    <span class="fl__icon" [class]="'fl__icon fl__icon--' + why.tone"><app-lucide-icon [name]="why.icon" [size]="24" /></span>
+    <strong>{{ why.title }}</strong>
+    <p>{{ why.text }}</p>
+    @if (why.download) {
+      <p-button label="Descargar" severity="secondary" [outlined]="true" size="small" [loading]="downloading()" (onClick)="download()">
+        <ng-template #icon><app-lucide-icon name="download" [size]="16" /></ng-template></p-button>
+    } @else if (problem() === 'unreachable') {
+      <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()" />
+    }
+  </div>
+} @else if (content(); as blob) {
+  <app-pdf-viewer [data]="blob" [name]="file().name" (failed)="problem.set($event)" />
+} @else {
+  <p-skeleton height="100%" aria-label="Abriendo el archivo" />
+}

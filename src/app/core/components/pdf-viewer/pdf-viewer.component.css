@@ -1,0 +1,65 @@
+/* The parent gives the height; the pages scroll inside. */
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--radius-md);
+  background: var(--p-content-hover-background);
+  container-type: inline-size;
+}
+
+.pv__native { grid-row: 1 / -1; width: 100%; height: 100%; border: 0; }
+
+.pv__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+}
+
+.pv__group { display: flex; align-items: center; }
+
+.pv__text {
+  min-width: 3.5rem;
+  color: var(--p-text-muted-color);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pv__pages {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: safe center;
+  gap: var(--space-3);
+  overflow: auto;
+  padding: var(--space-3) 0;
+}
+
+.pv__pages:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+
+/* Paper is white in light and dark. */
+.pv__page { flex: none; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+
+.pv__loading { position: absolute; inset: 0; }
+
+.pv__note {
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+  color: var(--p-text-muted-color);
+  font-size: var(--text-label);
+}
+
+@container (max-width: 24rem) {
+  .pv__text { min-width: 2.75rem; }
+}

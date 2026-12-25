@@ -1,0 +1,41 @@
+@if (state() === 'native') {
+  <iframe class="pv__native" [src]="nativeUrl()" [title]="'Vista previa de ' + name()"></iframe>
+} @else {
+  <div class="pv__bar" role="toolbar" aria-label="Herramientas del PDF">
+    @if (showPaging()) {
+      <div class="pv__group" role="group" aria-label="Páginas">
+        <p-button severity="secondary" [text]="true" size="small" ariaLabel="Página anterior" pTooltip="Página anterior" tooltipPosition="bottom" [disabled]="current() <= 1" (onClick)="goTo(current() - 1)">
+          <ng-template #icon><app-lucide-icon name="chevron-left" [size]="16" /></ng-template></p-button>
+        <span class="pv__text" aria-live="polite">{{ pages() ? current() : 0 }} de {{ pages() }}</span>
+        <p-button severity="secondary" [text]="true" size="small" ariaLabel="Página siguiente" pTooltip="Página siguiente" tooltipPosition="bottom" [disabled]="current() >= pages()" (onClick)="goTo(current() + 1)">
+          <ng-template #icon><app-lucide-icon name="chevron-right" [size]="16" /></ng-template></p-button>
+      </div>
+    }
+    <div class="pv__group" role="group" aria-label="Tamaño de la página">
+      <p-button severity="secondary" [text]="true" size="small" ariaLabel="Alejar" pTooltip="Alejar" tooltipPosition="bottom" [disabled]="state() !== 'ready' || zoom() <= zoomMin" (onClick)="changeZoom(-1)">
+        <ng-template #icon><app-lucide-icon name="zoom-out" [size]="16" /></ng-template></p-button>
+      <span class="pv__text">{{ percent() }} %</span>
+      <p-button severity="secondary" [text]="true" size="small" ariaLabel="Acercar" pTooltip="Acercar" tooltipPosition="bottom" [disabled]="state() !== 'ready' || zoom() >= zoomMax" (onClick)="changeZoom(1)">
+        <ng-template #icon><app-lucide-icon name="zoom-in" [size]="16" /></ng-template></p-button>
+      <p-button severity="secondary" [text]="true" size="small" ariaLabel="Ajustar al ancho" pTooltip="Ajustar al ancho" tooltipPosition="bottom" [disabled]="zoom() === 1" (onClick)="changeZoom(0)">
+        <ng-template #icon><app-lucide-icon name="maximize-2" [size]="16" /></ng-template></p-button>
+    </div>
+    @if (tools() === 'all') {
+      <div class="pv__group" role="group" aria-label="Girar e imprimir">
+        <p-button severity="secondary" [text]="true" size="small" ariaLabel="Girar las páginas" pTooltip="Girar a la derecha" tooltipPosition="bottom" [disabled]="state() !== 'ready'" (onClick)="rotate()">
+          <ng-template #icon><app-lucide-icon name="rotate-cw" [size]="16" /></ng-template></p-button>
+        <p-button severity="secondary" [text]="true" size="small" ariaLabel="Imprimir" pTooltip="Imprimir" tooltipPosition="bottom" [disabled]="state() !== 'ready'" (onClick)="print()">
+          <ng-template #icon><app-lucide-icon name="printer" [size]="16" /></ng-template></p-button>
+      </div>
+    }
+  </div>
+  <div #area class="pv__pages" tabindex="0" role="document" [attr.aria-label]="'Páginas de ' + name()" [attr.aria-busy]="state() === 'loading'" (scroll)="onScroll()">
+    @for (box of boxes(); track box.n) {
+      <div class="pv__page" [attr.data-page]="box.n" role="img" [attr.aria-label]="'Página ' + box.n" [style.width.px]="box.width" [style.height.px]="box.height"></div>
+    }
+    @if (state() === 'loading') { <p-skeleton class="pv__loading" height="100%" /> }
+  </div>
+  @if (straightened() > 0) {
+    <span class="pv__note" role="status">{{ straightened() === 1 ? '1 página enderezada automáticamente' : straightened() + ' páginas enderezadas automáticamente' }}</span>
+  }
+}

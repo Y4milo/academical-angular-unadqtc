@@ -59,6 +59,12 @@
 
 .rp__file { display: block; }
 
+.rp__file-name { overflow-wrap: anywhere; }
+
+.rp__last { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+
+.rp__last-name { display: grid; flex: 1 1 14rem; min-width: 0; }
+
 .rp__person {
   display: flex;
   flex-wrap: wrap;
@@ -99,8 +105,8 @@
 .rp__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .rp__pdf { display: block; width: 100%; height: 70vh; border: 1px solid var(--p-content-border-color); border-radius: var(--radius-md); }
-.rp__pdf--preview { height: 78vh; transition: opacity 0.2s; }
-.rp__pdf--stale { opacity: 0.55; }
+.rp__viewer { height: 74vh; transition: opacity 0.2s; }
+.rp__viewer--stale { opacity: 0.55; }
 
 @media (min-width: 640px) {
   .rp__search { grid-template-columns: minmax(0, 1fr) 8rem auto; }
