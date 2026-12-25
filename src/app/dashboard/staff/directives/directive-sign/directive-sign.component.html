@@ -56,10 +56,10 @@
             } @else if (rejectOpen()) {
               <!-- El visor de PDF se pinta por encima de cualquier ventana: se oculta mientras el diálogo está abierto. -->
               <p-skeleton height="26rem" data-testid="preview-paused"></p-skeleton>
-            } @else if (previewLoading() || !previewUrl()) {
+            } @else if (previewLoading()) {
               <p-skeleton height="26rem" data-testid="preview-skeleton"></p-skeleton>
-            } @else {
-              <iframe class="preview" [src]="previewUrl()!" title="Vista previa del documento" data-testid="preview"></iframe>
+            } @else if (previewFile(); as blob) {
+              <app-pdf-viewer class="preview" [data]="blob" name="el documento" (failed)="previewError.set('No se pudo mostrar el PDF. Inténtalo nuevamente.')" data-testid="preview" />
             }
           </div>
         </p-card>

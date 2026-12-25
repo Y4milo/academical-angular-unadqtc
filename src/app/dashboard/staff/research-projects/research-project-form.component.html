@@ -401,8 +401,8 @@
     <p-skeleton height="60vh" />
   } @else if (pdfError()) {
     <p-message severity="error">{{ pdfError() }}</p-message>
-  } @else if (pdfUrl()) {
-    <iframe class="rp__pdf" [src]="pdfUrl()" title="Documento de inscripción"></iframe>
+  } @else if (pdfFile(); as blob) {
+    <app-pdf-viewer class="rp__pdf" [data]="blob" name="la inscripción" (failed)="pdfError.set('No se pudo mostrar el documento aquí. Ábrelo en otra pestaña.')" />
   }
   <ng-template #footer>
     @if (pdfHref()) {

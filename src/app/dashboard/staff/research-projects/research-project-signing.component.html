@@ -166,12 +166,12 @@
 </div>
 
 <ng-template #viewer>
-  @if (pdfLoading() && !pdfUrl()) {
+  @if (pdfLoading() && !pdfFile()) {
     <p-skeleton height="60vh" />
   } @else if (pdfError()) {
     <p-message severity="error">No se pudo generar el documento. Actualiza la página e inténtalo de nuevo.</p-message>
-  } @else if (pdfUrl()) {
-    <iframe class="sg__pdf" [src]="pdfUrl()" title="Documento de inscripción"></iframe>
+  } @else if (pdfFile(); as blob) {
+    <app-pdf-viewer class="sg__pdf" [data]="blob" name="la inscripción" [tools]="pdfTools()" (failed)="pdfError.set(true)" />
   }
 </ng-template>
 

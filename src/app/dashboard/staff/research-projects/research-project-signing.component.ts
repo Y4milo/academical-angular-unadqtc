@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, NgZone, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -13,6 +12,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { FormFieldComponent } from '../../../core/components/form-field.component';
 import { AppLucideIconComponent } from '../../../core/components/lucide-icon/lucide-icon.component';
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
+import { PdfViewerComponent } from '../../../core/components/pdf-viewer/pdf-viewer.component';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
 import { liveRefresh } from '../../../core/realtime/live-refresh';
@@ -37,7 +37,7 @@ const MIN_REASON = 10;
   selector: 'app-research-project-signing',
   imports: [
     LucideClassPipe, FormsModule, NgTemplateOutlet, ButtonModule, CardModule, DialogModule, ListboxModule, MessageModule, ProgressSpinnerModule, SkeletonModule, TextareaModule,
-    FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent, LiveStatusComponent,
+    FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, PdfViewerComponent, StatusTagComponent, LiveStatusComponent,
   ],
   templateUrl: './research-project-signing.component.html',
   styleUrl: './research-project-signing.component.css',
@@ -45,7 +45,6 @@ const MIN_REASON = 10;
 export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   private readonly service = inject(ResearchProjectsService);
   private readonly signer = inject(FirmaPeruSignerService);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly zone = inject(NgZone);
   private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -74,8 +73,9 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   readonly pdfLoading = signal(false);
   readonly pdfError = signal(false);
-  readonly pdfUrl = signal<SafeResourceUrl | null>(null);
-  private pdfHref = '';
+  readonly pdfFile = signal<Blob | null>(null);
+  /** A signed document can also be printed; one to sign is not final. */
+  readonly pdfTools = computed(() => (this.result() || this.selected()?.status === 'pending_attachment' ? 'all' : 'basic'));
 
   readonly returnOpen = signal(false);
   readonly returnReason = signal('');
@@ -126,7 +126,6 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.clearTimer();
-    this.releasePdf();
   }
 
   load(): void {
@@ -173,6 +172,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   select(row: ResearchInscription | null): void {
     if (!row || this.busy() || row.id === this.selectedId()) return;
     this.selectedId.set(row.id);
+    this.releasePdf();
     this.resetWork();
     this.loadPdf();
   }
@@ -453,29 +453,31 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   }
 
   private loadPdf(): void {
-    const id = this.result()?.id ?? this.selectedId();
+    const id = this.shownId();
     if (id === null) return;
     this.pdfLoading.set(true);
     this.pdfError.set(false);
     this.service.signingPdf(id).subscribe({
       next: blob => {
-        if (this.destroyed) return;
-        this.releasePdf();
-        this.pdfHref = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfHref));
+        // She chose another one while it travelled: that one brings its own PDF.
+        if (this.destroyed || id !== this.shownId()) return;
+        this.pdfFile.set(blob);
         this.pdfLoading.set(false);
       },
       error: () => {
+        if (id !== this.shownId()) return;
         this.pdfLoading.set(false);
         this.pdfError.set(true);
       },
     });
   }
 
+  private shownId(): number | null {
+    return this.result()?.id ?? this.selectedId();
+  }
+
   private releasePdf(): void {
-    if (this.pdfHref) URL.revokeObjectURL(this.pdfHref);
-    this.pdfHref = '';
-    this.pdfUrl.set(null);
+    this.pdfFile.set(null);
   }
 
   private clearTimer(): void {

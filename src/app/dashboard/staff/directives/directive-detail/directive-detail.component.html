@@ -314,7 +314,11 @@
 
     <p-dialog [header]="viewer()?.title ?? ''" [visible]="!!viewer()" (visibleChange)="!$event && closeViewer()" [modal]="true" [draggable]="false" [style]="{ width: 'min(96vw, 64rem)' }" data-testid="pdf-viewer">
       @if (viewer(); as current) {
-        <iframe class="pdf-frame" [src]="current.url" [title]="current.title" data-testid="pdf-frame"></iframe>
+        @if (viewerFailed()) {
+          <p-message severity="error">No se pudo mostrar el PDF aquí. Ábrelo en otra pestaña.</p-message>
+        } @else {
+          <app-pdf-viewer class="pdf-frame" [data]="current.file" [name]="current.title" (failed)="viewerFailed.set(true)" data-testid="pdf-frame" />
+        }
       }
       <ng-template #footer>
         @if (viewer(); as current) {
