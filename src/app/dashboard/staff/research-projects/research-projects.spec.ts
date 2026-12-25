@@ -592,7 +592,7 @@ describe('Research project inscriptions', () => {
             signingAccess: () => answer({ can_sign: canSign, headships: canSign ? ['arte'] : [], core_unavailable: false }),
             pendingSignature: () => answer([inscription()]),
             signingPdf: () => of(new Blob(['%PDF-'])),
-            signingDestination: () => answer({ destination: null }),
+            signingDestination: () => answer({ destination: null }), signingNumbers: () => answer({ numbers: null }),
             ...service,
           } },
         ],
@@ -662,6 +662,25 @@ describe('Research project inscriptions', () => {
       tray.close();
       expect(tray.open()).toBeFalse();
       expect(tray.pending().length).toBe(1);
+    });
+
+    it('shows the next numbers before signing, sends the ones she read and shows them again when they changed', async () => {
+      const numbers = { document: session.document, numeral: 396, folio: 403, date: '2026-12-25' };
+      const signingNumbers = jasmine.createSpy('numbers').and.returnValues(answer({ numbers }), answer({ numbers: { ...numbers, numeral: 397, folio: 404 } }));
+      const signingPdf = jasmine.createSpy('pdf').and.returnValue(of(new Blob(['%PDF-'])));
+      const openSigning = jasmine.createSpy('open').and.returnValue(throwError(() => ({ status: 409, error: { payload: { message: 'Los números cambiaron.', reason: 'numbers_changed' } } })));
+      const fixture = create({ signingNumbers, signingPdf, openSigning });
+      await openFirst(fixture);
+      expect(text(fixture)).toContain('392-2026-UNADQTC/VPA-JFA');
+      expect(text(fixture)).toContain('396 · 403');
+
+      fixture.componentInstance.sign();
+      await fixture.whenStable();
+
+      expect(openSigning).toHaveBeenCalledWith(7, numbers);
+      expect(signingPdf).toHaveBeenCalledTimes(2);
+      expect(text(fixture)).toContain('Los números cambiaron.');
+      expect(text(fixture)).toContain('397 · 404');
     });
 
     it('signs: shows the numbers, confirms with the server and ends with the signed document', async () => {
@@ -759,7 +778,7 @@ describe('Research project inscriptions', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
         { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: () => undefined } },
         { provide: ResearchProjectsService, useValue: {
-          heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), signingDestination: () => answer({ destination: null }), expediente: () => answer(lookup), numbering: () => answer(numbering()),
+          heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), signingDestination: () => answer({ destination: null }), signingNumbers: () => answer({ numbers: null }), expediente: () => answer(lookup), numbering: () => answer(numbering()),
           signingAccess: () => answer({ can_sign: true, headships: ['arte'], core_unavailable: false }), ...service,
         } },
       ] });

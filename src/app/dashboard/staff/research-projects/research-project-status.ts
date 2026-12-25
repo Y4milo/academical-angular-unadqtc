@@ -58,6 +58,11 @@ export function apiMessage(error: unknown, fallback: string): string {
   return body?.payload?.message || body?.message || fallback;
 }
 
+/** The machine-readable cause the server gives with an error, if any. */
+export function apiReason(error: unknown): string | null {
+  return (error as { error?: { payload?: { reason?: string } } })?.error?.payload?.reason ?? null;
+}
+
 /** The document number as it is written: at least three figures («005», «062», «392», «1392»). */
 export function documentNumber(value: number | string): string {
   return String(value).padStart(3, '0');
