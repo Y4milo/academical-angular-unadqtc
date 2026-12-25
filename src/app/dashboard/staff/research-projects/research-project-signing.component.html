@@ -1,0 +1,180 @@
+<div class="sg">
+  <app-page-header title="Inscripciones por firmar" subtitle="Firma quien el Core tiene como jefa de la jefatura el día de la firma. Nadie más ve esta bandeja." />
+
+  @if (loading()) {
+    <div class="sg__cols" aria-busy="true"><p-skeleton height="28rem" /><p-skeleton height="16rem" /></div>
+  } @else if (loadError()) {
+    <p-message severity="error">
+      <div class="sg__notice"><span>{{ loadError() }}</span><p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()" /></div>
+    </p-message>
+  } @else if (!canSign()) {
+    @if (coreUnavailable()) {
+      <p-message severity="warn">
+        <div class="sg__notice"><span>El Core no responde y no se puede comprobar si te toca firmar. Intenta de nuevo en unos minutos.</span>
+          <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load()" /></div>
+      </p-message>
+    } @else {
+      <div class="sg__empty">
+        <app-lucide-icon name="file-signature" [size]="28" />
+        <strong>Esta bandeja es de la jefatura</strong>
+        <span>Solo firma quien el Core tiene designada como jefa de la Jefatura de Arte o de Educación. Si te corresponde, pide a OTI que revise tu designación en el Core.</span>
+      </div>
+    }
+  } @else if (result(); as done) {
+    <!-- Result of the signature -->
+    @if (done.status === 'signed') {
+      <p-message severity="success" [icon]="'circle-check' | lucideClass">
+        Firmaste la inscripción N.° {{ documentOf(done) }}. El PDF firmado ya está en el expediente {{ expediente(done) }} del SGD; no se derivó a ninguna oficina.
+      </p-message>
+    } @else {
+      <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+        <div class="sg__notice">
+          <span>Tu firma está hecha, pero el SGD todavía no recibió el PDF en el expediente {{ expediente(done) }}. No hace falta firmar de nuevo.</span>
+          <p-button label="Adjuntar al expediente" severity="secondary" [outlined]="true" size="small" [loading]="attaching()" (onClick)="attach(done)" />
+        </div>
+      </p-message>
+    }
+    @if (signError()) {
+      <p-message severity="error">{{ signError() }}</p-message>
+    }
+    <div class="sg__cols">
+      <p-card>
+        <ng-template #title><div class="sg__card-head"><h2>Documento firmado</h2><app-status-tag [value]="done.status === 'signed' ? 'Firmada' : 'Por adjuntar'" [severity]="done.status === 'signed' ? 'success' : 'warn'" /></div></ng-template>
+        <ng-container [ngTemplateOutlet]="viewer" />
+      </p-card>
+      <p-card>
+        <ng-template #title><div class="sg__card-head"><h2>Quedó inscrito</h2></div></ng-template>
+        <div class="sg__stack">
+          <dl class="sg__kv">
+            <div><dt>Documento</dt><dd>{{ documentOf(done) }}</dd></div>
+            <div><dt>Numeral</dt><dd>{{ done.numeral }}</dd></div>
+            <div><dt>Folio</dt><dd>{{ done.folio }}</dd></div>
+            <div><dt>Estudiante</dt><dd>{{ done.student?.name }}</dd></div>
+            @if (done.signed_by?.verification_code) {
+              <div><dt>Código de verificación</dt><dd>{{ done.signed_by?.verification_code }}</dd></div>
+            }
+          </dl>
+          <p-button [label]="pending().length > 0 ? 'Siguiente por firmar' : 'Volver a la bandeja'" styleClass="w-full" (onClick)="next()" />
+        </div>
+      </p-card>
+    </div>
+  } @else {
+    @if (returned(); as back) {
+      <p-message severity="info" [icon]="'undo-2' | lucideClass" [closable]="true" (onClose)="returned.set(null)">
+        Devolviste a la oficina la inscripción del expediente {{ expediente(back) }}. No se gastó ningún número.
+      </p-message>
+    }
+
+    @if (pending().length === 0) {
+      <div class="sg__empty">
+        <app-lucide-icon name="circle-check" [size]="28" />
+        <strong>No tienes inscripciones por firmar</strong>
+        <span>Cuando la oficina envíe una, aparecerá aquí.</span>
+        <p-button label="Actualizar" [icon]="'refresh-cw' | lucideClass" severity="secondary" [outlined]="true" (onClick)="load()" />
+      </div>
+    } @else {
+      @if (pending().length > 1) {
+        <p-listbox [options]="pending()" optionLabel="id" [ngModel]="selected()" (ngModelChange)="select($event)" [disabled]="busy()" ariaLabel="Inscripciones por firmar" styleClass="w-full sg__list">
+          <ng-template #item let-row>
+            <div class="sg__item">
+              <div class="sg__item-main"><strong>{{ row.student?.name }}</strong><span class="sg__muted">Expediente {{ expediente(row) }} · {{ row.headship_label }}</span></div>
+              <app-status-tag [value]="row.status === 'pending_attachment' ? 'Por adjuntar' : 'En firma'" [severity]="row.status === 'pending_attachment' ? 'warn' : 'info'" />
+            </div>
+          </ng-template>
+        </p-listbox>
+      }
+
+      @if (selected(); as row) {
+        <div class="sg__cols">
+          <p-card>
+            <ng-template #title>
+              <div class="sg__card-head"><h2>{{ row.status === 'pending_attachment' ? 'Documento firmado' : 'Documento por firmar' }}</h2><app-status-tag [value]="row.status === 'pending_attachment' ? 'Por adjuntar' : 'En firma'" [severity]="row.status === 'pending_attachment' ? 'warn' : 'info'" /></div>
+            </ng-template>
+            <ng-container [ngTemplateOutlet]="viewer" />
+          </p-card>
+
+          <div class="sg__stack">
+            <p-card>
+              <ng-template #title><div class="sg__card-head"><h2>Tu firma</h2></div></ng-template>
+              <div class="sg__stack">
+                <dl class="sg__kv">
+                  <div><dt>Expediente</dt><dd>{{ expediente(row) }}</dd></div>
+                  <div><dt>Jefatura</dt><dd>{{ row.headship_label }}</dd></div>
+                  <div class="sg__kv-wide"><dt>Estudiante</dt><dd>{{ row.student?.name }}</dd></div>
+                  <div class="sg__kv-wide"><dt>Proyecto</dt><dd>{{ row.project_title }}</dd></div>
+                  <div><dt>Documento</dt><dd>{{ documentOf(row) || 'Al firmar' }}</dd></div>
+                  <div><dt>Numeral y folio</dt><dd>{{ row.numeral ? row.numeral + ' · ' + row.folio : 'Al firmar' }}</dd></div>
+                </dl>
+
+                @if (row.status === 'pending_attachment') {
+                  <p-message severity="warn">Ya firmaste este documento. Falta que el SGD lo reciba en el expediente.</p-message>
+                  @if (signError()) {
+                    <p-message severity="error">{{ signError() }}</p-message>
+                  }
+                  <p-button label="Adjuntar al expediente" styleClass="w-full" [loading]="attaching()" (onClick)="attach(row)" />
+                } @else {
+                  @if (notice()) {
+                    <p-message severity="info">{{ notice() }}</p-message>
+                  }
+                  @if (signError()) {
+                    <p-message severity="error">{{ signError() }}</p-message>
+                  }
+                  @if (unconfirmed()) {
+                    <p-message severity="warn">
+                      <div class="sg__notice"><span>La firma todavía no se confirma. Si ya firmaste, vuelve a comprobar; no firmes de nuevo.</span>
+                        <p-button label="Comprobar de nuevo" severity="secondary" [outlined]="true" size="small" (onClick)="checkAgain()" /></div>
+                    </p-message>
+                  }
+                  @if (busy()) {
+                    <div class="sg__progress" role="status"><p-progressspinner strokeWidth="5" [style]="{ width: '1.5rem', height: '1.5rem' }" /><span>{{ progress() }}</span></div>
+                  } @else {
+                    <p class="sg__hint">Al firmar, el SGD asigna el número del documento, el numeral y el folio, y el documento lleva la fecha de hoy. Si cancelas, esos números vuelven al libro.</p>
+                  }
+                  <p-button label="Firmar con Firma Perú" [icon]="'signature' | lucideClass" styleClass="w-full" [disabled]="busy()" (onClick)="sign()" />
+                  <p-button label="Devolver con observación" severity="secondary" [outlined]="true" styleClass="w-full" [disabled]="busy()" (onClick)="openReturn()" />
+                  <p class="sg__hint">Necesitas Firma Perú abierto en este equipo, en Microsoft Edge sobre Windows.</p>
+                }
+              </div>
+            </p-card>
+
+            <p-card>
+              <ng-template #title><div class="sg__card-head"><h2>Después de firmar</h2></div></ng-template>
+              <div class="sg__steps">
+                <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta al expediente {{ expediente(row) }} en el SGD.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></div>
+                <div class="sg__step"><span class="sg__num">3</span><span>La inscripción queda en el libro con su numeral y folio.</span></div>
+              </div>
+            </p-card>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>
+
+<ng-template #viewer>
+  @if (pdfLoading() && !pdfUrl()) {
+    <p-skeleton height="60vh" />
+  } @else if (pdfError()) {
+    <p-message severity="error">No se pudo generar el documento. Actualiza la página e inténtalo de nuevo.</p-message>
+  } @else if (pdfUrl()) {
+    <iframe class="sg__pdf" [src]="pdfUrl()" title="Documento de inscripción"></iframe>
+  }
+</ng-template>
+
+<p-dialog header="Devolver con observación" [visible]="returnOpen()" (visibleChange)="returnOpen.set($event)" [modal]="true" [closable]="!returnSending()" [style]="{ width: 'min(94vw, 32rem)' }">
+  <div class="sg__stack">
+    <p class="sg__hint">La inscripción vuelve a la oficina para que la corrija y te la envíe otra vez. No se gasta ningún número.</p>
+    <app-form-field label="Qué debe corregir la oficina" for="sg-reason" [required]="true" [error]="reasonError()">
+      <textarea pTextarea id="sg-reason" class="w-full" rows="4" maxlength="1000" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)"
+                placeholder="Ej. El título del proyecto no coincide con el del ejemplar"></textarea>
+    </app-form-field>
+    @if (returnError()) {
+      <p-message severity="error">{{ returnError() }}</p-message>
+    }
+  </div>
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="returnSending()" (onClick)="returnOpen.set(false)" />
+    <p-button label="Devolver a la oficina" [loading]="returnSending()" (onClick)="sendReturn()" />
+  </ng-template>
+</p-dialog>

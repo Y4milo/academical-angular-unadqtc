@@ -1,0 +1,405 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
+import { ListboxModule } from 'primeng/listbox';
+import { MessageModule } from 'primeng/message';
+import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TextareaModule } from 'primeng/textarea';
+import { FormFieldComponent } from '../../../core/components/form-field.component';
+import { AppLucideIconComponent } from '../../../core/components/lucide-icon/lucide-icon.component';
+import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
+import { PageHeaderComponent } from '../../../core/components/page-header.component';
+import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
+import { ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
+import { apiMessage, documentLabel, expedienteLabel } from './research-project-status';
+
+type Phase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
+
+/** How long the signer is asked again after the signing window says it finished. */
+const CONFIRM_TRIES = 8;
+const CONFIRM_EVERY_MS = 2500;
+const MIN_REASON = 10;
+
+/**
+ * The tray of the head of a headship: the inscriptions that wait for her signature. Core decides who she is on every
+ * request. Starting to sign reserves the document number, the numeral and the folio; cancelling gives them back.
+ */
+@Component({
+  selector: 'app-research-project-signing',
+  imports: [
+    LucideClassPipe, FormsModule, NgTemplateOutlet, ButtonModule, CardModule, DialogModule, ListboxModule, MessageModule, ProgressSpinnerModule, SkeletonModule, TextareaModule,
+    FormFieldComponent, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent,
+  ],
+  templateUrl: './research-project-signing.component.html',
+  styleUrl: './research-project-signing.component.css',
+})
+export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
+  private readonly service = inject(ResearchProjectsService);
+  private readonly signer = inject(FirmaPeruSignerService);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly zone = inject(NgZone);
+
+  readonly minReason = MIN_REASON;
+
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly canSign = signal(false);
+  readonly coreUnavailable = signal(false);
+  readonly pending = signal<ResearchInscription[]>([]);
+  readonly selectedId = signal<number | null>(null);
+
+  readonly phase = signal<Phase>('idle');
+  readonly session = signal<ResearchSigningSession | null>(null);
+  readonly signError = signal('');
+  readonly notice = signal('');
+  readonly unconfirmed = signal(false);
+  readonly result = signal<ResearchInscription | null>(null);
+  readonly attaching = signal(false);
+
+  readonly pdfLoading = signal(false);
+  readonly pdfError = signal(false);
+  readonly pdfUrl = signal<SafeResourceUrl | null>(null);
+  private pdfHref = '';
+
+  readonly returnOpen = signal(false);
+  readonly returnReason = signal('');
+  readonly returnSending = signal(false);
+  readonly returnError = signal('');
+  readonly returnTried = signal(false);
+  readonly returned = signal<ResearchInscription | null>(null);
+
+  readonly selected = computed(() => this.pending().find(row => row.id === this.selectedId()) ?? null);
+  readonly busy = computed(() => this.phase() === 'opening' || this.phase() === 'waiting' || this.phase() === 'confirming');
+  readonly others = computed(() => this.pending().length - 1);
+  readonly progress = computed(() => {
+    switch (this.phase()) {
+      case 'opening': return 'Reservando el número, el numeral y el folio en el SGD…';
+      case 'waiting': return 'Completa la firma en la ventana de Firma Perú.';
+      case 'confirming': return 'Comprobando la firma y adjuntando el PDF al expediente…';
+      default: return '';
+    }
+  });
+  readonly reasonError = computed(() => (this.returnTried() && this.returnReason().trim().length < MIN_REASON ? `Escribe qué debe corregir la oficina (al menos ${MIN_REASON} caracteres).` : ''));
+
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.clearTimer();
+    this.releasePdf();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.service.signingAccess().subscribe({
+      next: access => {
+        this.canSign.set(access.payload.data.can_sign);
+        this.coreUnavailable.set(access.payload.data.core_unavailable);
+        if (!access.payload.data.can_sign) {
+          this.loading.set(false);
+
+          return;
+        }
+        this.loadPending();
+      },
+      error: error => {
+        this.loading.set(false);
+        this.loadError.set(apiMessage(error, 'No se pudo cargar tu bandeja. Revisa tu conexión e inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  select(row: ResearchInscription | null): void {
+    if (!row || this.busy() || row.id === this.selectedId()) return;
+    this.selectedId.set(row.id);
+    this.resetWork();
+    this.loadPdf();
+  }
+
+  expediente(row: ResearchInscription): string {
+    return expedienteLabel(row.expediente);
+  }
+
+  documentOf(row: ResearchInscription): string {
+    return documentLabel(row);
+  }
+
+  sign(): void {
+    const row = this.selected();
+    if (!row || this.busy()) return;
+    this.phase.set('opening');
+    this.signError.set('');
+    this.notice.set('');
+    this.unconfirmed.set(false);
+
+    this.service.openSigning(row.id).subscribe({
+      next: response => {
+        const session = response.payload.data;
+        this.session.set(session);
+        this.patch(row.id, { document: session.document, numeral: session.numeral, folio: session.folio, signing_prepared: true });
+        this.phase.set('waiting');
+        // The document now carries its numbers and today's date: that is the one being signed.
+        this.loadPdf();
+        this.watchTime(session.expires_at);
+        this.startSigner(session);
+      },
+      error: error => {
+        this.phase.set('idle');
+        this.signError.set(apiMessage(error, 'No se pudo preparar la firma. Inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  /** Asks again whether the signature went through, after the automatic checks ran out. */
+  checkAgain(): void {
+    if (this.busy()) return;
+    this.unconfirmed.set(false);
+    this.phase.set('confirming');
+    this.confirm(1);
+  }
+
+  /** Signed already, but the SGD did not take the PDF: tries again without signing again. */
+  attach(row: ResearchInscription): void {
+    if (this.attaching()) return;
+    this.attaching.set(true);
+    this.signError.set('');
+    this.service.completeSigning(row.id).subscribe({
+      next: response => {
+        this.attaching.set(false);
+        this.patch(row.id, response.payload.data);
+        if (response.payload.data.status === 'signed') this.finish(response.payload.data);
+      },
+      error: error => {
+        this.attaching.set(false);
+        this.signError.set(apiMessage(error, 'El SGD todavía no recibe el documento. Inténtalo en unos minutos.'));
+      },
+    });
+  }
+
+  openReturn(): void {
+    if (this.busy()) return;
+    this.returnError.set('');
+    this.returnTried.set(false);
+    this.returnOpen.set(true);
+  }
+
+  sendReturn(): void {
+    const row = this.selected();
+    this.returnTried.set(true);
+    if (!row || this.returnSending() || this.returnReason().trim().length < MIN_REASON) return;
+    this.returnSending.set(true);
+    this.returnError.set('');
+    this.service.returnToOffice(row.id, this.returnReason().trim()).subscribe({
+      next: response => {
+        this.returnSending.set(false);
+        this.returnOpen.set(false);
+        this.returnReason.set('');
+        this.returned.set(response.payload.data);
+        this.drop(row.id);
+        this.releasePdf();
+        this.resetWork();
+        this.selectFirst();
+      },
+      error: error => {
+        this.returnSending.set(false);
+        this.returnError.set(apiMessage(error, 'No se pudo devolver la inscripción. Inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  /** After a signed or returned document: on to what is left in the tray. */
+  next(): void {
+    this.result.set(null);
+    this.returned.set(null);
+    this.resetWork();
+    this.selectFirst();
+  }
+
+  private selectFirst(): void {
+    const first = this.pending()[0] ?? null;
+    this.selectedId.set(first?.id ?? null);
+    if (first) this.loadPdf();
+  }
+
+  private loadPending(): void {
+    this.service.pendingSignature().subscribe({
+      next: response => {
+        this.loading.set(false);
+        this.pending.set(response.payload.data ?? []);
+        this.selectFirst();
+      },
+      error: error => {
+        this.loading.set(false);
+        this.loadError.set(apiMessage(error, 'No se pudo cargar tu bandeja. Revisa tu conexión e inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  private startSigner(session: ResearchSigningSession): void {
+    this.signer
+      .load(session.firmaperu.script_url)
+      .then(() => {
+        this.signer.start(session.firmaperu.port, session.firmaperu.param, {
+          ok: () => this.zone.run(() => this.onSigned()),
+          cancel: () => this.zone.run(() => this.giveUp('No se firmó. El número, el numeral y el folio volvieron al libro.', false)),
+        });
+      })
+      .catch(() => this.zone.run(() => this.giveUp('No se pudo iniciar Firma Perú. Comprueba que esté instalado y abierto en este equipo.', true)));
+  }
+
+  private onSigned(): void {
+    if (this.phase() !== 'waiting') return;
+    this.clearTimer();
+    this.phase.set('confirming');
+    this.confirm(CONFIRM_TRIES);
+  }
+
+  /** The signer tells the server; the server is asked a few times until it sees the signature. */
+  private confirm(triesLeft: number): void {
+    const row = this.selected();
+    if (!row || this.destroyed) return;
+    this.service.completeSigning(row.id).subscribe({
+      next: response => {
+        const data = response.payload.data;
+        if (data.status !== 'in_signature') {
+          this.patch(row.id, data);
+          this.finish(data);
+        } else if (triesLeft > 1) {
+          this.timer = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => this.confirm(triesLeft - 1)), CONFIRM_EVERY_MS));
+        } else {
+          this.phase.set('idle');
+          this.unconfirmed.set(true);
+        }
+      },
+      // Signed, but the SGD did not take the attachment (or something else failed): the tray says where it stands.
+      error: error => this.afterFailedConfirmation(row.id, apiMessage(error, 'No se pudo comprobar la firma. Vuelve a comprobar en unos segundos.')),
+    });
+  }
+
+  private afterFailedConfirmation(id: number, message: string): void {
+    this.service.pendingSignature().subscribe({
+      next: response => {
+        const fresh = (response.payload.data ?? []).find(row => row.id === id);
+        this.phase.set('idle');
+        if (fresh?.status === 'pending_attachment') {
+          this.patch(id, fresh);
+          this.finish(fresh);
+        } else {
+          this.unconfirmed.set(true);
+          this.signError.set(message);
+        }
+      },
+      error: () => {
+        this.phase.set('idle');
+        this.unconfirmed.set(true);
+        this.signError.set(message);
+      },
+    });
+  }
+
+  /** Cancelled, timed out or the signer did not start: the server gives the numbers back, unless the signature went through. */
+  private giveUp(message: string, failed: boolean): void {
+    const row = this.selected();
+    if (!row || this.phase() !== 'waiting') return;
+    this.clearTimer();
+    this.phase.set('confirming');
+    this.service.cancelSigning(row.id).subscribe({
+      next: response => {
+        const data = response.payload.data;
+        this.patch(row.id, data);
+        if (data.status !== 'in_signature') {
+          this.finish(data);
+
+          return;
+        }
+        this.session.set(null);
+        this.phase.set('idle');
+        if (failed) this.signError.set(message);
+        else this.notice.set(message);
+        this.loadPdf();
+      },
+      error: error => {
+        this.phase.set('idle');
+        this.signError.set(apiMessage(error, 'No se pudo cancelar la firma. Vuelve a intentarlo: los números siguen reservados para este documento.'));
+      },
+    });
+  }
+
+  private finish(data: ResearchInscription): void {
+    this.clearTimer();
+    this.session.set(null);
+    this.phase.set('done');
+    this.result.set(data);
+    this.loadPdf();
+    // A signed document stays on screen as the result and leaves the list.
+    if (data.status === 'signed') this.drop(data.id);
+  }
+
+  private watchTime(expiresAt: string | null): void {
+    this.clearTimer();
+    const left = expiresAt ? new Date(expiresAt).getTime() - Date.now() : 0;
+    if (left <= 0) return;
+    // Outside Angular: a timer of minutes must not keep the app "busy" while the person signs.
+    this.timer = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => this.giveUp('Se acabó el tiempo para firmar. El número, el numeral y el folio volvieron al libro.', true)), left));
+  }
+
+  private patch(id: number, changes: Partial<ResearchInscription>): void {
+    this.pending.update(rows => rows.map(row => (row.id === id ? { ...row, ...changes } : row)));
+  }
+
+  private drop(id: number): void {
+    this.pending.update(rows => rows.filter(row => row.id !== id));
+  }
+
+  private resetWork(): void {
+    this.clearTimer();
+    this.phase.set('idle');
+    this.session.set(null);
+    this.signError.set('');
+    this.notice.set('');
+    this.unconfirmed.set(false);
+  }
+
+  private loadPdf(): void {
+    const id = this.result()?.id ?? this.selectedId();
+    if (id === null) return;
+    this.pdfLoading.set(true);
+    this.pdfError.set(false);
+    this.service.signingPdf(id).subscribe({
+      next: blob => {
+        if (this.destroyed) return;
+        this.releasePdf();
+        this.pdfHref = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfHref));
+        this.pdfLoading.set(false);
+      },
+      error: () => {
+        this.pdfLoading.set(false);
+        this.pdfError.set(true);
+      },
+    });
+  }
+
+  private releasePdf(): void {
+    if (this.pdfHref) URL.revokeObjectURL(this.pdfHref);
+    this.pdfHref = '';
+    this.pdfUrl.set(null);
+  }
+
+  private clearTimer(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}

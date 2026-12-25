@@ -1,0 +1,121 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { PrimeTemplate } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
+import { SelectButtonModule } from 'primeng/selectbutton';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TableModule } from 'primeng/table';
+import { AppLucideIconComponent } from '../../../core/components/lucide-icon/lucide-icon.component';
+import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
+import { PageHeaderComponent } from '../../../core/components/page-header.component';
+import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { PATHS } from '../../../core/constants/app-paths.constants';
+import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchProjectsService } from '../../../services/research-projects.service';
+import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, expedienteLabel } from './research-project-status';
+
+/** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
+@Component({
+  selector: 'app-research-projects-book',
+  imports: [
+    LucideClassPipe, DatePipe, FormsModule, RouterLink, PrimeTemplate, ButtonModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectModule, SelectButtonModule,
+    SkeletonModule, TableModule, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent,
+  ],
+  templateUrl: './research-projects-book.component.html',
+  styleUrl: './research-projects-book.component.css',
+})
+export class ResearchProjectsBookComponent implements OnInit {
+  private readonly service = inject(ResearchProjectsService);
+  private readonly router = inject(Router);
+
+  readonly base = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
+  readonly newLink = [...this.base, PATHS.degreesTitles.researchProjects.newPath];
+  readonly statusOptions = STATUS_OPTIONS;
+  readonly headshipOptions: { value: HeadshipKey | null; label: string }[] = [
+    { value: null, label: 'Todas' },
+    { value: 'arte', label: 'Arte' },
+    { value: 'educacion', label: 'Educación' },
+  ];
+  readonly skeletonRows = Array.from({ length: 5 }, (_, index) => index);
+
+  readonly rows = signal<ResearchInscription[]>([]);
+  readonly loading = signal(true);
+  readonly loadError = signal(false);
+  readonly headship = signal<HeadshipKey | null>(null);
+  readonly status = signal<InscriptionStatus | null>(null);
+  readonly term = signal('');
+
+  readonly filtered = computed(() => {
+    const words = this.term().trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+    return this.rows().filter(row => {
+      if (this.headship() && row.headship !== this.headship()) return false;
+      if (this.status() && row.status !== this.status()) return false;
+      const text = [row.student?.name, row.student?.code, row.project_title, expedienteLabel(row.expediente), documentLabel(row), row.numeral].join(' ').toLowerCase();
+
+      return words.every(word => text.includes(word));
+    });
+  });
+  readonly filtering = computed(() => this.headship() !== null || this.status() !== null || this.term().trim() !== '');
+  /** What the office still has to do: returned inscriptions and signed ones the SGD has not taken yet. */
+  readonly attention = computed(() => ({
+    returned: this.rows().filter(row => row.status === 'returned').length,
+    unattached: this.rows().filter(row => row.status === 'pending_attachment').length,
+  }));
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.service.list().subscribe({
+      next: response => {
+        this.rows.set(response.payload.data ?? []);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  clearFilters(): void {
+    this.headship.set(null);
+    this.status.set(null);
+    this.term.set('');
+  }
+
+  link(row: ResearchInscription): (string | number)[] {
+    return [...this.base, row.id];
+  }
+
+  open(event: Event, row: ResearchInscription): void {
+    if ((event.target as HTMLElement).closest('a, button')) return;
+    this.router.navigate(this.link(row));
+  }
+
+  expediente(row: ResearchInscription): string {
+    return expedienteLabel(row.expediente);
+  }
+
+  document(row: ResearchInscription): string {
+    return row.document ? `${row.document.number}-${row.document.year}` : '';
+  }
+
+  tag(row: ResearchInscription): { label: string; severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary' } {
+    return INSCRIPTION_STATUS[row.status];
+  }
+
+  action(row: ResearchInscription): string {
+    return row.status === 'draft' ? 'Continuar' : row.status === 'returned' ? 'Corregir' : 'Abrir';
+  }
+}

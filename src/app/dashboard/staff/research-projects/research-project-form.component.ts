@@ -1,0 +1,473 @@
+import { Location } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ConfirmationService } from 'primeng/api';
+import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { ListboxModule } from 'primeng/listbox';
+import { MessageModule } from 'primeng/message';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TextareaModule } from 'primeng/textarea';
+import { TooltipModule } from 'primeng/tooltip';
+import { Observable } from 'rxjs';
+import { FormFieldComponent } from '../../../core/components/form-field.component';
+import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
+import { PageHeaderComponent } from '../../../core/components/page-header.component';
+import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { PATHS } from '../../../core/constants/app-paths.constants';
+import { ApiData } from '../../../models/api/api-data.model';
+import {
+  Expediente, HeadshipHead, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
+} from '../../../services/research-projects.service';
+import { PaperValues, ResearchProjectPaperComponent } from './research-project-paper.component';
+import { INSCRIPTION_STATUS, apiMessage, documentLabel, expedienteLabel, longDate } from './research-project-status';
+
+type StaffField = 'report' | 'adviser1' | 'adviser2';
+
+/**
+ * The office inscribes a research project: it starts from an SGD expediente, the student and the teachers come from
+ * Core, and the result goes to the head of the headship to be signed. Once sent, the screen only shows it.
+ */
+@Component({
+  selector: 'app-research-project-form',
+  imports: [
+    LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
+    InputTextModule, ListboxModule, MessageModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
+    ResearchProjectPaperComponent,
+  ],
+  providers: [ConfirmationService],
+  templateUrl: './research-project-form.component.html',
+  styleUrl: './research-project-form.component.css',
+})
+export class ResearchProjectFormComponent implements OnInit, OnDestroy {
+  private readonly service = inject(ResearchProjectsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly sanitizer = inject(DomSanitizer);
+
+  readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
+  readonly statuses = INSCRIPTION_STATUS;
+
+  readonly id = signal<number | null>(null);
+  readonly loading = signal(false);
+  readonly loadError = signal('');
+  readonly inscription = signal<ResearchInscription | null>(null);
+
+  // 1. Expediente
+  readonly expNumber = signal<number | null>(null);
+  readonly expYear = signal<number | null>(new Date().getFullYear());
+  readonly searching = signal(false);
+  readonly searched = signal(false);
+  readonly expError = signal('');
+  readonly expediente = signal<Expediente | null>(null);
+  readonly existing = signal<ResearchInscription | null>(null);
+
+  // 2. Student
+  readonly candidates = signal<ResearchStudent[]>([]);
+  readonly searchedBy = signal<'document' | 'name' | null>(null);
+  readonly coreUnavailable = signal(false);
+  readonly student = signal<ResearchStudent | null>(null);
+  readonly studentSuggestions = signal<ResearchStudent[]>([]);
+  readonly studentSearchError = signal('');
+  readonly changingStudent = signal(false);
+
+  // 3 to 5. What the office writes and the teachers it picks
+  readonly professionalTitle = signal('');
+  readonly projectTitle = signal('');
+  readonly pages = signal<number | null>(null);
+  readonly projectFile = signal<string | null>(null);
+  readonly reportTeacher = signal<ResearchStaffOption | null>(null);
+  readonly reportNumber = signal('');
+  readonly reportAcronym = signal('');
+  readonly adviser1 = signal<ResearchStaffOption | null>(null);
+  readonly adviser2 = signal<ResearchStaffOption | null>(null);
+  readonly staffSuggestions = signal<ResearchStaffOption[]>([]);
+
+  readonly heads = signal<HeadshipHead[]>([]);
+
+  readonly saving = signal(false);
+  readonly sending = signal(false);
+  readonly retrying = signal(false);
+  readonly submitted = signal(false);
+  readonly actionError = signal('');
+  readonly savedNotice = signal(false);
+
+  readonly pdfOpen = signal(false);
+  readonly pdfLoading = signal(false);
+  readonly pdfError = signal('');
+  readonly pdfUrl = signal<SafeResourceUrl | null>(null);
+  readonly pdfHref = signal('');
+
+  readonly busy = computed(() => this.saving() || this.sending());
+  readonly editable = computed(() => {
+    const status = this.inscription()?.status;
+
+    return status === undefined || status === 'draft' || status === 'returned';
+  });
+  readonly started = computed(() => this.expediente() !== null || this.inscription() !== null);
+  readonly status = computed(() => INSCRIPTION_STATUS[this.inscription()?.status ?? 'draft']);
+  readonly expedienteText = computed(() => {
+    const saved = this.inscription()?.expediente ?? this.expediente();
+
+    return saved ? expedienteLabel(saved) : null;
+  });
+  readonly expedienteDate = computed(() => this.inscription()?.expediente.date ?? this.expediente()?.date ?? null);
+  readonly expedienteDateText = computed(() => longDate(this.expedienteDate()));
+  readonly sameAdviser = computed(() => {
+    const first = this.adviser1()?.document_number;
+
+    return first !== undefined && first === this.adviser2()?.document_number;
+  });
+  readonly head = computed(() => this.heads().find(item => item.headship === this.student()?.headship) ?? null);
+  readonly documentText = computed(() => (this.inscription() ? documentLabel(this.inscription()!) : ''));
+
+  /** What is still missing before sending, in the words of the form. */
+  readonly missing = computed(() => {
+    const student = this.student();
+    const checks: [string, boolean][] = [
+      ['el estudiante', student === null],
+      ['la jefatura del estudiante', student !== null && student.headship === null],
+      ['el título profesional', this.professionalTitle().trim() === ''],
+      ['el título del proyecto', this.projectTitle().trim() === ''],
+      ['el docente del informe', this.reportTeacher() === null],
+      ['el número del informe', this.reportNumber().trim() === ''],
+      ['los dos asesores', this.adviser1() === null || this.adviser2() === null || this.sameAdviser()],
+    ];
+
+    return checks.filter(([, lacks]) => lacks).map(([label]) => label);
+  });
+
+  readonly paper = computed<PaperValues>(() => {
+    const inscription = this.inscription();
+    const report = this.reportTeacher();
+
+    return {
+      office: inscription?.headship_label ?? this.head()?.label ?? null,
+      documentNumber: this.documentText() || null,
+      expediente: this.expedienteText(),
+      expedienteDate: this.expedienteDate(),
+      student: this.student(),
+      professionalTitle: this.professionalTitle(),
+      projectTitle: this.projectTitle(),
+      report: report ? { ...report, number: this.reportNumber().trim() || null, acronym: this.reportAcronym().trim() || null } : null,
+      advisers: [this.adviser1(), this.adviser2()],
+      numeral: inscription?.numeral ?? null,
+      folio: inscription?.folio ?? null,
+      pages: this.pages(),
+    };
+  });
+
+  ngOnInit(): void {
+    this.service.heads().subscribe({ next: response => this.heads.set(response.payload.data ?? []), error: () => this.heads.set([]) });
+
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    if (id > 0) {
+      this.id.set(id);
+      this.load();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.releasePdf();
+  }
+
+  load(): void {
+    const id = this.id();
+    if (id === null) return;
+    this.loading.set(true);
+    this.loadError.set('');
+    this.service.get(id).subscribe({
+      next: response => {
+        this.loading.set(false);
+        this.apply(response.payload.data);
+        if (this.editable()) this.lookUpSaved();
+      },
+      error: error => {
+        this.loading.set(false);
+        this.loadError.set(apiMessage(error, 'No se pudo cargar la inscripción. Revisa tu conexión e inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  toBook(): void {
+    this.router.navigate(this.bookLink);
+  }
+
+  searchExpediente(): void {
+    this.searched.set(true);
+    const number = this.expNumber();
+    const year = this.expYear();
+    if (!number || !year || this.searching()) return;
+
+    this.searching.set(true);
+    this.expError.set('');
+    this.existing.set(null);
+    this.expediente.set(null);
+    this.student.set(null);
+    this.service.expediente(year, number).subscribe({
+      next: response => {
+        this.searching.set(false);
+        const data = response.payload.data;
+        if (data.inscription) {
+          this.existing.set(data.inscription);
+
+          return;
+        }
+        this.expediente.set(data.expediente);
+        this.offerStudents(data.students, data.students_searched_by, data.core_unavailable);
+        this.projectFile.set(data.expediente.project_file?.name ?? null);
+        this.pages.set(data.expediente.project_file?.pages ?? null);
+        if (data.students.length === 1) this.chooseStudent(data.students[0]);
+      },
+      error: error => {
+        this.searching.set(false);
+        this.expError.set(apiMessage(error, 'No se pudo consultar el SGD. Intenta de nuevo en unos minutos.'));
+      },
+    });
+  }
+
+  chooseStudent(student: ResearchStudent | null): void {
+    if (!student) return;
+    this.student.set(student);
+    this.professionalTitle.set(student.professional_title ?? '');
+    this.changingStudent.set(false);
+    this.studentSearchError.set('');
+  }
+
+  changeStudent(): void {
+    this.changingStudent.set(true);
+  }
+
+  searchStudents(event: AutoCompleteCompleteEvent): void {
+    this.studentSearchError.set('');
+    this.service.students(event.query.trim()).subscribe({
+      next: response => this.studentSuggestions.set(response.payload.data ?? []),
+      error: error => {
+        this.studentSuggestions.set([]);
+        this.studentSearchError.set(apiMessage(error, 'No se pudo buscar en el Core. Intenta de nuevo en unos minutos.'));
+      },
+    });
+  }
+
+  searchStaff(event: AutoCompleteCompleteEvent): void {
+    this.service.staff(event.query.trim()).subscribe({
+      next: response => this.staffSuggestions.set(response.payload.data ?? []),
+      error: () => this.staffSuggestions.set([]),
+    });
+  }
+
+  /** The autocomplete gives the typed text until an option is chosen: only a chosen person counts. */
+  setStaff(field: StaffField, value: ResearchStaffOption | string | null): void {
+    const target = field === 'report' ? this.reportTeacher : field === 'adviser1' ? this.adviser1 : this.adviser2;
+    target.set(value && typeof value === 'object' ? value : null);
+  }
+
+  staffError(field: StaffField, label: string): string {
+    const value = field === 'report' ? this.reportTeacher() : field === 'adviser1' ? this.adviser1() : this.adviser2();
+    if (field === 'adviser2' && this.sameAdviser()) return 'Elige a otra persona: los dos asesores deben ser distintos.';
+
+    return this.submitted() && value === null ? `Busca y elige ${label}.` : '';
+  }
+
+  required(value: string, message: string): string {
+    return this.submitted() && value.trim() === '' ? message : '';
+  }
+
+  save(): void {
+    if (this.busy() || !this.editable() || !this.started()) return;
+    this.saving.set(true);
+    this.actionError.set('');
+    this.savedNotice.set(false);
+    this.persist().subscribe({
+      next: response => {
+        this.saving.set(false);
+        this.afterSave(response.payload.data);
+        this.savedNotice.set(true);
+      },
+      error: error => {
+        this.saving.set(false);
+        this.actionError.set(apiMessage(error, 'No se pudo guardar el borrador. Inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  askSend(): void {
+    this.submitted.set(true);
+    this.savedNotice.set(false);
+    if (this.missing().length > 0 || this.busy()) return;
+
+    const head = this.head()?.head;
+    this.confirmation.confirm({
+      header: 'Enviar a firma',
+      message: head
+        ? `La inscripción pasa a la bandeja de ${head.name}. Mientras esté en firma no podrás cambiarla.`
+        : 'La inscripción pasa a la bandeja de la jefatura. Mientras esté en firma no podrás cambiarla.',
+      acceptLabel: 'Enviar a firma',
+      rejectLabel: 'Cancelar',
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => this.send(),
+    });
+  }
+
+  askDelete(): void {
+    const id = this.id();
+    if (id === null || this.busy()) return;
+    this.confirmation.confirm({
+      header: 'Eliminar borrador',
+      message: 'Se elimina este borrador. El expediente queda libre para inscribirlo de nuevo.',
+      acceptLabel: 'Eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => this.service.remove(id).subscribe({
+        next: () => this.router.navigate(this.bookLink),
+        error: error => this.actionError.set(apiMessage(error, 'No se pudo eliminar el borrador.')),
+      }),
+    });
+  }
+
+  /** After the signature, when the SGD did not take the signed PDF: tries again without signing again. */
+  retryAttachment(): void {
+    const id = this.id();
+    if (id === null || this.retrying()) return;
+    this.retrying.set(true);
+    this.actionError.set('');
+    this.service.attach(id).subscribe({
+      next: response => {
+        this.retrying.set(false);
+        this.apply(response.payload.data);
+      },
+      error: error => {
+        this.retrying.set(false);
+        this.actionError.set(apiMessage(error, 'El SGD todavía no recibe el documento. Inténtalo en unos minutos.'));
+      },
+    });
+  }
+
+  openPdf(): void {
+    const id = this.id();
+    if (id === null) return;
+    this.pdfOpen.set(true);
+    this.pdfLoading.set(true);
+    this.pdfError.set('');
+    this.releasePdf();
+    this.service.pdf(id).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        this.pdfHref.set(url);
+        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
+        this.pdfLoading.set(false);
+      },
+      error: () => {
+        this.pdfLoading.set(false);
+        this.pdfError.set('No se pudo generar el documento. Inténtalo de nuevo en unos minutos.');
+      },
+    });
+  }
+
+  studentLine(student: ResearchStudent): string {
+    return [student.code, student.career, student.campus].filter(Boolean).join(' · ');
+  }
+
+  staffLine(person: ResearchStaffOption): string {
+    return [person.document_number, person.position, person.office].filter(Boolean).join(' · ');
+  }
+
+  private send(): void {
+    this.sending.set(true);
+    this.actionError.set('');
+    this.persist().subscribe({
+      next: saved => {
+        this.afterSave(saved.payload.data);
+        this.service.send(saved.payload.data.id).subscribe({
+          next: response => {
+            this.sending.set(false);
+            this.apply(response.payload.data);
+          },
+          error: error => {
+            this.sending.set(false);
+            this.actionError.set(apiMessage(error, 'No se pudo enviar a firma. Inténtalo de nuevo.'));
+          },
+        });
+      },
+      error: error => {
+        this.sending.set(false);
+        this.actionError.set(apiMessage(error, 'No se pudo guardar la inscripción. Inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  private persist(): Observable<ApiData<ResearchInscription>> {
+    const report = this.reportTeacher();
+    const body: InscriptionInput = {
+      student_code: this.student()?.code ?? null,
+      professional_title: this.professionalTitle().trim() || null,
+      project_title: this.projectTitle().trim() || null,
+      project_file: this.projectFile(),
+      project_pages: this.pages(),
+      report: report ? { document_number: report.document_number, number: this.reportNumber().trim() || null, acronym: this.reportAcronym().trim() || null } : null,
+      advisers: this.sameAdviser() ? [] : [this.adviser1(), this.adviser2()].filter((person): person is ResearchStaffOption => person !== null).map(person => ({ document_number: person.document_number })),
+    };
+    const id = this.id();
+    const expediente = this.expediente();
+
+    return id !== null ? this.service.update(id, body) : this.service.create({ ...body, expediente_year: expediente!.year, expediente_number: expediente!.number });
+  }
+
+  /** A new draft gets its own address without leaving the screen. */
+  private afterSave(saved: ResearchInscription): void {
+    if (this.id() === null) {
+      this.id.set(saved.id);
+      this.location.replaceState(`/${PATHS.degreesTitles.path}/${PATHS.degreesTitles.researchProjects.path}/${saved.id}`);
+    }
+    this.inscription.set(saved);
+  }
+
+  private apply(inscription: ResearchInscription): void {
+    this.inscription.set(inscription);
+    this.student.set(inscription.student);
+    this.professionalTitle.set(inscription.professional_title ?? '');
+    this.projectTitle.set(inscription.project_title ?? '');
+    this.pages.set(inscription.project_pages);
+    this.projectFile.set(inscription.project_file);
+    this.reportTeacher.set(inscription.report);
+    this.reportNumber.set(inscription.report?.number ?? '');
+    this.reportAcronym.set(inscription.report?.acronym ?? '');
+    this.adviser1.set(inscription.advisers[0] ?? null);
+    this.adviser2.set(inscription.advisers[1] ?? null);
+  }
+
+  /** A saved draft shows its expediente again (applicant, files) and offers the students found for it. */
+  private lookUpSaved(): void {
+    const saved = this.inscription()?.expediente;
+    if (!saved) return;
+    this.service.expediente(saved.year, saved.number).subscribe({
+      next: response => {
+        this.expediente.set(response.payload.data.expediente);
+        this.offerStudents(response.payload.data.students, response.payload.data.students_searched_by, response.payload.data.core_unavailable);
+      },
+      error: () => undefined,
+    });
+  }
+
+  private offerStudents(students: ResearchStudent[], by: 'document' | 'name' | null, coreUnavailable: boolean): void {
+    this.candidates.set(students);
+    this.searchedBy.set(by);
+    this.coreUnavailable.set(coreUnavailable);
+  }
+
+  private releasePdf(): void {
+    if (this.pdfHref()) URL.revokeObjectURL(this.pdfHref());
+    this.pdfHref.set('');
+    this.pdfUrl.set(null);
+  }
+}

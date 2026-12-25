@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta: Proyectos de investigación (simulación)</title>
+<style>
+/* Tokens de Academical: src/styles.css + InstitutionalPreset (app.config.ts). La maqueta imita PrimeNG con HTML simple; la pantalla real usa los componentes. Todos los datos son de ejemplo. */
+:root{
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-5:1.5rem;--space-6:2rem;
+  --radius-md:.5rem;--radius-lg:.75rem;
+  --font-sans:'Segoe UI','Selawik',Roboto,'Helvetica Neue',sans-serif;
+  --text-title:1.75rem;--text-card-title:1.125rem;--text-body:.9375rem;--text-small:.8125rem;--text-label:.75rem;
+  --weight-regular:400;--weight-strong:600;--weight-title:700;
+  --p-primary-color:#D61016;--p-primary-hover:#B80E13;--p-primary-contrast-color:#fff;
+  --ground:#FAFAFA;--p-content-background:#fff;--p-content-hover-background:#F4F4F5;--p-content-border-color:#E4E4E7;
+  --p-text-color:#3D393B;--p-text-muted-color:#6B6B6A;--field-border:#D4D4D8;
+  --p-highlight-background:#FCEEEF;--p-highlight-color:#960B0F;
+  --ok-bg:#dcfce7;--ok-fg:#15803d;--info-bg:#e0f2fe;--info-fg:#0369a1;--warn-bg:#ffedd5;--warn-fg:#c2410c;--sec-bg:#F4F4F5;--sec-fg:#52525B;--err-bg:#fee2e2;--err-fg:#b91c1c;
+  --skeleton:#E4E4E7;
+}
+html.app-dark{
+  --p-primary-color:#E14E53;--p-primary-hover:#EA888A;--p-primary-contrast-color:#18181B;
+  --ground:#09090B;--p-content-background:#18181B;--p-content-hover-background:#27272A;--p-content-border-color:#3f3f46;
+  --p-text-color:#fff;--p-text-muted-color:#A1A1AA;--field-border:#52525B;
+  --p-highlight-background:rgba(225,78,83,.16);--p-highlight-color:#F2B3B4;
+  --ok-bg:rgba(34,197,94,.16);--ok-fg:#86efac;--info-bg:rgba(14,165,233,.16);--info-fg:#7dd3fc;--warn-bg:rgba(249,115,22,.16);--warn-fg:#fdba74;--sec-bg:#27272A;--sec-fg:#D4D4D8;--err-bg:rgba(239,68,68,.16);--err-fg:#fca5a5;
+  --skeleton:#3f3f46;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans);font-size:var(--text-body);line-height:1.5;background:var(--ground);color:var(--p-text-color)}
+h1{font-size:var(--text-title);font-weight:var(--weight-title);line-height:1.25;margin:0}
+h2,h3{font-size:var(--text-card-title);font-weight:var(--weight-strong);line-height:1.25;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+.muted{color:var(--p-text-muted-color)}.small{font-size:var(--text-small)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.mockbar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color);background:var(--p-content-background);position:sticky;top:0;z-index:5}
+.mockbar strong{margin-right:auto}
+
+.btn{font:inherit;font-weight:var(--weight-strong);border-radius:var(--radius-md);padding:.5rem .875rem;border:1px solid var(--field-border);background:transparent;color:var(--p-text-color);cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2)}
+.btn:hover{background:var(--p-content-hover-background)}
+.btn--primary{background:var(--p-primary-color);border-color:var(--p-primary-color);color:var(--p-primary-contrast-color)}
+.btn--primary:hover{background:var(--p-primary-hover);border-color:var(--p-primary-hover)}
+.btn--text{border-color:transparent;padding:.25rem .5rem;color:var(--p-primary-color)}
+.btn[aria-pressed=true]{background:var(--p-highlight-background);color:var(--p-highlight-color);border-color:transparent}
+
+.tag{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-label);font-weight:var(--weight-strong);padding:.375rem .75rem;border-radius:var(--radius-md);white-space:nowrap}
+.tag--success{background:var(--ok-bg);color:var(--ok-fg)}.tag--info{background:var(--info-bg);color:var(--info-fg)}
+.tag--warn{background:var(--warn-bg);color:var(--warn-fg)}.tag--secondary{background:var(--sec-bg);color:var(--sec-fg)}
+
+.shell{display:grid;grid-template-columns:17rem minmax(0,1fr);min-height:100vh}
+.side{border-right:1px solid var(--p-content-border-color);background:var(--p-content-background);padding:var(--space-4);display:grid;gap:var(--space-1);align-content:start}
+.brand{display:flex;gap:var(--space-3);align-items:center;margin-bottom:var(--space-4)}
+.brand__mark{width:2.5rem;height:2.5rem;border-radius:var(--radius-md);background:var(--p-primary-color);color:var(--p-primary-contrast-color);display:grid;place-items:center;font-weight:var(--weight-title)}
+.brand b{display:block;font-weight:var(--weight-title)}.brand span{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.nav{padding:.5rem .75rem;border-radius:var(--radius-md);font-weight:var(--weight-strong)}
+.sub{margin:0 0 0 var(--space-4);padding-left:var(--space-2);border-left:1px solid var(--p-content-border-color);display:grid;gap:var(--space-1)}
+.sub div{padding:.5rem .75rem;border-radius:var(--radius-md);font-size:var(--text-small)}
+.sub .on{background:var(--p-highlight-background);color:var(--p-highlight-color);font-weight:var(--weight-strong)}
+
+.page{padding:var(--space-5);display:grid;gap:var(--space-5);align-content:start;min-width:0}
+.page-head{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-start;justify-content:space-between}
+.page-head p{margin-top:var(--space-1)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:var(--space-5);align-items:start}
+.stack{display:grid;gap:var(--space-4);min-width:0}
+.card{background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);min-width:0}
+.card__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);justify-content:space-between}
+.card.is-locked{opacity:.55}
+.card.is-locked .body{display:none}
+.num{display:inline-grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:999px;background:var(--sec-bg);color:var(--sec-fg);font-size:var(--text-small);font-weight:var(--weight-strong);margin-right:var(--space-2)}
+.card.is-done .num{background:var(--ok-bg);color:var(--ok-fg)}
+.body{display:grid;gap:var(--space-4);min-width:0}
+.form-grid{display:grid;gap:var(--space-4);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.full{grid-column:1/-1}
+.form-field{display:grid;gap:var(--space-2);min-width:0;align-content:start;position:relative}
+.form-field label,.lbl{font-size:var(--text-small);font-weight:var(--weight-strong);line-height:1.25}
+.req{color:#f87171;margin-left:var(--space-1)}
+.hint{font-size:var(--text-small);color:var(--p-text-muted-color)}
+.error{font-size:var(--text-small);color:var(--err-fg)}
+input,select,textarea{font:inherit;color:inherit;background:var(--p-content-background);border:1px solid var(--field-border);border-radius:var(--radius-md);padding:.5rem .75rem;width:100%;min-width:0}
+textarea{min-height:4.5rem;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--p-primary-color);outline-offset:-1px}
+.search{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem auto;gap:var(--space-3);align-items:end}
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.chip{font:inherit;font-size:var(--text-small);border:1px dashed var(--field-border);background:transparent;color:var(--p-text-muted-color);border-radius:999px;padding:.25rem .75rem;cursor:pointer}
+.chip:hover{background:var(--p-content-hover-background);color:var(--p-text-color)}
+.readbox{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-3);grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.readbox dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.readbox dd{margin:0;font-weight:var(--weight-strong);overflow-wrap:anywhere}
+.msg{border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);background:var(--info-bg);color:var(--info-fg);font-size:var(--text-small)}
+.msg--warn{background:var(--warn-bg);color:var(--warn-fg)}.msg--error{background:var(--err-bg);color:var(--err-fg)}.msg--ok{background:var(--ok-bg);color:var(--ok-fg)}
+.loading{display:flex;align-items:center;gap:var(--space-3);color:var(--p-text-muted-color);font-size:var(--text-small)}
+.spin{width:1rem;height:1rem;border:2px solid var(--skeleton);border-top-color:var(--p-primary-color);border-radius:50%;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sk{height:1rem;border-radius:var(--radius-md);background:var(--skeleton);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+
+.options{display:grid;gap:var(--space-2)}
+.option{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start;border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);cursor:pointer}
+.option:hover{background:var(--p-content-hover-background)}
+.option input{width:auto;margin-top:.3rem}
+.option b{display:block}
+.person{display:flex;gap:var(--space-3);align-items:center}
+.avatar{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--p-highlight-background);color:var(--p-highlight-color);display:grid;place-items:center;font-weight:var(--weight-strong);flex:none}
+.person > div:not(.avatar){min-width:0;flex:1}
+.ac{position:absolute;left:0;right:0;top:100%;z-index:4;margin-top:var(--space-1);background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);box-shadow:0 8px 24px rgba(0,0,0,.14);overflow:hidden}
+.ac button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;padding:var(--space-2) var(--space-3);cursor:pointer}
+.ac button:hover,.ac button:focus{background:var(--p-content-hover-background)}
+.ac span{display:block;font-size:var(--text-small);color:var(--p-text-muted-color)}
+.book{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
+.book div{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4)}
+.book dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.book dd{margin:0;font-weight:var(--weight-strong)}
+.book dd.big{font-size:var(--text-card-title)}
+
+.preview{position:sticky;top:4.5rem}
+.paper{background:#fff;color:#111;border:1px solid #d4d4d8;padding:1.75rem 2rem;font-family:Arial,Helvetica,sans-serif;font-size:.76rem;line-height:1.55;text-transform:uppercase}
+.paper__head{display:flex;gap:.75rem;align-items:center;border-bottom:1px solid #999;padding-bottom:.6rem;margin-bottom:1rem}
+.paper__head b{color:#D61016;font-size:.7rem;line-height:1.2}
+.paper__head span{border-left:1px solid #111;padding-left:.75rem;font-weight:700}
+.paper h4{margin:0 0 .9rem;font-size:.78rem;text-decoration:underline}
+.paper p{margin:0 0 .8rem;text-align:justify}
+.paper .t{text-transform:none;font-weight:700}
+.paper mark{background:#fef3c7;color:inherit;padding:0 .1rem}
+.paper mark.gap{background:#fee2e2;color:#b91c1c;text-transform:none;font-weight:400}
+.paper mark.auto{background:#dbeafe}
+.paper u{font-weight:700}
+.paper__foot{display:flex;justify-content:space-between;gap:1rem;margin-top:1rem;text-transform:none;font-size:.68rem}
+.legend{display:flex;flex-wrap:wrap;gap:var(--space-3);font-size:var(--text-small);color:var(--p-text-muted-color)}
+.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;vertical-align:-1px;margin-right:var(--space-1)}
+
+.actions{position:sticky;bottom:0;background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-lg);padding:var(--space-3) var(--space-4);display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between}
+.missing{font-size:var(--text-small)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:var(--space-4);z-index:20}
+.dialog{background:var(--p-content-background);border-radius:var(--radius-lg);width:min(94vw,32rem);padding:var(--space-5);display:grid;gap:var(--space-4)}
+.dialog footer{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:var(--text-small);font-weight:var(--weight-strong);text-align:left;color:var(--p-text-muted-color);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color)}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color);vertical-align:top}
+tr.fresh{background:var(--ok-bg)}
+
+.files{display:grid;gap:var(--space-2)}
+.file{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4)}
+.file b{overflow-wrap:anywhere}
+.file.is-new{border-color:var(--ok-fg);background:var(--ok-bg)}
+.kv{display:grid;gap:var(--space-3);margin:0}
+.kv dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.kv dd{margin:0;font-weight:var(--weight-strong);overflow-wrap:anywhere}
+.after{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.after li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start}
+.empty{text-align:center;justify-items:center;padding:var(--space-6)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn--block{width:100%;justify-content:center}
+@media (max-width:1200px){.cols{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+@media (max-width:640px){
+  .page{padding:var(--space-4)}.card{padding:var(--space-4)}
+  .form-grid,.readbox,.search{grid-template-columns:minmax(0,1fr)}
+  .book{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .paper{padding:1rem}
+  table,tbody,tr,td{display:block}thead{display:none}
+  tr{border-bottom:1px solid var(--p-content-border-color);padding:var(--space-3) 0}
+  td{border:0;padding:var(--space-1) 0;display:grid;grid-template-columns:7rem minmax(0,1fr);gap:var(--space-2)}
+  td::before{content:attr(data-label);font-size:var(--text-small);color:var(--p-text-muted-color)}
+  .actions .btn{width:100%;justify-content:center}
+}
+</style>
+</head>
+<body>
+
+<div class="mockbar">
+  <strong>Simulación · Proyectos de investigación</strong>
+  <button class="btn" id="tabForm" aria-pressed="true" type="button">Nueva inscripción</button>
+  <button class="btn" id="tabSign" aria-pressed="false" type="button">Firma de la jefa</button>
+  <button class="btn" id="tabBook" aria-pressed="false" type="button">Libro de inscripciones</button>
+  <a class="btn" href="flujos.html" style="text-decoration:none">Flujos</a>
+  <button class="btn" id="theme" aria-pressed="false" type="button">Tema oscuro</button>
+</div>
+
+<div class="shell">
+  <aside class="side" aria-label="Menú lateral">
+    <div class="brand"><div class="brand__mark">A</div><div><b>Academical</b><span>UNADQTC</span></div></div>
+    <div class="nav">Asistencia</div><div class="nav">Documentos de gestión</div><div class="nav">Grados y títulos</div>
+    <div class="sub"><div>Convocatorias</div><div>Expedientes</div><div class="on">Proyectos de investigación</div><div>Autoridades</div></div>
+    <div class="nav">Órdenes de servicio</div>
+  </aside>
+
+  <!-- ===================== Nueva inscripción ===================== -->
+  <main class="page" id="viewForm">
+    <header class="page-head">
+      <div><h1>Nueva inscripción de proyecto</h1><p class="muted">Empieza por el expediente: el resto se completa solo donde es posible.</p></div>
+      <span class="tag tag--warn" id="stateTag">Borrador</span>
+    </header>
+
+    <div class="cols">
+      <div class="stack">
+
+        <section class="card" id="c1">
+          <div class="card__head"><h2><span class="num">1</span>Expediente</h2><span class="tag tag--info">Consulta al SGD</span></div>
+          <form class="search" id="expForm" novalidate>
+            <div class="form-field"><label for="expNum">N.° de expediente<span class="req">*</span></label><input id="expNum" inputmode="numeric" placeholder="Ej. 6350" autocomplete="off"></div>
+            <div class="form-field"><label for="expYear">Año</label><input id="expYear" inputmode="numeric" value="2026"></div>
+            <button class="btn btn--primary" type="submit">Buscar</button>
+          </form>
+          <div class="chips"><span class="small muted">Casos para probar:</span>
+            <button class="chip" type="button" data-exp="6350">6350 · un estudiante</button>
+            <button class="chip" type="button" data-exp="6411">6411 · dos carreras</button>
+            <button class="chip" type="button" data-exp="6502">6502 · sin DNI, varios nombres</button>
+            <button class="chip" type="button" data-exp="9999">9999 · no existe</button>
+          </div>
+          <div id="expOut" aria-live="polite"></div>
+        </section>
+
+        <section class="card is-locked" id="c2">
+          <div class="card__head"><h2><span class="num">2</span>Estudiante</h2><span class="tag tag--info">Búsqueda automática en el Core</span></div>
+          <div class="body" id="stuOut" aria-live="polite"></div>
+        </section>
+
+        <section class="card is-locked" id="c3">
+          <div class="card__head"><h2><span class="num">3</span>Proyecto</h2><span class="tag tag--secondary">Lo escribes tú</span></div>
+          <div class="body">
+            <div class="form-field"><label for="proj">Título del proyecto<span class="req">*</span></label>
+              <textarea id="proj" placeholder="Escribe el título tal como figura en el proyecto"></textarea>
+              <span class="hint">Se imprime tal como lo escribes. <button class="btn btn--text" type="button" id="projDemo">Usar el del ejemplo</button></span></div>
+          </div>
+        </section>
+
+        <section class="card is-locked" id="c4">
+          <div class="card__head"><h2><span class="num">4</span>Informe con opinión favorable</h2><span class="tag tag--info">Docentes del Core</span></div>
+          <div class="body">
+            <div class="form-grid">
+              <div class="form-field full" data-ac="inf"><label for="inf">Docente que informa<span class="req">*</span></label><input id="inf" placeholder="Nombres, apellidos o DNI" autocomplete="off"></div>
+              <div class="form-field"><label for="infNum">N.° de informe<span class="req">*</span></label><input id="infNum" inputmode="numeric" placeholder="Ej. 31"></div>
+              <div class="form-field"><label for="sigla">Sigla del docente</label><input id="sigla" placeholder="Se llena al elegir al docente">
+                <span class="hint">La trae el Core; corrígela si el informe usó otra.</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card is-locked" id="c5">
+          <div class="card__head"><h2><span class="num">5</span>Asesores</h2><span class="tag tag--info">Docentes del Core</span></div>
+          <div class="body">
+            <div class="form-grid">
+              <div class="form-field" data-ac="a1"><label for="a1">Asesor de especialidad<span class="req">*</span></label><input id="a1" placeholder="Nombres, apellidos o DNI" autocomplete="off"></div>
+              <div class="form-field" data-ac="a2"><label for="a2">Asesor metodológico<span class="req">*</span></label><input id="a2" placeholder="Nombres, apellidos o DNI" autocomplete="off"></div>
+            </div>
+            <div class="error" id="advErr" hidden>El mismo docente no puede ser los dos asesores</div>
+          </div>
+        </section>
+
+        <section class="card is-locked" id="c6">
+          <div class="card__head"><h2><span class="num">6</span>Inscripción en el libro</h2><span class="tag tag--success">Automático al firmar</span></div>
+          <div class="body">
+            <dl class="book">
+              <div><dt>Numeral</dt><dd id="bNum">—</dd></div>
+              <div><dt>Folio</dt><dd id="bFol">—</dd></div>
+              <div><dt>Fecha</dt><dd id="bDate">—</dd></div>
+              <div><dt>Páginas</dt><dd id="bPag">—</dd></div>
+            </dl>
+            <p class="hint" id="bHint"></p>
+          </div>
+        </section>
+
+        <div class="actions">
+          <div class="missing" id="missing" aria-live="polite">Busca un expediente para empezar</div>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space-2)">
+            <button class="btn" type="button" id="reset">Empezar de nuevo</button>
+            <button class="btn btn--primary" type="button" id="send">Generar y enviar a firma</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="preview stack" aria-label="Vista previa del documento">
+        <div class="card">
+          <div class="card__head"><h2>Vista previa</h2><span class="tag tag--secondary">Plantilla 140 del SGD</span></div>
+          <div class="paper" id="paper"></div>
+          <div class="legend"><span><i style="background:#fef3c7"></i>Dato cargado</span><span><i style="background:#dbeafe"></i>Automático</span><span><i style="background:#fee2e2"></i>Falta</span></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===================== Libro ===================== -->
+  <main class="page" id="viewBook" hidden>
+    <header class="page-head">
+      <div><h1>Libro de inscripciones</h1><p class="muted">Jefatura de Arte · 2026. El numeral y el folio se asignan solos cuando la jefatura firma.</p></div>
+      <button class="btn btn--primary" type="button" id="goForm">Nueva inscripción</button>
+    </header>
+    <section class="card">
+      <table>
+        <thead><tr><th>Numeral</th><th>Folio</th><th>Estudiante y proyecto</th><th>Expediente</th><th>Documento</th><th>Estado</th></tr></thead>
+        <tbody id="bookRows">
+          <tr><td data-label="Numeral">395</td><td data-label="Folio">402</td><td data-label="Estudiante"><b>Estudiante de ejemplo</b><br><span class="small muted">Título del proyecto de ejemplo</span></td><td data-label="Expediente">6298-2026</td><td data-label="Documento">391-2026</td><td data-label="Estado"><span class="tag tag--success">Firmado</span></td></tr>
+          <tr><td data-label="Numeral">394</td><td data-label="Folio">401</td><td data-label="Estudiante"><b>Estudiante de ejemplo</b><br><span class="small muted">Título del proyecto de ejemplo</span></td><td data-label="Expediente">6240-2026</td><td data-label="Documento">390-2026</td><td data-label="Estado"><span class="tag tag--success">Firmado</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- ===================== Firma de la jefa ===================== -->
+  <main class="page" id="viewSign" hidden>
+    <header class="page-head">
+      <div><h1>Por firmar</h1><p class="muted">Firma en Academical quien sea jefa de la oficina en la estructura del Core el día de la firma. Nadie más ve esta bandeja.</p></div>
+      <span class="tag tag--secondary" id="signOffice">Jefatura</span>
+    </header>
+
+    <section class="card empty" id="signEmpty">
+      <h2>No tienes documentos por firmar</h2>
+      <p class="muted">Cuando la oficina genere una inscripción aparecerá aquí.</p>
+      <button class="btn" type="button" id="emptyGo">Ir a nueva inscripción</button>
+    </section>
+
+    <div class="cols" id="signWork" hidden>
+      <section class="card">
+        <div class="card__head"><h2>Documento por firmar</h2><span class="tag tag--info">En firma</span></div>
+        <div class="paper" id="signPaper"></div>
+      </section>
+      <aside class="stack">
+        <section class="card">
+          <h2>Tu firma</h2>
+          <div class="person"><div class="avatar">MB</div><div><b>María Bravo</b><div class="small muted" id="signCargo"></div></div></div>
+          <dl class="kv" id="signSum"></dl>
+          <p class="hint">Jefa vigente según el Core. Si el Core cambia a la jefa o designa una encargada (E), el pendiente pasa a esa persona. Sin jefa vigente, la oficina no puede enviar a firma.</p>
+          <div class="msg">Al firmar se asignan el número del documento, el numeral, el folio y la fecha.</div>
+          <button class="btn btn--primary btn--block" type="button" id="doSign">Firmar con Firma Perú</button>
+          <button class="btn btn--block" type="button" id="doRet">Devolver con observación</button>
+          <div class="loading" id="signProg" aria-live="polite" hidden><span class="spin"></span><span id="signStep"></span></div>
+        </section>
+        <section class="card">
+          <h2>Después de firmar</h2>
+          <ul class="after">
+            <li><span class="num">1</span><span>Se asignan número, numeral, folio y fecha.</span></li>
+            <li><span class="num">2</span><span id="afterExp">El PDF firmado se adjunta al expediente.</span></li>
+            <li><span class="num">3</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <div class="stack" id="signDone" hidden>
+      <div class="msg msg--ok" id="doneMsg"></div>
+      <div class="cols">
+        <section class="card">
+          <div class="card__head"><h2 id="doneExp">Expediente en el SGD</h2><span class="tag tag--info">SGD</span></div>
+          <div class="files" id="doneFiles"></div>
+          <p class="hint">Solo se adjuntó el PDF firmado. El borrador no queda en el expediente y no se creó ninguna derivación.</p>
+        </section>
+        <section class="card">
+          <div class="card__head"><h2>Inscripción</h2><span class="tag tag--success">Firmado</span></div>
+          <dl class="kv" id="doneKv"></dl>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space-2)"><button class="btn" type="button">Ver PDF firmado</button><button class="btn" type="button" id="doneBook">Ver en el libro</button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="ret" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="retT">
+    <h2 id="retT">Devolver con observación</h2>
+    <div class="form-field"><label for="retWhy">Qué debe corregir la oficina<span class="req">*</span></label><textarea id="retWhy"></textarea><span class="error" id="retErr" hidden>Escribe la observación</span></div>
+    <p class="hint">La inscripción vuelve a borrador. No se gasta número, numeral ni folio.</p>
+    <footer><button class="btn" type="button" id="retNo">Cancelar</button><button class="btn btn--primary" type="button" id="retYes">Devolver</button></footer>
+  </div>
+</div>
+
+<div class="overlay" id="confirm" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cfT">
+    <h2 id="cfT">Enviar a firma</h2>
+    <p id="cfText"></p>
+    <div class="msg msg--warn">Después de enviar ya no se puede corregir. Si la jefatura lo devuelve, vuelve a borrador sin gastar numeral ni folio.</div>
+    <footer><button class="btn" type="button" id="cfNo">Cancelar</button><button class="btn btn--primary" type="button" id="cfYes">Enviar a firma</button></footer>
+  </div>
+</div>
+
+<script>
+/* Datos de ejemplo. En la pantalla real: expedientes del SGD, estudiantes y docentes del Core, denominaciones del catálogo de Grados y títulos. */
+var EXPS = {
+  '6350': {fecha:'30 de octubre del 2026', interesado:'Brizayda Huamán Rodriguez', dni:'7045••••', via:'Mesa de partes virtual', asunto:'Solicita inscripción de proyecto de investigación', by:'dni', matches:['s1'], pages:60, file:'PROYECTO DE INVESTIGACION.pdf', files:['INFORME DEL ASESOR PRACTICO.pdf','INFORME DEL ASESOR METODOLOGICO.pdf','SOLICITUD DE REV E INSCRIP PROYECTO DE INVESTIGACION.pdf','PROYECTO DE INVESTIGACION.pdf']},
+  '6411': {fecha:'5 de noviembre del 2026', interesado:'Luis Alberto Quispe Mamani', dni:'7312••••', via:'Mesa de partes virtual', asunto:'Solicita inscripción de proyecto de investigación', by:'dni', matches:['s2','s3'], pages:74, file:'proyecto.pdf', files:['solicitud.pdf','informe-del-asesor.pdf','proyecto.pdf']},
+  '6502': {fecha:'12 de noviembre del 2026', interesado:'Rosa Huamán', dni:null, via:'Ventanilla', asunto:'Inscripción de proyecto de tesis', by:'name', matches:['s4','s5','s6'], pages:58, file:'tesis-proyecto.pdf', files:['solicitud.pdf','tesis-proyecto.pdf']}
+};
+var STUDENTS = {
+  s1:{name:'Brizayda Huamán Rodriguez', code:'20C0147', g:'F', fac:'Arte', car:'Conservación y Restauración de Obras de Arte', jef:'A'},
+  s2:{name:'Luis Alberto Quispe Mamani', code:'18A0032', g:'M', fac:'Arte', car:'Artes Visuales', jef:'A'},
+  s3:{name:'Luis Alberto Quispe Mamani', code:'21E0210', g:'M', fac:'Educación', car:'Educación Artística', jef:'E'},
+  s4:{name:'Rosa Huamán Ccori', code:'19A0088', g:'F', fac:'Arte', car:'Artes Visuales', jef:'A'},
+  s5:{name:'Rosa María Huamán Puma', code:'20E0051', g:'F', fac:'Educación', car:'Educación Artística', jef:'E'},
+  s6:{name:'Rosa Huamán Condori', code:'17C0019', g:'F', fac:'Arte', car:'Conservación y Restauración de Obras de Arte', jef:'A'}
+};
+var TITLES = { /* catálogo de denominaciones de Grados y títulos: variante por sexo */
+  'Conservación y Restauración de Obras de Arte':{M:'Licenciado en Conservación y Restauración de Obras de Arte',F:'Licenciada en Conservación y Restauración de Obras de Arte'},
+  'Artes Visuales':{M:'Licenciado en Artes Visuales',F:'Licenciada en Artes Visuales'},
+  'Educación Artística':{M:'Licenciado en Educación Artística',F:'Licenciada en Educación Artística'}
+};
+var BOOKS = {A:{name:'Arte', code:'UNADQTC/VPA-JFA', office:'Oficina ESABAC Arte', num:396, fol:403, doc:392}, E:{name:'Educación', code:'UNADQTC/VPA-JFE', office:'Oficina ESABAC Educación', num:56, fol:58, doc:56}};
+var TEACHERS = [
+  {n:'Art. Marco Antonio Luque Huanca', dni:'2384••••', q:'2384', s:'UNADQTC/CROA-MALH', d:'Conservación y Restauración'},
+  {n:'Mg. Jennefer Paola Ccopa Alegre', dni:'4120••••', q:'4120', s:'UNADQTC/CROA-JPCA', d:'Conservación y Restauración'},
+  {n:'Dr. Enrique Alonso León Maristany', dni:'2399••••', q:'2399', s:'UNADQTC/DAA-EALM', d:'Departamento Académico de Arte'},
+  {n:'Mg. Docente de Ejemplo Uno', dni:'4011••••', q:'4011', s:'UNADQTC/DAA-DEU', d:'Departamento Académico de Arte'},
+  {n:'Lic. Docente de Ejemplo Dos', dni:'4502••••', q:'4502', s:'UNADQTC/DAE-DED', d:'Departamento Académico de Educación'}
+];
+var S = {}, TURNO = 0;
+var $ = function(id){return document.getElementById(id);};
+function norm(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+function today(){var m=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],d=new Date();return d.getDate()+' de '+m[d.getMonth()]+' del '+d.getFullYear();}
+function initials(n){var p=n.split(' ');return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase();}
+function lock(id,on){$(id).classList.toggle('is-locked',on);}
+function done(id,on){$(id).classList.toggle('is-done',on);}
+
+/* ---------- 1. Expediente (SGD) ---------- */
+function searchExp(){
+  var n=$('expNum').value.trim(), y=$('expYear').value.trim();
+  resetAfterExp();
+  if(!/^\d+$/.test(n)){ $('expOut').innerHTML='<p class="error">Escribe el número del expediente, solo dígitos</p>'; return; }
+  $('expOut').innerHTML='<div class="loading"><span class="spin"></span>Consultando el SGD…</div><div class="sk" style="margin-top:.75rem"></div><div class="sk" style="margin-top:.5rem;width:60%"></div>';
+  var turno=++TURNO;
+  setTimeout(function(){
+    if(turno!==TURNO) return;
+    var e=EXPS[n];
+    if(!e || y!=='2026'){ $('expOut').innerHTML='<div class="msg msg--error">El SGD no tiene el expediente '+esc(n)+'-'+esc(y)+'. Revisa el número y el año.</div>'; return; }
+    S.exp={n:n,y:y,d:e};
+    $('expOut').innerHTML='<dl class="readbox"><div><dt>Fecha de ingreso</dt><dd>'+e.fecha+'</dd></div><div><dt>Ingresó por</dt><dd>'+e.via+'</dd></div>'+
+      '<div><dt>Presentado por</dt><dd>'+esc(e.interesado)+'</dd></div><div><dt>Documento</dt><dd>'+(e.dni?'DNI '+e.dni:'No figura en el expediente')+'</dd></div>'+
+      '<div class="full" style="grid-column:1/-1"><dt>Asunto</dt><dd>'+esc(e.asunto)+'</dd></div></dl>';
+    done('c1',true); searchStudent(e); render();
+  },900);
+}
+/* ---------- 2. Estudiante (Core), automático ---------- */
+function searchStudent(e){
+  lock('c2',false);
+  $('stuOut').innerHTML='<div class="loading"><span class="spin"></span>'+(e.by==='dni'?'Buscando en el Core por el DNI del expediente…':'El expediente no trae DNI: buscando en el Core por nombre…')+'</div><div class="sk"></div><div class="sk" style="width:70%"></div>';
+  var turno=TURNO;
+  setTimeout(function(){
+    if(turno!==TURNO||!S.exp) return;
+    if(e.matches.length===1){ pickStudent(e.matches[0],true); return; }
+    var why=e.by==='dni'?'Esta persona tiene '+e.matches.length+' registros académicos. Elige con cuál se inscribe el proyecto.':'Hay '+e.matches.length+' estudiantes con ese nombre. Elige al que presentó el expediente.';
+    var h='<div class="msg msg--warn">'+why+'</div><div class="options" role="radiogroup" aria-label="Estudiantes encontrados">';
+    e.matches.forEach(function(k){var s=STUDENTS[k];h+='<label class="option"><input type="radio" name="stu" value="'+k+'"><span><b>'+esc(s.name)+'</b><span class="small muted">Código '+s.code+' · Facultad de '+s.fac+' · '+esc(s.car)+'</span></span></label>';});
+    $('stuOut').innerHTML=h+'</div>';
+    Array.prototype.forEach.call(document.getElementsByName('stu'),function(r){r.addEventListener('change',function(){pickStudent(r.value,false);});});
+  },1000);
+}
+function pickStudent(k,auto){
+  var s=STUDENTS[k]; S.stu=s; S.title=TITLES[s.car][s.g]; S.book=BOOKS[s.jef];
+  $('stuOut').innerHTML=(auto?'<div class="msg msg--ok">Encontrado en el Core por el DNI del expediente.</div>':'')+
+    '<div class="person"><div class="avatar">'+initials(s.name)+'</div><div><b>'+esc(s.name)+'</b><div class="small muted">Código '+s.code+' · '+(s.g==='F'?'Femenino · «la señorita»':'Masculino · «el señor»')+'</div></div>'+
+    (S.exp.d.matches.length>1?'<button class="btn btn--text" type="button" id="stuChange">Cambiar</button>':'')+'</div>'+
+    '<dl class="readbox"><div><dt>Facultad</dt><dd>'+s.fac+'</dd></div><div><dt>Jefatura que inscribe</dt><dd>'+S.book.name+' · '+S.book.code.split('/')[1]+'</dd></div><div style="grid-column:1/-1"><dt>Carrera profesional</dt><dd>'+esc(s.car)+'</dd></div></dl>'+
+    '<div class="form-field"><label for="title">Título profesional a obtener</label><input id="title"><span class="hint">Generado con el catálogo de denominaciones de Grados y títulos, según la carrera y el sexo. Se puede corregir.</span></div>';
+  $('title').value=S.title; $('title').addEventListener('input',function(){S.title=this.value;render();});
+  if($('stuChange')) $('stuChange').addEventListener('click',function(){S.stu=null;S.book=null;searchStudent(S.exp.d);lockRest(true);render();});
+  done('c2',true); lockRest(false);
+    render();
+}
+function renderBook(){
+  var b=S.book,e=S.exp; if(!b){['bNum','bFol','bDate','bPag'].forEach(function(i){$(i).textContent='—';$(i).className='';});$('bHint').textContent='';return;}
+  ['bNum','bFol','bDate'].forEach(function(i){$(i).className=S.signed?'big':'';});
+  $('bNum').textContent=S.signed?S.num:'Al firmar'; $('bFol').textContent=S.signed?S.fol:'Al firmar'; $('bDate').textContent=S.signed?today():'Al firmar';
+  $('bPag').textContent=e.d.pages; $('bPag').className='big';
+  $('bHint').textContent=S.signed?'Asignados en el momento de la firma, en el libro de '+b.name+' 2026.':'Páginas contadas del PDF del expediente ('+e.d.file+'). Numeral, folio y fecha se generan solos cuando la jefatura firma; hoy los siguientes del libro de '+b.name+' son '+b.num+' y '+b.fol+'.';
+}
+function lockRest(on){['c3','c4','c5','c6'].forEach(function(c){lock(c,on);});}
+function resetAfterExp(){TURNO++;S={};['c1','c2','c3','c4','c5','c6'].forEach(function(c){done(c,false);});lock('c2',true);lockRest(true);$('stuOut').innerHTML='';
+  ['proj','inf','infNum','sigla','a1','a2'].forEach(function(i){$(i).value='';});$('stateTag').textContent='Borrador';$('stateTag').className='tag tag--warn';render();}
+
+/* ---------- Docentes: sugerencias ---------- */
+function setupAc(id){
+  var box=document.querySelector('[data-ac="'+id+'"]'), inp=$(id), list=null;
+  function close(){if(list){list.remove();list=null;}}
+  inp.addEventListener('input',function(){
+    S[id]=null; close(); var q=inp.value.trim().toLowerCase(); render(); if(q.length<2) return;
+    var words=norm(q).split(/\s+/);var r=TEACHERS.filter(function(t){var hay=norm(t.n)+' '+t.q;return words.every(function(w){return hay.indexOf(w)>-1;});});
+    list=document.createElement('div'); list.className='ac';
+    if(!r.length){list.innerHTML='<span style="padding:.5rem .75rem">Ningún docente activo coincide</span>';}
+    r.forEach(function(t){var b=document.createElement('button');b.type='button';b.innerHTML=esc(t.n)+'<span>DNI '+t.dni+' · '+esc(t.d)+'</span>';
+      b.addEventListener('click',function(){inp.value=t.n;S[id]=t;if(id==='inf'){$('sigla').value=t.s;}close();render();});list.appendChild(b);});
+    box.appendChild(list);
+  });
+  inp.addEventListener('blur',function(){setTimeout(close,180);});
+}
+['inf','a1','a2'].forEach(setupAc);
+
+/* ---------- Vista previa y pendientes ---------- */
+function m(v,label,cls){return v?'<mark'+(cls?' class="'+cls+'"':'')+'>'+esc(String(v))+'</mark>':'<mark class="gap">['+label+']</mark>';}
+function render(){
+  var e=S.exp, s=S.stu, b=S.book, proj=$('proj').value.trim(), infNum=$('infNum').value.trim(), sig=$('sigla').value.trim(), pages=e?e.d.pages:'', sg=S.signed;
+  renderBook();
+  var pend='<mark class="auto">al firmar</mark>';
+  var who=s?(s.g==='F'?'la señorita ':'el señor ')+s.name:'';
+  var same=S.a1&&S.a2&&S.a1===S.a2; $('advErr').hidden=!same;
+  done('c3',!!proj); done('c4',!!(S.inf&&/^\d+$/.test(infNum)&&sig)); done('c5',!!(S.a1&&S.a2&&!same)); done('c6',!!sg);
+  $('paper').innerHTML=
+    '<div class="paper__head"><b>Universidad Nacional de Arte<br>Diego Quispe Tito del Cusco</b><span>'+(b?b.office:'Oficina ESABAC')+'</span></div>'+
+    '<h4>Inscripción de proyecto de investigación N '+(S.docNum?m(S.docNum,'','auto'):'<mark class="auto">al firmar</mark>')+'-2026-'+(b?b.code:'UNADQTC/…')+'</h4>'+
+    '<p>Visto el expediente N° '+m(e?e.n+' - '+e.y:'','expediente')+' de fecha '+m(e?e.d.fecha:'','fecha')+' presentado por '+m(who,'estudiante')+' de la '+m(s?'Facultad de '+s.fac+', carrera profesional de '+s.car:'','facultad y carrera')+'; quien peticiona la inscripción de su proyecto de investigación titulado:</p>'+
+    '<p class="t">'+m(proj,'título del proyecto')+'</p>'+
+    '<p>Para la obtención del título profesional de '+m(s?S.title:'','título a obtener')+', asimismo acompaña un ejemplar con el <b>informe N° '+m(infNum&&sig?infNum+' – 2026 - '+sig:'','informe')+'</b> presentado por '+m(S.inf?S.inf.n:'','docente')+' con opinión favorable, en los términos siguientes:</p>'+
+    '<p><u>Primero:</u> aprobar e inscribir el proyecto de investigación titulado: <span class="t">'+m(proj,'título del proyecto')+'</span>. El mismo que será desarrollado por '+m(who,'estudiante')+'.</p>'+
+    '<p><u>Segundo:</u> se designa como asesores a los siguientes docentes<br>➢ Asesor de especialidad – '+m(S.a1?S.a1.n:'','asesor')+'<br>➢ Asesor metodológico – '+m(S.a2?S.a2.n:'','asesor')+'</p>'+
+    '<p><u>Tercero:</u> el presente proyecto de investigación se inscribe en el <b>numeral '+(sg?m(S.num,'','auto'):pend)+' y folio '+(sg?m(S.fol,'','auto'):pend)+' consta de '+m(pages,'páginas','auto')+' páginas, de fecha '+(sg?m(today(),'','auto'):pend)+'.</b></p>'+
+    '<div class="paper__foot"><span>'+(sg?'Firmado digitalmente por:<br>Jefatura de '+b.name+' · '+today():'Firma pendiente de la jefatura')+'</span><span>Cusco, '+(sg?today():'fecha de la firma')+'</span></div>';
+  var miss=[];
+  if(!e) miss.push('expediente'); else { if(!s) miss.push('estudiante'); if(!proj) miss.push('título del proyecto'); if(!S.inf) miss.push('docente que informa'); if(!/^\d+$/.test(infNum)) miss.push('n.° de informe');
+    if(!S.a1) miss.push('asesor de especialidad'); if(!S.a2) miss.push('asesor metodológico'); if(same) miss.push('asesores distintos'); }
+  S.miss=miss;
+  renderSign();
+  if(!S.sent) $('missing').innerHTML=!e?'Busca un expediente para empezar':(miss.length?'<b>Falta:</b> '+miss.join(', '):'<span class="tag tag--success">Todo listo para enviar a firma</span>');
+}
+['proj','infNum','sigla'].forEach(function(i){$(i).addEventListener('input',render);});
+$('projDemo').addEventListener('click',function(){$('proj').value='Diagnóstico y propuesta de intervención del mueble policromado perteneciente a la colección del Museo Inka del Cusco';render();});
+$('expForm').addEventListener('submit',function(ev){ev.preventDefault();searchExp();});
+Array.prototype.forEach.call(document.querySelectorAll('[data-exp]'),function(c){c.addEventListener('click',function(){$('expNum').value=c.dataset.exp;$('expYear').value='2026';searchExp();});});
+$('reset').addEventListener('click',function(){$('expNum').value='';$('expOut').innerHTML='';resetAfterExp();$('expNum').focus();});
+
+/* ---------- Enviar a firma ---------- */
+$('send').addEventListener('click',function(){
+  if(S.sent) return;
+  if(!S.exp||S.miss.length){ $('missing').innerHTML='<span class="error"><b>No se puede enviar todavía.</b> Falta: '+(S.exp?S.miss.join(', '):'expediente')+'</span>'; return; }
+  $('cfText').textContent='Se generará la inscripción de '+S.stu.name+' y pasará a la firma de la jefatura de '+S.book.name+'. El numeral, el folio y la fecha se asignan cuando firme, y el PDF firmado se adjunta al expediente.';
+  $('confirm').hidden=false; $('cfYes').focus();
+});
+$('cfNo').addEventListener('click',function(){$('confirm').hidden=true;});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){$('confirm').hidden=true;$('ret').hidden=true;}});
+function bookRow(){
+  var sg=S.signed;
+  return '<td data-label="Numeral">'+(sg?S.num:'Al firmar')+'</td><td data-label="Folio">'+(sg?S.fol:'Al firmar')+'</td><td data-label="Estudiante"><b>'+esc(S.stu.name)+'</b><br><span class="small muted">'+esc($('proj').value.trim())+'</span></td><td data-label="Expediente">'+S.exp.n+'-'+S.exp.y+'</td><td data-label="Documento">'+(sg?S.docNum+'-2026':'Al firmar')+'</td><td data-label="Estado"><span class="tag tag--'+(sg?'success">Firmado':'info">En firma')+'</span></td>';
+}
+$('cfYes').addEventListener('click',function(){
+  $('confirm').hidden=true; S.sent=true; $('stateTag').textContent='En firma'; $('stateTag').className='tag tag--info';
+  $('missing').innerHTML='<span class="tag tag--info">En firma</span> Esperando la firma de la jefa. <button class="btn btn--text" type="button" id="goSign">Ver como la jefa</button>';
+  S.row=document.createElement('tr'); S.row.className='fresh'; S.row.innerHTML=bookRow(); $('bookRows').insertBefore(S.row,$('bookRows').firstChild);
+  $('goSign').addEventListener('click',function(){show('sign');});
+  render();
+});
+
+/* ---------- Firma de la jefa y adjuntado al expediente ---------- */
+function renderSign(){
+  var pend=!!(S.sent&&!S.signed), b=S.book, e=S.exp;
+  $('tabSign').textContent='Firma de la jefa'+(pend?' (1)':'');
+  $('signEmpty').hidden=pend||!!S.signed; $('signWork').hidden=!pend; $('signDone').hidden=!S.signed;
+  if(!b) return;
+  $('signOffice').textContent='Jefatura de '+b.name;
+  if(pend){
+    $('signPaper').innerHTML=$('paper').innerHTML;
+    $('signCargo').textContent=b.office.replace('Oficina ','Encargada de ')+' · según el Core';
+    $('signSum').innerHTML='<div><dt>Estudiante</dt><dd>'+esc(S.stu.name)+'</dd></div><div><dt>Expediente</dt><dd>'+e.n+'-'+e.y+'</dd></div><div><dt>Proyecto</dt><dd>'+esc($('proj').value.trim())+'</dd></div>';
+    $('afterExp').textContent='El PDF firmado se adjunta al expediente '+e.n+'-'+e.y+' del SGD.';
+  }
+  if(S.signed){
+    var doc='INSCRIPCION DE PROYECTO DE INVESTIGACION N '+S.docNum+'-2026-'+b.code;
+    $('doneMsg').textContent='Firmado y adjuntado al expediente '+e.n+'-'+e.y+'.';
+    $('doneExp').textContent='Expediente '+e.n+'-'+e.y+' en el SGD';
+    var h='<div class="file is-new"><div><b>'+esc(doc.replace('/','-'))+'.pdf</b><div class="small">Firmado digitalmente · '+today()+'</div></div><span class="tag tag--success">Nuevo</span></div>';
+    e.d.files.forEach(function(f){h+='<div class="file"><div><b>'+esc(f)+'</b><div class="small muted">Presentado con la solicitud</div></div></div>';});
+    $('doneFiles').innerHTML=h;
+    $('doneKv').innerHTML='<div><dt>Documento</dt><dd>'+esc(doc)+'</dd></div><div><dt>Numeral y folio</dt><dd>'+S.num+' · '+S.fol+'</dd></div><div><dt>Fecha</dt><dd>'+today()+'</dd></div><div><dt>Clave de verificación</dt><dd>a7m2qx9d</dd></div><div><dt>Firmó</dt><dd>María Bravo · Jefatura de '+b.name+'</dd></div>';
+  }
+}
+$('doSign').addEventListener('click',function(){
+  var steps=['Abriendo Firma Perú…','Firmando con tu certificado…','Asignando número, numeral y folio…','Adjuntando el PDF firmado al expediente…'], i=0;
+  $('doSign').disabled=true; $('doRet').disabled=true; $('signProg').hidden=false;
+  (function next(){
+    if(i<steps.length){ $('signStep').textContent=steps[i++]; setTimeout(next,850); return; }
+    var b=S.book; S.signed=true; S.num=b.num++; S.fol=b.fol++; S.docNum=b.doc++;
+    $('doSign').disabled=false; $('doRet').disabled=false; $('signProg').hidden=true;
+    $('stateTag').textContent='Firmado'; $('stateTag').className='tag tag--success';
+    $('missing').innerHTML='<span class="tag tag--success">Firmado</span> Documento '+S.docNum+'-2026 · numeral '+S.num+' · folio '+S.fol+' · adjuntado al expediente. <button class="btn btn--text" type="button" id="seeBook">Ver en el libro</button>';
+    $('seeBook').addEventListener('click',function(){show('book');});
+    S.row.innerHTML=bookRow(); render(); window.scrollTo(0,0);
+  })();
+});
+$('doRet').addEventListener('click',function(){$('retWhy').value='';$('retErr').hidden=true;$('ret').hidden=false;$('retWhy').focus();});
+$('retNo').addEventListener('click',function(){$('ret').hidden=true;});
+$('retWhy').addEventListener('input',function(){$('retErr').hidden=true;});
+$('retYes').addEventListener('click',function(){
+  var why=$('retWhy').value.trim(); if(!why){$('retErr').hidden=false;return;}
+  $('ret').hidden=true; S.sent=false; if(S.row){S.row.remove();S.row=null;}
+  $('stateTag').textContent='Devuelto'; $('stateTag').className='tag tag--warn';
+  render(); $('missing').innerHTML='<span class="tag tag--warn">Devuelto por la jefa</span> '+esc(why); show('form');
+});
+$('doneBook').addEventListener('click',function(){show('book');});
+$('emptyGo').addEventListener('click',function(){show('form');});
+
+/* ---------- Vistas y tema ---------- */
+function show(v){['form','sign','book'].forEach(function(k){var id=k.charAt(0).toUpperCase()+k.slice(1);$('view'+id).hidden=k!==v;$('tab'+id).setAttribute('aria-pressed',k===v);});window.scrollTo(0,0);}
+$('tabForm').addEventListener('click',function(){show('form');});$('tabSign').addEventListener('click',function(){show('sign');});$('tabBook').addEventListener('click',function(){show('book');});$('goForm').addEventListener('click',function(){show('form');});
+$('theme').addEventListener('click',function(){var d=document.documentElement.classList.toggle('app-dark');this.setAttribute('aria-pressed',d);this.textContent=d?'Tema claro':'Tema oscuro';});
+render();
+</script>
+</body>
+</html>

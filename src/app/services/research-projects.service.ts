@@ -1,0 +1,216 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { ApiData } from '../models/api/api-data.model';
+
+export type InscriptionStatus = 'draft' | 'in_signature' | 'returned' | 'pending_attachment' | 'signed';
+export type HeadshipKey = 'arte' | 'educacion';
+
+/** A student as Core has them, with the headship and the professional title that follow from the career. */
+export interface ResearchStudent {
+  code: string;
+  document_number: string | null;
+  name: string;
+  gender: 'M' | 'F' | null;
+  faculty: string | null;
+  career: string | null;
+  career_code: string | null;
+  specialization: string | null;
+  campus: string | null;
+  active: boolean;
+  headship: HeadshipKey | null;
+  professional_title: string | null;
+}
+
+/** A member of staff found by names, last names or document number. */
+export interface ResearchStaffOption {
+  document_number: string;
+  name: string;
+  profile_type?: string | null;
+  position?: string | null;
+  office?: string | null;
+  prefix?: string | null;
+}
+
+export interface ResearchReport extends ResearchStaffOption {
+  number: string | null;
+  acronym: string | null;
+}
+
+export interface ExpedienteFile {
+  name: string;
+  pages: number | null;
+  main: boolean;
+}
+
+export interface Expediente {
+  year: number;
+  number: number;
+  date: string | null;
+  subject: string | null;
+  document_type: string | null;
+  applicant: { name: string | null; document_number: string | null };
+  files: ExpedienteFile[];
+  project_file: { name: string; pages: number | null } | null;
+}
+
+export interface ResearchInscription {
+  id: number;
+  status: InscriptionStatus;
+  expediente: { year: number; number: number; date: string | null };
+  headship: HeadshipKey | null;
+  headship_label: string | null;
+  student: ResearchStudent | null;
+  professional_title: string | null;
+  project_title: string | null;
+  project_file: string | null;
+  project_pages: number | null;
+  report: ResearchReport | null;
+  advisers: ResearchStaffOption[];
+  missing: string[];
+  return_reason: string | null;
+  document: { number: number; year: number; code: string } | null;
+  numeral: number | null;
+  folio: number | null;
+  signed_by: { name?: string; title?: string; verification_code?: string | null } | null;
+  signing_prepared: boolean;
+  sent_at: string | null;
+  signed_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ExpedienteLookup {
+  expediente: Expediente;
+  students: ResearchStudent[];
+  students_searched_by: 'document' | 'name' | null;
+  core_unavailable: boolean;
+  inscription: ResearchInscription | null;
+}
+
+export interface HeadshipHead {
+  headship: HeadshipKey;
+  label: string;
+  head: { person_id: number; name: string; title: string; condition: string | null } | null;
+  core_unavailable: boolean;
+}
+
+/** What the office may change in a draft. People travel as their code or document; the API reads them again. */
+export interface InscriptionInput {
+  expediente_year?: number;
+  expediente_number?: number;
+  student_code?: string | null;
+  professional_title?: string | null;
+  project_title?: string | null;
+  project_file?: string | null;
+  project_pages?: number | null;
+  report?: { document_number: string; number: string | null; acronym: string | null } | null;
+  advisers?: { document_number: string }[];
+}
+
+export interface SigningAccess {
+  can_sign: boolean;
+  headships: HeadshipKey[];
+  core_unavailable: boolean;
+}
+
+export interface ResearchSigningSession {
+  session_id: string;
+  expires_at: string | null;
+  signing_mode: 'real' | 'simulated' | 'choose';
+  document: { number: number; year: number; code: string };
+  numeral: number;
+  folio: number;
+  firmaperu: { script_url: string; port: number; param: string };
+}
+
+/** Inscription of research projects: the office's screens (Grados y títulos) and the tray of the head who signs. */
+@Injectable({ providedIn: 'root' })
+export class ResearchProjectsService {
+  private readonly office = `${environment.apiUrl}/degrees-titles/research-projects`;
+  private readonly tray = `${environment.apiUrl}/research-projects/signing`;
+
+  constructor(private http: HttpClient) {}
+
+  list(filters: { headship?: HeadshipKey | null; status?: InscriptionStatus | null } = {}): Observable<ApiData<ResearchInscription[]>> {
+    let params = new HttpParams();
+    if (filters.headship) params = params.set('headship', filters.headship);
+    if (filters.status) params = params.set('status', filters.status);
+
+    return this.http.get<ApiData<ResearchInscription[]>>(this.office, { params });
+  }
+
+  get(id: number): Observable<ApiData<ResearchInscription>> {
+    return this.http.get<ApiData<ResearchInscription>>(`${this.office}/${id}`);
+  }
+
+  expediente(year: number, number: number): Observable<ApiData<ExpedienteLookup>> {
+    return this.http.get<ApiData<ExpedienteLookup>>(`${this.office}/expediente`, { params: new HttpParams().set('year', year).set('number', number) });
+  }
+
+  students(term: string): Observable<ApiData<ResearchStudent[]>> {
+    return this.http.get<ApiData<ResearchStudent[]>>(`${this.office}/students`, { params: new HttpParams().set('q', term) });
+  }
+
+  staff(term: string): Observable<ApiData<ResearchStaffOption[]>> {
+    return this.http.get<ApiData<ResearchStaffOption[]>>(`${this.office}/staff`, { params: new HttpParams().set('q', term) });
+  }
+
+  heads(): Observable<ApiData<HeadshipHead[]>> {
+    return this.http.get<ApiData<HeadshipHead[]>>(`${this.office}/heads`);
+  }
+
+  create(body: InscriptionInput): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(this.office, body);
+  }
+
+  update(id: number, body: InscriptionInput): Observable<ApiData<ResearchInscription>> {
+    return this.http.put<ApiData<ResearchInscription>>(`${this.office}/${id}`, body);
+  }
+
+  send(id: number): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/send`, {});
+  }
+
+  remove(id: number): Observable<ApiData<{ deleted: boolean }>> {
+    return this.http.delete<ApiData<{ deleted: boolean }>>(`${this.office}/${id}`);
+  }
+
+  /** The document as it stands: preview without numbers, the one being signed, or the signed one. */
+  pdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.office}/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  /** Retries what is left after the signature: attaching the signed PDF to the expediente. */
+  attach(id: number): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/attach`, {});
+  }
+
+  signingAccess(): Observable<ApiData<SigningAccess>> {
+    return this.http.get<ApiData<SigningAccess>>(`${this.tray}/access`);
+  }
+
+  pendingSignature(): Observable<ApiData<ResearchInscription[]>> {
+    return this.http.get<ApiData<ResearchInscription[]>>(`${this.tray}/pending`);
+  }
+
+  signingPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.tray}/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  openSigning(id: number): Observable<ApiData<ResearchSigningSession>> {
+    return this.http.post<ApiData<ResearchSigningSession>>(`${this.tray}/${id}/open`, {});
+  }
+
+  cancelSigning(id: number): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.tray}/${id}/cancel`, {});
+  }
+
+  returnToOffice(id: number, reason: string): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.tray}/${id}/return`, { reason });
+  }
+
+  completeSigning(id: number): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.tray}/${id}/complete`, {});
+  }
+}
