@@ -148,8 +148,18 @@
                     </div>
                     <p-button label="Cambiar" severity="secondary" [text]="true" size="small" (onClick)="changeStudent()" />
                   </div>
-                  @if (!student()!.headship) {
-                    <p-message severity="error">Su facultad no corresponde a la Jefatura de Arte ni a la de Educación, así que no hay quién firme. Revisa su carrera en el Core.</p-message>
+                  @if (!student()!.headship && canChooseHeadship()) {
+                    <p-message severity="warn">El Core no dice a qué jefatura corresponde este estudiante. Como administrador puedes elegirla; conviene además actualizar sus datos en el Core.</p-message>
+                    <app-form-field label="Jefatura que firma" for="rp-headship" [required]="true" [error]="submitted() && !chosenHeadship() ? 'Elige la jefatura.' : ''">
+                      <p-select inputId="rp-headship" [options]="heads()" optionLabel="label" optionValue="headship" placeholder="Elige la jefatura" appendTo="body" styleClass="w-full"
+                                [ngModel]="chosenHeadship()" (ngModelChange)="chosenHeadship.set($event)" />
+                    </app-form-field>
+                  } @else if (!student()!.headship) {
+                    @if (!student()!.faculty && !student()!.career) {
+                      <p-message severity="error">El Core no tiene la facultad ni la carrera de este estudiante, así que no se puede saber qué jefatura firma. Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice los datos del estudiante.</p-message>
+                    } @else {
+                      <p-message severity="error">Su carrera no corresponde a la Jefatura de Arte ni a la de Educación, así que no hay quién firme. Comunícate con la Oficina de Tecnologías de la Información (OTI) para que revise los datos del estudiante.</p-message>
+                    }
                   }
                 } @else {
                   @if (coreUnavailable()) {
