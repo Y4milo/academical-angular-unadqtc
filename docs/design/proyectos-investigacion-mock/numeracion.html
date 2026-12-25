@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta: numeración del libro de inscripciones</title>
+<style>
+/* Tokens de Academical: src/styles.css + InstitutionalPreset (app.config.ts). La maqueta imita PrimeNG con HTML simple; la pantalla real usa los componentes. Todos los datos son de ejemplo. */
+:root{
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-5:1.5rem;--space-6:2rem;
+  --radius-md:.5rem;--radius-lg:.75rem;
+  --font-sans:'Segoe UI','Selawik',Roboto,'Helvetica Neue',sans-serif;
+  --text-title:1.75rem;--text-card-title:1.125rem;--text-body:.9375rem;--text-small:.8125rem;--text-label:.75rem;
+  --weight-regular:400;--weight-strong:600;--weight-title:700;
+  --p-primary-color:#D61016;--p-primary-hover:#B80E13;--p-primary-contrast-color:#fff;
+  --ground:#FAFAFA;--p-content-background:#fff;--p-content-hover-background:#F4F4F5;--p-content-border-color:#E4E4E7;
+  --p-text-color:#3D393B;--p-text-muted-color:#6B6B6A;--field-border:#D4D4D8;
+  --p-highlight-background:#FCEEEF;--p-highlight-color:#960B0F;
+  --ok-bg:#dcfce7;--ok-fg:#15803d;--info-bg:#e0f2fe;--info-fg:#0369a1;--warn-bg:#ffedd5;--warn-fg:#c2410c;--sec-bg:#F4F4F5;--sec-fg:#52525B;--err-bg:#fee2e2;--err-fg:#b91c1c;
+  --skeleton:#E4E4E7;
+}
+html.app-dark{
+  --p-primary-color:#E14E53;--p-primary-hover:#EA888A;--p-primary-contrast-color:#18181B;
+  --ground:#09090B;--p-content-background:#18181B;--p-content-hover-background:#27272A;--p-content-border-color:#3f3f46;
+  --p-text-color:#fff;--p-text-muted-color:#A1A1AA;--field-border:#52525B;
+  --p-highlight-background:rgba(225,78,83,.16);--p-highlight-color:#F2B3B4;
+  --ok-bg:rgba(34,197,94,.16);--ok-fg:#86efac;--info-bg:rgba(14,165,233,.16);--info-fg:#7dd3fc;--warn-bg:rgba(249,115,22,.16);--warn-fg:#fdba74;--sec-bg:#27272A;--sec-fg:#D4D4D8;--err-bg:rgba(239,68,68,.16);--err-fg:#fca5a5;
+  --skeleton:#3f3f46;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans);font-size:var(--text-body);line-height:1.5;background:var(--ground);color:var(--p-text-color)}
+h1{font-size:var(--text-title);font-weight:var(--weight-title);line-height:1.25;margin:0}
+h2,h3{font-size:var(--text-card-title);font-weight:var(--weight-strong);line-height:1.25;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+.muted{color:var(--p-text-muted-color)}.small{font-size:var(--text-small)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.mockbar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color);background:var(--p-content-background);position:sticky;top:0;z-index:5}
+.mockbar strong{margin-right:auto}
+
+.btn{font:inherit;font-weight:var(--weight-strong);border-radius:var(--radius-md);padding:.5rem .875rem;border:1px solid var(--field-border);background:transparent;color:var(--p-text-color);cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2)}
+.btn:hover{background:var(--p-content-hover-background)}
+.btn--primary{background:var(--p-primary-color);border-color:var(--p-primary-color);color:var(--p-primary-contrast-color)}
+.btn--primary:hover{background:var(--p-primary-hover);border-color:var(--p-primary-hover)}
+.btn--text{border-color:transparent;padding:.25rem .5rem;color:var(--p-primary-color)}
+.btn[aria-pressed=true]{background:var(--p-highlight-background);color:var(--p-highlight-color);border-color:transparent}
+
+.tag{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-label);font-weight:var(--weight-strong);padding:.375rem .75rem;border-radius:var(--radius-md);white-space:nowrap}
+.tag--success{background:var(--ok-bg);color:var(--ok-fg)}.tag--info{background:var(--info-bg);color:var(--info-fg)}
+.tag--warn{background:var(--warn-bg);color:var(--warn-fg)}.tag--secondary{background:var(--sec-bg);color:var(--sec-fg)}
+
+.shell{display:grid;grid-template-columns:17rem minmax(0,1fr);min-height:100vh}
+.side{border-right:1px solid var(--p-content-border-color);background:var(--p-content-background);padding:var(--space-4);display:grid;gap:var(--space-1);align-content:start}
+.brand{display:flex;gap:var(--space-3);align-items:center;margin-bottom:var(--space-4)}
+.brand__mark{width:2.5rem;height:2.5rem;border-radius:var(--radius-md);background:var(--p-primary-color);color:var(--p-primary-contrast-color);display:grid;place-items:center;font-weight:var(--weight-title)}
+.brand b{display:block;font-weight:var(--weight-title)}.brand span{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.nav{padding:.5rem .75rem;border-radius:var(--radius-md);font-weight:var(--weight-strong)}
+.sub{margin:0 0 0 var(--space-4);padding-left:var(--space-2);border-left:1px solid var(--p-content-border-color);display:grid;gap:var(--space-1)}
+.sub div{padding:.5rem .75rem;border-radius:var(--radius-md);font-size:var(--text-small)}
+.sub .on{background:var(--p-highlight-background);color:var(--p-highlight-color);font-weight:var(--weight-strong)}
+
+.page{padding:var(--space-5);display:grid;gap:var(--space-5);align-content:start;min-width:0}
+.page-head{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-start;justify-content:space-between}
+.page-head p{margin-top:var(--space-1)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:var(--space-5);align-items:start}
+.stack{display:grid;gap:var(--space-4);min-width:0}
+.card{background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);min-width:0}
+.card__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);justify-content:space-between}
+.card.is-locked{opacity:.55}
+.card.is-locked .body{display:none}
+.num{display:inline-grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:999px;background:var(--sec-bg);color:var(--sec-fg);font-size:var(--text-small);font-weight:var(--weight-strong);margin-right:var(--space-2)}
+.card.is-done .num{background:var(--ok-bg);color:var(--ok-fg)}
+.body{display:grid;gap:var(--space-4);min-width:0}
+.form-grid{display:grid;gap:var(--space-4);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.full{grid-column:1/-1}
+.form-field{display:grid;gap:var(--space-2);min-width:0;align-content:start;position:relative}
+.form-field label,.lbl{font-size:var(--text-small);font-weight:var(--weight-strong);line-height:1.25}
+.req{color:#f87171;margin-left:var(--space-1)}
+.hint{font-size:var(--text-small);color:var(--p-text-muted-color)}
+.error{font-size:var(--text-small);color:var(--err-fg)}
+input,select,textarea{font:inherit;color:inherit;background:var(--p-content-background);border:1px solid var(--field-border);border-radius:var(--radius-md);padding:.5rem .75rem;width:100%;min-width:0}
+textarea{min-height:4.5rem;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--p-primary-color);outline-offset:-1px}
+.search{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem auto;gap:var(--space-3);align-items:end}
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.chip{font:inherit;font-size:var(--text-small);border:1px dashed var(--field-border);background:transparent;color:var(--p-text-muted-color);border-radius:999px;padding:.25rem .75rem;cursor:pointer}
+.chip:hover{background:var(--p-content-hover-background);color:var(--p-text-color)}
+.readbox{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-3);grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.readbox dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.readbox dd{margin:0;font-weight:var(--weight-strong);overflow-wrap:anywhere}
+.msg{border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);background:var(--info-bg);color:var(--info-fg);font-size:var(--text-small)}
+.msg--warn{background:var(--warn-bg);color:var(--warn-fg)}.msg--error{background:var(--err-bg);color:var(--err-fg)}.msg--ok{background:var(--ok-bg);color:var(--ok-fg)}
+.loading{display:flex;align-items:center;gap:var(--space-3);color:var(--p-text-muted-color);font-size:var(--text-small)}
+.spin{width:1rem;height:1rem;border:2px solid var(--skeleton);border-top-color:var(--p-primary-color);border-radius:50%;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sk{height:1rem;border-radius:var(--radius-md);background:var(--skeleton);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+
+.options{display:grid;gap:var(--space-2)}
+.option{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start;border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);cursor:pointer}
+.option:hover{background:var(--p-content-hover-background)}
+.option input{width:auto;margin-top:.3rem}
+.option b{display:block}
+.person{display:flex;gap:var(--space-3);align-items:center}
+.avatar{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--p-highlight-background);color:var(--p-highlight-color);display:grid;place-items:center;font-weight:var(--weight-strong);flex:none}
+.person > div:not(.avatar){min-width:0;flex:1}
+.ac{position:absolute;left:0;right:0;top:100%;z-index:4;margin-top:var(--space-1);background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);box-shadow:0 8px 24px rgba(0,0,0,.14);overflow:hidden}
+.ac button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;padding:var(--space-2) var(--space-3);cursor:pointer}
+.ac button:hover,.ac button:focus{background:var(--p-content-hover-background)}
+.ac span{display:block;font-size:var(--text-small);color:var(--p-text-muted-color)}
+.book{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
+.book div{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4)}
+.book dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.book dd{margin:0;font-weight:var(--weight-strong)}
+.book dd.big{font-size:var(--text-card-title)}
+
+.preview{position:sticky;top:4.5rem}
+.paper{background:#fff;color:#111;border:1px solid #d4d4d8;padding:1.75rem 2rem;font-family:Arial,Helvetica,sans-serif;font-size:.76rem;line-height:1.55;text-transform:uppercase}
+.paper__head{display:flex;gap:.75rem;align-items:center;border-bottom:1px solid #999;padding-bottom:.6rem;margin-bottom:1rem}
+.paper__head b{color:#D61016;font-size:.7rem;line-height:1.2}
+.paper__head span{border-left:1px solid #111;padding-left:.75rem;font-weight:700}
+.paper h4{margin:0 0 .9rem;font-size:.78rem;text-decoration:underline}
+.paper p{margin:0 0 .8rem;text-align:justify}
+.paper .t{text-transform:none;font-weight:700}
+.paper mark{background:#fef3c7;color:inherit;padding:0 .1rem}
+.paper mark.gap{background:#fee2e2;color:#b91c1c;text-transform:none;font-weight:400}
+.paper mark.auto{background:#dbeafe}
+.paper u{font-weight:700}
+.paper__foot{display:flex;justify-content:space-between;gap:1rem;margin-top:1rem;text-transform:none;font-size:.68rem}
+.legend{display:flex;flex-wrap:wrap;gap:var(--space-3);font-size:var(--text-small);color:var(--p-text-muted-color)}
+.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;vertical-align:-1px;margin-right:var(--space-1)}
+
+.actions{position:sticky;bottom:0;background:var(--p-content-background);border:1px solid var(--p-content-border-color);border-radius:var(--radius-lg);padding:var(--space-3) var(--space-4);display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between}
+.missing{font-size:var(--text-small)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:var(--space-4);z-index:20}
+.dialog{background:var(--p-content-background);border-radius:var(--radius-lg);width:min(94vw,32rem);padding:var(--space-5);display:grid;gap:var(--space-4)}
+.dialog footer{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:var(--text-small);font-weight:var(--weight-strong);text-align:left;color:var(--p-text-muted-color);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color)}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--p-content-border-color);vertical-align:top}
+tr.fresh{background:var(--ok-bg)}
+
+.files{display:grid;gap:var(--space-2)}
+.file{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4)}
+.file b{overflow-wrap:anywhere}
+.file.is-new{border-color:var(--ok-fg);background:var(--ok-bg)}
+.kv{display:grid;gap:var(--space-3);margin:0}
+.kv dt{font-size:var(--text-label);color:var(--p-text-muted-color)}
+.kv dd{margin:0;font-weight:var(--weight-strong);overflow-wrap:anywhere}
+.after{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.after li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start}
+.empty{text-align:center;justify-items:center;padding:var(--space-6)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn--block{width:100%;justify-content:center}
+@media (max-width:1200px){.cols{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+@media (max-width:640px){
+  .page{padding:var(--space-4)}.card{padding:var(--space-4)}
+  .form-grid,.readbox,.search{grid-template-columns:minmax(0,1fr)}
+  .book{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .paper{padding:1rem}
+  table,tbody,tr,td{display:block}thead{display:none}
+  tr{border-bottom:1px solid var(--p-content-border-color);padding:var(--space-3) 0}
+  td{border:0;padding:var(--space-1) 0;display:grid;grid-template-columns:7rem minmax(0,1fr);gap:var(--space-2)}
+  td::before{content:attr(data-label);font-size:var(--text-small);color:var(--p-text-muted-color)}
+  .actions .btn{width:100%;justify-content:center}
+}
+</style>
+<style>
+.dialog--wide{width:min(94vw,46rem);max-height:92vh;overflow:auto}
+.dlg-head{display:flex;gap:var(--space-3);align-items:flex-start;justify-content:space-between}
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.bk{border:1px solid var(--p-content-border-color);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-4);align-content:start;min-width:0}
+.bk__pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.next{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-1)}
+.next b{font-size:var(--text-card-title)}
+.hist{border-top:1px solid var(--p-content-border-color);padding-top:var(--space-4);display:grid;gap:var(--space-2)}
+.hist summary{cursor:pointer;font-weight:var(--weight-strong)}
+.hist ul{margin:var(--space-3) 0 0;padding:0;list-style:none;display:grid;gap:var(--space-3)}
+.change{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:var(--space-3);align-items:center}
+.change div{background:var(--p-content-hover-background);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4)}
+.head-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+input[aria-invalid=true]{border-color:var(--err-fg)}
+input:disabled{opacity:.6}
+.btn:focus-visible,summary:focus-visible{outline:2px solid var(--p-primary-color);outline-offset:2px}
+@media (max-width:640px){.books{grid-template-columns:minmax(0,1fr)}.dialog{padding:var(--space-4)}.dialog footer .btn{flex:1 1 100%;justify-content:center}.mockbar strong{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="mockbar">
+  <strong>Propuesta · Numeración del libro</strong>
+  <button class="btn" data-caso="nuevo" type="button">Libro sin iniciar</button>
+  <button class="btn" data-caso="uso" type="button">Libro en uso</button>
+  <button class="btn" data-caso="firma" type="button">Firma en curso</button>
+  <button class="btn" id="theme" aria-pressed="false" type="button">Tema oscuro</button>
+</div>
+<div class="shell">
+  <aside class="side" aria-label="Menú lateral">
+    <div class="brand"><div class="brand__mark">A</div><div><b>Academical</b><span>UNADQTC</span></div></div>
+    <div class="nav">Asistencia</div><div class="nav">Grados y títulos</div><div class="nav">Proyectos de investigación</div>
+    <div class="sub"><div class="on">Libro de inscripciones</div><div>Inscripciones por firmar</div></div>
+    <div class="nav">Órdenes de servicio</div>
+  </aside>
+  <main class="page">
+    <header class="page-head">
+      <div><h1>Proyectos de investigación</h1><p class="muted">Libro de inscripciones. El numeral y el folio se asignan solos cuando la jefatura firma.</p></div>
+      <div class="head-actions"><button class="btn" id="abrir" type="button">Numeración</button><button class="btn btn--primary" type="button">Nueva inscripción</button></div>
+    </header>
+    <div id="aviso"></div>
+    <section class="card"><table><thead><tr><th>Numeral</th><th>Folio</th><th>Estudiante y proyecto</th><th>Documento</th><th>Estado</th></tr></thead><tbody id="filas"></tbody></table></section>
+  </main>
+</div>
+<div class="overlay" id="dlg" hidden><div class="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="dt" id="cuadro"></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const casos={
+  nuevo:{firma:false,b:{arte:{n:'',f:'',doc:395,ini:false,min:0},edu:{n:'',f:'',doc:62,ini:false,min:0}},hist:[]},
+  uso:{firma:false,b:{arte:{n:398,f:405,doc:396,ini:true,min:398},edu:{n:332,f:212,doc:62,ini:true,min:0}},hist:[['25/12/2026 09:10','Administrador de ejemplo','Arte: se inició en numeral 397, folio 404'],['25/12/2026 09:10','Administrador de ejemplo','Educación: se inició en numeral 332, folio 212']]},
+  firma:{firma:true,b:{arte:{n:398,f:405,doc:396,ini:true,min:398},edu:{n:332,f:212,doc:62,ini:true,min:0}},hist:[]}
+};
+const nombre={arte:'Arte',edu:'Educación'},sigla={arte:'JFA',edu:'JFE'};
+let caso='nuevo',est,val,paso,motivo='';
+const doc=(k,n)=>`N.° ${String(n).padStart(3,'0')}-2026-UNADQTC/VPA-${sigla[k]}`;
+function poner(c){caso=c;est=JSON.parse(JSON.stringify(casos[c]));val={arte:{n:est.b.arte.n,f:est.b.arte.f},edu:{n:est.b.edu.n,f:est.b.edu.f}};motivo='';
+  document.querySelectorAll('[data-caso]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.caso===c));pagina();}
+function pagina(){
+  const falta=Object.keys(est.b).filter(k=>!est.b[k].ini).map(k=>nombre[k]);
+  $('#aviso').innerHTML=falta.length?`<div class="msg msg--warn">Falta iniciar el libro 2026 de ${falta.join(' y ')}. Hasta entonces la jefatura no puede firmar. <button class="btn btn--text" type="button" onclick="abrir()">Iniciar numeración</button></div>`:'';
+  $('#filas').innerHTML=caso==='nuevo'?'<tr><td colspan="5" class="muted">Todavía no hay inscripciones.</td></tr>':`<tr><td data-label="Numeral">398</td><td data-label="Folio">405</td><td data-label="Estudiante"><span><b>Estudiante de ejemplo</b><br><span class="small muted">Título del proyecto de ejemplo · Jefatura de Arte</span></span></td><td data-label="Documento">396-2026</td><td data-label="Estado"><span class="tag tag--${caso==='firma'?'info">Firmándose':'success">Firmada'}</span></td></tr>`;}
+function error(k,c){const v=String(val[k][c]).trim();if(v==='')return 'Escribe el último número del libro.';if(!/^\d{1,5}$/.test(v)||+v<1)return 'Solo números, desde 1.';
+  if(c==='n'&&+v<est.b[k].min)return `Academical ya usó el ${est.b[k].min}: no puede ser menor.`;return '';}
+const cambio=k=>String(val[k].n)!==String(est.b[k].n)||String(val[k].f)!==String(est.b[k].f);
+function abrir(){paso='editar';$('#dlg').hidden=false;pintar();const i=$('#cuadro input:not(:disabled)');(i||$('#cuadro button')).focus();}
+function cerrar(){$('#dlg').hidden=true;$('#abrir').focus();}
+function proxima(k){const ok=!error(k,'n')&&!error(k,'f');return `<span class="small muted">La próxima inscripción saldrá con</span><b>${ok?`Numeral ${+val[k].n+1} · Folio ${+val[k].f+1}`:String(val[k].n).trim()&&String(val[k].f).trim()?'Revisa los números':'Completa los dos números'}</b><span class="small muted">Documento ${doc(k,est.b[k].doc+1)}</span>`;}
+function pintar(ver){
+  if(paso==='confirmar'){const ks=Object.keys(est.b).filter(cambio);
+    $('#cuadro').innerHTML=`<h2 id="dt">Confirma la numeración</h2>${ks.map(k=>`<div class="stack"><b>${nombre[k]} 2026</b><div class="change"><div><span class="small muted">Antes</span><br>${est.b[k].ini?`Numeral ${est.b[k].n}<br>Folio ${est.b[k].f}`:'Sin iniciar'}</div><span aria-hidden="true">→</span><div><span class="small muted">Último del libro</span><br><b>Numeral ${val[k].n}<br>Folio ${val[k].f}</b></div></div><p>La próxima saldrá con <b>numeral ${+val[k].n+1}</b> y <b>folio ${+val[k].f+1}</b>.</p></div>`).join('')}
+      <div class="msg msg--warn">El numeral y el folio quedan impresos en el documento firmado. Compáralos con el libro en papel.</div>
+      <footer><button class="btn" type="button" onclick="paso='editar';pintar()">Volver</button><button class="btn btn--primary" type="button" onclick="guardar()">Guardar numeración</button></footer>`;return;}
+  const usado=Object.values(est.b).some(b=>b.ini);
+  $('#cuadro').innerHTML=`<div class="dlg-head"><div><h2 id="dt">Numeración del libro 2026</h2><p class="muted">Escribe el <b>último</b> numeral y folio que ya figuran en cada libro. Lo siguiente se asigna solo.</p></div><button class="btn" type="button" aria-label="Cerrar" onclick="cerrar()">✕</button></div>
+  ${est.firma?'<div class="msg">La jefatura de Arte está firmando una inscripción. Podrás cambiar su numeración cuando termine.</div>':''}
+  <div class="books">${Object.keys(est.b).map(k=>{const no=est.firma&&k==='arte'?'disabled':'';return `<section class="bk" aria-label="${nombre[k]}"><div class="card__head"><h3>${nombre[k]}</h3><span class="tag tag--${no?'info">Firmándose':est.b[k].ini?'success">Iniciado':'warn">Sin iniciar'}</span></div>
+    <div class="bk__pair">${[['n','Último numeral'],['f','Último folio']].map(([c,t])=>{const e=ver&&!no?error(k,c):'';return `<div class="form-field"><label for="${k}${c}">${t}</label><input id="${k}${c}" inputmode="numeric" autocomplete="off" value="${val[k][c]}" ${no} ${e?`aria-invalid="true" aria-describedby="e${k}${c}"`:''} oninput="val.${k}.${c}=this.value;document.getElementById('p${k}').innerHTML=proxima('${k}');botones()">${e?`<span class="error" id="e${k}${c}">${e}</span>`:''}</div>`;}).join('')}</div>
+    <div class="next" id="p${k}" aria-live="polite">${proxima(k)}</div></section>`;}).join('')}</div>
+  ${usado?`<div class="form-field"><label for="mot">Motivo del cambio<span class="req">*</span></label><input id="mot" maxlength="200" placeholder="Ej. Se corrigió según el libro en papel" value="${motivo}" oninput="motivo=this.value">${ver&&Object.keys(est.b).some(k=>est.b[k].ini&&cambio(k))&&!motivo.trim()?'<span class="error">Escribe por qué cambias un libro ya iniciado.</span>':''}</div>`:''}
+  ${est.hist.length?`<details class="hist"><summary>Cambios anteriores (${est.hist.length})</summary><ul>${est.hist.map(h=>`<li><b>${h[2]}</b><br><span class="small muted">${h[0]} · ${h[1]}</span></li>`).join('')}</ul></details>`:''}
+  <footer><button class="btn" type="button" onclick="cerrar()">Cancelar</button><button class="btn btn--primary" id="seguir" type="button" onclick="seguir()">Continuar</button></footer>`;botones();}
+function botones(){$('#seguir').disabled=!Object.keys(est.b).some(cambio);}
+function seguir(){const ks=Object.keys(est.b).filter(cambio);const mal=ks.some(k=>error(k,'n')||error(k,'f'))||(ks.some(k=>est.b[k].ini)&&!motivo.trim());if(mal){pintar(true);($('[aria-invalid=true]')||$('#mot')).focus();return;}paso='confirmar';pintar();$('#cuadro .btn--primary').focus();}
+function guardar(){Object.keys(est.b).filter(cambio).forEach(k=>{est.hist.unshift(['25/12/2026 10:30','Administrador de ejemplo',`${nombre[k]}: ${est.b[k].ini?`de ${est.b[k].n}/${est.b[k].f} a ${val[k].n}/${val[k].f}. ${motivo.replace(/[<>&]/g,'')}`:`se inició en numeral ${val[k].n}, folio ${val[k].f}`}`]);Object.assign(est.b[k],{n:+val[k].n,f:+val[k].f,ini:true});});motivo='';cerrar();pagina();$('#aviso').insertAdjacentHTML('beforeend','<div class="msg msg--ok" role="status">Numeración guardada.</div>');}
+document.querySelectorAll('[data-caso]').forEach(b=>b.onclick=()=>{poner(b.dataset.caso);abrir();});
+$('#abrir').onclick=abrir;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').hidden)cerrar();
+  if(e.key==='Tab'&&!$('#dlg').hidden){const f=[...$('#cuadro').querySelectorAll('button:not(:disabled),input:not(:disabled),summary')],a=document.activeElement;if(e.shiftKey&&a===f[0]){e.preventDefault();f.at(-1).focus();}else if(!e.shiftKey&&a===f.at(-1)){e.preventDefault();f[0].focus();}}});
+$('#theme').onclick=e=>{const d=document.documentElement.classList.toggle('app-dark');e.target.setAttribute('aria-pressed',d);};
+poner('nuevo');abrir();
+</script>
+</body>
+</html>
