@@ -7,11 +7,13 @@ import {filter, map, Observable, startWith} from 'rxjs';
 import {Avatar} from 'primeng/avatar';
 import {ButtonModule} from 'primeng/button';
 import {Drawer} from 'primeng/drawer';
+import {Menu} from 'primeng/menu';
 import {Message} from 'primeng/message';
 import {PanelMenu} from 'primeng/panelmenu';
 import {Skeleton} from 'primeng/skeleton';
 import {PATHS} from '../../../../core/constants/app-paths.constants';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
+import {ThemeMenuComponent} from '../../../../core/theme/theme-menu.component';
 import {LoginService} from '../../../../services/login.service';
 import {NotificationService} from '../../../../services/notification.service';
 import {StudentModulesService} from '../../../../services/student-modules.service';
@@ -35,12 +37,14 @@ import {DirectiveInboxBadgeComponent} from '../../directives/directive-inbox-bad
     Avatar,
     ButtonModule,
     Drawer,
+    Menu,
     Message,
     DirectiveInboxBadgeComponent,
     PanelMenu,
     Skeleton,
     AppLucideIconComponent,
     StaffChangePasswordDialogComponent,
+    ThemeMenuComponent,
   ],
   templateUrl: './staff-role-layout.component.html',
   styleUrl: './staff-role-layout.component.css'
@@ -86,6 +90,11 @@ export class StaffRoleLayoutComponent implements OnInit {
   readonly drawerOpen = signal(false);
   readonly showChangePasswordDialog = signal(false);
   readonly loggingOut = signal(false);
+  readonly userMenuOpen = signal(false);
+  readonly userItems = computed<MenuItem[]>(() => [
+    ...(this.audience() === 'staff' ? [{id: 'change-password', label: 'Cambiar contraseña', icon: 'lock', command: () => this.showChangePasswordDialog.set(true)}, {separator: true}] : []),
+    {id: 'logout', label: 'Cerrar sesión', icon: 'log-out', command: () => this.logout()},
+  ]);
   readonly skeletonRows = [1, 2, 3, 4, 5];
 
   get userName(): string {
@@ -133,23 +142,15 @@ export class StaffRoleLayoutComponent implements OnInit {
     this.drawerOpen.set(false);
   }
 
-  openChangePasswordDialog(): void {
-    this.drawerOpen.set(false);
-    this.showChangePasswordDialog.set(true);
-  }
-
-  /** ¿Se ofrece «Cerrar también en Core»? Solo al personal que entró con su cuenta de Core. */
-  readonly canCloseCore = computed(() => this.audience() === 'staff' && this.loginService.openedWithCore());
-
-  /** Con `everywhere` cierra también la sesión de Core (y Core avisa a los demás sistemas). */
-  logout(everywhere = false): void {
+  /** Closes only the session of Academical; the one of Core, if any, is closed in Core. */
+  logout(): void {
     if (this.loggingOut()) {
       return;
     }
 
     this.loggingOut.set(true);
 
-    const request: Observable<ApiData<unknown>> = this.audience() === 'student' ? this.studentModules.logout() : this.usersService.logoutStaff(everywhere);
+    const request: Observable<ApiData<unknown>> = this.audience() === 'student' ? this.studentModules.logout() : this.usersService.logoutStaff();
 
     request.subscribe({
       next: (response) => {
@@ -165,8 +166,7 @@ export class StaffRoleLayoutComponent implements OnInit {
 
   /**
    * Cierra la sesión del navegador y va a donde el API dijo: al portal de Core si la sesión se abrió por Core, al ingreso de Academical si no
-   * (o si el API no contestó). La sesión de Core no se toca, salvo en «Cerrar también en Core»: entonces el navegador pasa por Core, que cierra
-   * su sesión y lleva al ingreso de Core.
+   * (o si el API no contestó). La sesión de Core no se toca.
    */
   private finishLogout(destination?: StaffLogoutDestination): void {
     this.loggingOut.set(false);
@@ -175,11 +175,6 @@ export class StaffRoleLayoutComponent implements OnInit {
     this.menuStore.clear();
     if (this.audience() === 'student') {
       this.studentMenu.clear();
-    }
-    if (destination?.next === 'core_logout' && destination.core_logout_url) {
-      this.coreSso.goTo(destination.core_logout_url);
-
-      return;
     }
     if (destination?.next === 'core_portal' && destination.portal_url) {
       this.coreSso.goTo(destination.portal_url);

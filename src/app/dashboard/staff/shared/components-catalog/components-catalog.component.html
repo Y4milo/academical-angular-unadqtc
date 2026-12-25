@@ -378,8 +378,12 @@
         </div>
 
         <h3>Menú lateral</h3>
-        <p class="catalog__lead" data-testid="sidebar-pattern">El menú del personal es un <code>p-panelmenu</code> en una columna de 17 rem (<code>p-drawer</code> bajo 900 px). Dos niveles como máximo: grupo (módulo) y pantalla. Se abre un grupo a la vez y queda abierto el de la pantalla actual; la opción activa usa <code>--p-highlight-background</code>. Abajo van la persona (<code>p-avatar</code>), «Cambiar contraseña» y «Cerrar sesión». Mientras carga muestra <code>p-skeleton</code> y, si falla, un <code>p-message</code> con «Reintentar».</p>
+        <p class="catalog__lead" data-testid="sidebar-pattern">El menú del personal es un <code>p-panelmenu</code> en una columna de 17 rem (<code>p-drawer</code> bajo 900 px). Dos niveles como máximo: grupo (módulo) y pantalla. Se abre un grupo a la vez y queda abierto el de la pantalla actual; la opción activa usa <code>--p-highlight-background</code>. La persona no va aquí, sino en la cabecera. Mientras carga muestra <code>p-skeleton</code> y, si falla, un <code>p-message</code> con «Reintentar».</p>
         <app-catalog-notes [items]="sidebarNotes"></app-catalog-notes>
+
+        <h3>Cabecera</h3>
+        <p class="catalog__lead" data-testid="header-pattern">Va de lado a lado y siempre a la vista: a la izquierda la marca; a la derecha el modo (<code>app-theme-menu</code>: claro, oscuro o como el equipo) y la persona (<code>p-avatar</code>, nombre y cargo), que abre un <code>p-menu</code> con «Cambiar contraseña» y «Cerrar sesión». El nombre no se repite: solo en teléfono, donde el botón lleva las iniciales, va dentro del menú. Lo que se quede pegado arriba en una pantalla empieza en <code>calc(var(--header-height) + …)</code>.</p>
+        <div class="flex items-center gap-2"><app-theme-menu></app-theme-menu></div>
 
         <h3>Menú del estudiante</h3>
         <p class="catalog__lead" data-testid="student-menu-pattern">El estudiante usa el mismo contenedor y la misma barra lateral del personal (<code>staff-role-layout</code> con <code>audience="student"</code>), con un solo grupo, «Mis trámites», con un ítem por módulo. Las opciones salen de <code>GET /students/modules</code> (<code>StudentMenuStore</code>): el carné solo aparece dentro de la ventana de subida del semestre habilitado y, cerrada la ventana, en solo lectura para quien ya lo registró. Un módulo activado sin pantalla (las citas desde la cuenta) no se muestra. No lleva «Cambiar contraseña».</p>
