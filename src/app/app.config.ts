@@ -8,6 +8,7 @@ import {MessageService} from 'primeng/api';
 import {provideHttpClient, withInterceptors} from '@angular/common/http';
 import {credentialsInterceptor} from './interceptors/credentials.interceptor';
 import {sessionExpiredInterceptor} from './interceptors/session-expired.interceptor';
+import {LastPlaceService} from './services/last-place.service';
 import {SessionSyncService} from './services/session-sync.service';
 
 /**
@@ -123,5 +124,6 @@ export const appConfig: ApplicationConfig = {
     MessageService,
     // The session belongs to the browser: when one tab closes it, the others leave too.
     provideAppInitializer(() => inject(SessionSyncService).start()),
+    provideAppInitializer(() => inject(LastPlaceService).start()),
   ]
 };

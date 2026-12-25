@@ -61,7 +61,7 @@ describe('Core sign-in', () => {
 
     it('swaps the one-use code of the address for the session and goes to the home of the role', () => {
       withCode('one-use-code');
-      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const navigate = spyOn(router, 'navigate').and.resolveTo(true);
       TestBed.createComponent(CoreReturnComponent).detectChanges();
 
       const exchange = http.expectOne('/api/auth/core/exchange');
@@ -70,7 +70,7 @@ describe('Core sign-in', () => {
       exchange.flush(session('hr'));
 
       expect(TestBed.inject(LoginService).getUser()?.role.value).toBe('hr');
-      expect(navigate).toHaveBeenCalledWith('hr/home');
+      expect(navigate).toHaveBeenCalledWith(['hr/home']);
     });
 
     it('presents the nonce it kept when it left for Core, once, so the attempt does not depend on the session cookie', () => {
@@ -101,23 +101,23 @@ describe('Core sign-in', () => {
 
     it('asks for the session the API already opened when the address has no code (API before the one-use code)', () => {
       withCode(null);
-      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const navigate = spyOn(router, 'navigate').and.resolveTo(true);
       TestBed.createComponent(CoreReturnComponent).detectChanges();
 
       http.expectNone('/api/auth/core/exchange');
       http.expectOne('/api/auth/core/session').flush(session('hr'));
 
-      expect(navigate).toHaveBeenCalledWith('hr/home');
+      expect(navigate).toHaveBeenCalledWith(['hr/home']);
     });
 
     it('builds the browser session and goes to the home of the role', () => {
-      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const navigate = spyOn(router, 'navigate').and.resolveTo(true);
       TestBed.createComponent(CoreReturnComponent).detectChanges();
 
       http.expectOne('/api/auth/core/session').flush(session('hr'));
 
       expect(TestBed.inject(LoginService).getUser()?.role.value).toBe('hr');
-      expect(navigate).toHaveBeenCalledWith('hr/home');
+      expect(navigate).toHaveBeenCalledWith(['hr/home']);
     });
 
     it('goes back to the login saying so when there is no session', () => {
