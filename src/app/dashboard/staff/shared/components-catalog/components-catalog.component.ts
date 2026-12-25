@@ -1,3 +1,4 @@
+import {ThemeMenuComponent} from '../../../../core/theme/theme-menu.component';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService, MenuItem, MessageService, TreeNode } from 'primeng/api';
@@ -151,7 +152,8 @@ export const FORM_GUIDE: ComponentGuide[] = [
  */
 @Component({
   selector: 'app-components-catalog',
-  imports: [LucideClassPipe, AppLucideIconComponent, 
+  imports: [
+    ThemeMenuComponent, LucideClassPipe, AppLucideIconComponent, 
     FormsModule, AccordionModule, AvatarModule, BadgeModule, BreadcrumbModule, ChipModule, ConfirmDialogModule, ConfirmPopupModule, DataViewModule, DialogModule, DividerModule,
     DrawerModule, MenuModule, PaginatorModule, PanelMenuModule, PopoverModule, ProgressBarModule, ProgressSpinnerModule, StepsModule, TimelineModule, ToastModule, TooltipModule,
     TreeModule, AutoCompleteModule, ButtonModule, CardModule, CheckboxModule, DatePickerModule, FileUploadModule, InputMaskModule, InputNumberModule, InputTextModule,

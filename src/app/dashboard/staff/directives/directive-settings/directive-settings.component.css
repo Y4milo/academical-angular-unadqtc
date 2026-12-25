@@ -13,7 +13,7 @@
 .card-body strong { display: inline-flex; align-items: center; gap: var(--space-2); }
 .card-body .hint { margin-top: var(--space-1); }
 /* La vista previa se queda a la vista mientras se eligen las reglas. */
-:host ::ng-deep .settings-preview { position: sticky; top: var(--space-2); }
+:host ::ng-deep .settings-preview { position: sticky; top: calc(var(--header-height) + var(--space-2)); }
 /* La barra de acciones es un p-toolbar pegado al pie mientras se desplaza la pantalla. */
 :host ::ng-deep .action-bar { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; gap: var(--space-3); box-shadow: 0 -4px 12px rgb(0 0 0 / 6%); }
 .hint { margin: 0; color: var(--p-text-muted-color); font-size: var(--text-small); }

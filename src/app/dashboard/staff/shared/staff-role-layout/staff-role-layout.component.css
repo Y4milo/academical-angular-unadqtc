@@ -9,31 +9,37 @@
 .shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
 }
 
-.shell__sidebar {
-  display: none;
-}
-
-.shell__main {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0;
-}
-
-.shell__topbar {
+/* De lado a lado y siempre a la vista: marca a la izquierda, modo y persona a la derecha. */
+.shell__header {
   position: sticky;
   top: 0;
   z-index: 10;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 3.5rem;
-  padding: var(--space-2) var(--space-4);
+  min-width: 0;
+  height: var(--header-height);
+  padding: 0 var(--space-4);
   border-bottom: 1px solid var(--p-content-border-color);
   background: var(--p-content-background);
+}
+
+.shell__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.shell__sidebar {
+  display: none;
 }
 
 .shell__content {
@@ -131,40 +137,33 @@
   transform: rotate(180deg);
 }
 
-.shell__account {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--p-content-border-color);
-}
-
 .shell__person {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 0 var(--space-2);
-}
-
-.shell__person-text {
-  display: grid;
   min-width: 0;
+  color: var(--p-text-color);
 }
 
-.shell__person-text strong,
-.shell__person-text small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* En teléfono el botón lleva solo las iniciales; el nombre está dentro del menú. */
+.shell__person-text,
+.shell__person-chevron {
+  display: none;
 }
 
-.shell__person-text small {
+.shell__menu-person {
+  display: grid;
+  max-width: 16rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--p-content-border-color);
+  overflow-wrap: anywhere;
+}
+
+.shell__person-text small,
+.shell__menu-person small {
   color: var(--p-text-muted-color);
   font-size: var(--text-label);
-}
-
-.shell__account-actions {
-  display: grid;
-  justify-items: start;
+  font-weight: var(--weight-regular);
 }
 
 @media (min-width: 900px) {
@@ -172,25 +171,38 @@
     grid-template-columns: 17rem minmax(0, 1fr);
   }
 
+  .shell__burger,
+  .shell__menu-person {
+    display: none;
+  }
+
   .shell__sidebar {
     position: sticky;
-    top: 0;
+    top: var(--header-height);
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: var(--space-4);
-    height: 100vh;
-    height: 100dvh;
+    height: calc(100vh - var(--header-height));
+    height: calc(100dvh - var(--header-height));
     padding: var(--space-4);
     border-right: 1px solid var(--p-content-border-color);
     background: var(--p-content-background);
   }
 
-  .shell__topbar {
-    display: none;
+  .shell__person-text {
+    display: grid;
+    max-width: 18rem;
+    line-height: var(--leading-tight);
+    text-align: left;
   }
 
-  .shell__main {
-    grid-template-rows: minmax(0, 1fr);
+  .shell__person-text strong,
+  .shell__person-text small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell__person-chevron {
+    display: inline-flex;
   }
 
   .shell__content {

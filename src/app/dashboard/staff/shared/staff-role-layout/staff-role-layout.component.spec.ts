@@ -1,5 +1,5 @@
 import {Component} from '@angular/core';
-import {TestBed} from '@angular/core/testing';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {Router, provideRouter} from '@angular/router';
 import {providePrimeNG} from 'primeng/config';
 import {of} from 'rxjs';
@@ -8,6 +8,7 @@ import {LoginService} from '../../../../services/login.service';
 import {NotificationService} from '../../../../services/notification.service';
 import {CoreSsoService} from '../../core-sso/core-sso.service';
 import {UsersService} from '../../../../services/users.service';
+import {StudentMenuStore} from '../../../student/student-menu/student-menu.store';
 import {StaffMenuStore} from '../staff-menu/staff-menu.store';
 import {StaffRoleLayoutComponent} from './staff-role-layout.component';
 import { realtimeOff } from '../../../../core/realtime/realtime-off';
@@ -57,6 +58,19 @@ describe('StaffRoleLayoutComponent', () => {
     return fixture;
   }
 
+  async function openUserMenu(fixture: ComponentFixture<unknown>) {
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="user-menu"] button')?.click();
+    await fixture.whenStable();
+  }
+
+  const menuEntries = () => Array.from(document.querySelectorAll('.p-menu-overlay .p-menu-item-link')).map((entry) => entry.textContent?.trim());
+
+  async function signOutFrom(fixture: ComponentFixture<unknown>) {
+    await openUserMenu(fixture);
+    document.querySelector<HTMLElement>('.p-menu-overlay [data-testid="logout"]')?.click();
+    await fixture.whenStable();
+  }
+
   it('shows the groups of the menu with "Mis asistencias" first', async () => {
     const fixture = await render();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -79,7 +93,7 @@ describe('StaffRoleLayoutComponent', () => {
     expect(text.indexOf('Dispositivos')).toBeLessThan(text.indexOf('Recursos humanos'));
   });
 
-  it('shows the person and their initials in the account area', async () => {
+  it('shows the person and their initials in the header', async () => {
     const fixture = await render();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -103,8 +117,7 @@ describe('StaffRoleLayoutComponent', () => {
     const fixture = await render();
     const store = TestBed.inject(StaffMenuStore);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="logout"] button, button[data-testid="logout"]')?.click();
-    await fixture.whenStable();
+    await signOutFrom(fixture);
 
     expect(logoutStaff).toHaveBeenCalledTimes(1);
     expect(signOut).toHaveBeenCalled();
@@ -117,8 +130,7 @@ describe('StaffRoleLayoutComponent', () => {
     const fixture = await render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="logout"] button, button[data-testid="logout"]')?.click();
-    await fixture.whenStable();
+    await signOutFrom(fixture);
 
     return navigate;
   }
@@ -144,50 +156,23 @@ describe('StaffRoleLayoutComponent', () => {
     expect(goTo).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['login-admin']);
   });
-  const closeCoreButton = (fixture: {nativeElement: unknown}) => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="logout-core"] button, button[data-testid="logout-core"]');
 
-  it('offers to close Core too only to someone who signed in with their Core account', async () => {
-    expect(closeCoreButton(await render())).toBeNull();
-
-    openedWithCore = true;
-    expect(closeCoreButton(await render())).not.toBeNull();
-  });
-
-  it('asks the API to close Core too and sends the browser through Core', async () => {
-    openedWithCore = true;
-    logoutStaff.and.returnValue(of({payload: {data: {next: 'core_logout', portal_url: 'https://core.example.test/mis-sistemas', core_logout_url: 'https://core.example.test/api/v1/auth/sso/logout?client_id=abc'}}}));
-    const fixture = await render();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-
-    closeCoreButton(fixture)?.click();
-    await fixture.whenStable();
-
-    expect(logoutStaff).toHaveBeenCalledOnceWith(true);
-    expect(signOut).toHaveBeenCalled();
-    expect(goTo).toHaveBeenCalledOnceWith('https://core.example.test/api/v1/auth/sso/logout?client_id=abc');
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('keeps the plain sign out asking only for Academical', async () => {
+  it('offers only the password and the sign out of Academical, also to who signed in with Core', async () => {
     openedWithCore = true;
     const fixture = await render();
+    await openUserMenu(fixture);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="logout"] button, button[data-testid="logout"]')?.click();
-    await fixture.whenStable();
-
-    expect(logoutStaff).toHaveBeenCalledOnceWith(false);
+    expect(menuEntries()).toEqual(['Cambiar contraseña', 'Cerrar sesión']);
   });
 
-  it('goes to the Academical login when the API cannot send the browser through Core', async () => {
-    openedWithCore = true;
-    logoutStaff.and.returnValue(of({payload: {data: {next: 'local_login', portal_url: null, core_logout_url: null}}}));
-    const fixture = await render();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+  it('offers the student only to sign out', async () => {
+    const fixture = TestBed.createComponent(StaffRoleLayoutComponent);
+    fixture.componentRef.setInput('audience', 'student');
+    fixture.componentRef.setInput('loadRemoteMenu', false);
+    spyOn(TestBed.inject(StudentMenuStore), 'load');
+    fixture.autoDetectChanges(true);
+    await openUserMenu(fixture);
 
-    closeCoreButton(fixture)?.click();
-    await fixture.whenStable();
-
-    expect(goTo).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['login-admin']);
+    expect(menuEntries()).toEqual(['Cerrar sesión']);
   });
 });

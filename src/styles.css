@@ -101,6 +101,9 @@ html.app-dark .surface-card {
   --leading-body: 1.5;
 
   --page-gutter: var(--space-4);
+
+  /* Alto de la cabecera fija: lo que se queda pegado arriba al desplazar (`position: sticky`) empieza debajo de ella. */
+  --header-height: 4rem;
 }
 
 /* Títulos: misma escala que el menú lateral. Los componentes pueden afinarla con los mismos tokens. */

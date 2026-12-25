@@ -55,7 +55,7 @@ export class LoginService implements OnDestroy {
     this.channel?.close();
   }
 
-  /** `via` dice cómo se abrió la sesión: solo una sesión `core` ofrece «Cerrar también en Core» (el API es quien decide el destino de verdad). */
+  /** `via` dice cómo se abrió la sesión (al cerrarla, el API es quien decide a dónde ir). */
   setUser(apiData:  ApiData<StaffUser>, via: 'core' | 'local' = 'local'): StaffUser {
     const user = apiData.payload.data as StaffUser;
     sessionStorage.setItem('user', JSON.stringify(user));

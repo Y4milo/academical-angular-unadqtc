@@ -1,33 +1,59 @@
 <div class="shell">
-  <aside class="shell__sidebar" aria-label="Navegación principal">
+  <header class="shell__header">
+    <p-button class="shell__burger" severity="secondary" [text]="true" ariaLabel="Abrir menú" data-testid="open-menu" (onClick)="drawerOpen.set(true)">
+      <ng-template #icon><app-lucide-icon name="menu" [size]="20"></app-lucide-icon></ng-template>
+    </p-button>
     <ng-container *ngTemplateOutlet="brand"></ng-container>
+    <div class="shell__tools">
+      <app-theme-menu></app-theme-menu>
+      <p-button severity="secondary" [text]="true" [ariaLabel]="'Menú de ' + (userName || 'usuario')" [loading]="loggingOut()" data-testid="user-menu" [pt]="{root: {'aria-haspopup': 'menu', 'aria-expanded': userMenuOpen()}}" (onClick)="userMenu.toggle($event)">
+        <ng-template #content>
+          <span class="shell__person">
+            <p-avatar [label]="userInitials" shape="circle"></p-avatar>
+            <span class="shell__person-text">
+              <strong>{{ userName }}</strong>
+              @if (userPosition) { <small>{{ userPosition }}</small> }
+            </span>
+            <app-lucide-icon class="shell__person-chevron" name="chevron-down" [size]="16"></app-lucide-icon>
+          </span>
+        </ng-template>
+      </p-button>
+    </div>
+  </header>
+
+  <aside class="shell__sidebar" aria-label="Navegación principal">
     <nav class="shell__nav">
       <ng-container *ngTemplateOutlet="navigation; context: {$implicit: sidebarItems()}"></ng-container>
     </nav>
-    <ng-container *ngTemplateOutlet="account"></ng-container>
   </aside>
 
-  <div class="shell__main">
-    <header class="shell__topbar">
-      <p-button severity="secondary" [text]="true" ariaLabel="Abrir menú" data-testid="open-menu" (onClick)="drawerOpen.set(true)">
-        <ng-template #icon><app-lucide-icon name="menu" [size]="20"></app-lucide-icon></ng-template>
-      </p-button>
-      <strong>Academical</strong>
-    </header>
-
-    <main class="shell__content">
-      <ng-content select="[layout-banner]"></ng-content>
-      <router-outlet></router-outlet>
-    </main>
-  </div>
+  <main class="shell__content">
+    <ng-content select="[layout-banner]"></ng-content>
+    <router-outlet></router-outlet>
+  </main>
 </div>
+
+<p-menu #userMenu [model]="userItems()" [popup]="true" appendTo="body" ariaLabel="Menú de usuario" (onShow)="userMenuOpen.set(true)" (onHide)="userMenuOpen.set(false)">
+  <!-- Only on a phone, where the button has just the initials: the name is never twice on the screen. -->
+  <ng-template #start>
+    <div class="shell__menu-person">
+      <strong>{{ userName }}</strong>
+      @if (userPosition) { <small>{{ userPosition }}</small> }
+    </div>
+  </ng-template>
+  <ng-template #item let-item>
+    <a class="p-menu-item-link" [attr.data-testid]="item.id">
+      <app-lucide-icon [name]="item.icon"></app-lucide-icon>
+      <span>{{ item.label }}</span>
+    </a>
+  </ng-template>
+</p-menu>
 
 <p-drawer [(visible)]="drawerOpen" position="left" styleClass="shell__drawer" ariaCloseLabel="Cerrar menú">
   <ng-template #header><ng-container *ngTemplateOutlet="brand"></ng-container></ng-template>
   <nav class="shell__nav">
     <ng-container *ngTemplateOutlet="navigation; context: {$implicit: drawerItems()}"></ng-container>
   </nav>
-  <ng-container *ngTemplateOutlet="account"></ng-container>
 </p-drawer>
 
 <ng-template #brand>
@@ -83,33 +109,6 @@
       </ng-template>
     </p-panelmenu>
   }
-</ng-template>
-
-<ng-template #account>
-  <div class="shell__account">
-    <div class="shell__person">
-      <p-avatar [label]="userInitials" shape="circle"></p-avatar>
-      <div class="shell__person-text">
-        <strong>{{ userName }}</strong>
-        <small>{{ userPosition }}</small>
-      </div>
-    </div>
-    <div class="shell__account-actions">
-      @if (audience() === 'staff') {
-        <p-button label="Cambiar contraseña" severity="secondary" [text]="true" size="small" data-testid="change-password" (onClick)="openChangePasswordDialog()">
-          <ng-template #icon><app-lucide-icon name="lock" [size]="16"></app-lucide-icon></ng-template>
-        </p-button>
-      }
-      <p-button label="Cerrar sesión" severity="secondary" [text]="true" size="small" [loading]="loggingOut()" data-testid="logout" (onClick)="logout()">
-        <ng-template #icon><app-lucide-icon name="log-out" [size]="16"></app-lucide-icon></ng-template>
-      </p-button>
-      @if (canCloseCore()) {
-        <p-button label="Cerrar también en Core" severity="secondary" [text]="true" size="small" [loading]="loggingOut()" data-testid="logout-core" (onClick)="logout(true)">
-          <ng-template #icon><app-lucide-icon name="log-out" [size]="16"></app-lucide-icon></ng-template>
-        </p-button>
-      }
-    </div>
-  </div>
 </ng-template>
 
 <app-staff-change-password-dialog [visible]="showChangePasswordDialog()" (visibleChange)="showChangePasswordDialog.set($event)"></app-staff-change-password-dialog>
