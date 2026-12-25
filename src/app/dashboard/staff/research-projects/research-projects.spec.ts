@@ -2,8 +2,10 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
-import { ResearchInscription, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { LoginService } from '../../../services/login.service';
+import { ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectFormComponent } from './research-project-form.component';
+import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { ResearchProjectSigningComponent } from './research-project-signing.component';
 import { ResearchProjectsBookComponent } from './research-projects-book.component';
 
@@ -28,12 +30,21 @@ function inscription(more: Partial<ResearchInscription> = {}): ResearchInscripti
 const heads = [{ headship: 'arte', label: 'Jefatura de Arte', head: { person_id: 77, name: 'Maria Bravo', title: 'Jefa de la Facultad de Arte', condition: 'titular' }, core_unavailable: false }];
 const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 } }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null };
 
+const numbering = (more: Partial<ResearchNumbering['books'][0]> = {}): ResearchNumbering => ({
+  year: 2026,
+  books: [
+    { headship: 'arte', label: 'Arte', code: 'UNADQTC/VPA-JFA', last: { numeral: 397, folio: 404 }, used: { numeral: 397, folio: 404 }, last_document: 395, signing: false, ...more },
+    { headship: 'educacion', label: 'Educación', code: 'UNADQTC/VPA-JFE', last: null, used: { numeral: 0, folio: 0 }, last_document: 62, signing: false },
+  ],
+  changes: [{ label: 'Arte', from: null, to: { numeral: 397, folio: 404 }, reason: null, actor: 'oti', at: '2026-12-25 09:10:00' }],
+});
+
 describe('Research project inscriptions', () => {
   const text = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement.textContent ?? '';
 
   describe('book', () => {
     function create(list = answer([inscription({ id: 1, status: 'signed', numeral: 395, folio: 402, document: { number: 391, year: 2026, code: 'UNADQTC/VPA-JFA' } }), inscription({ id: 2, status: 'returned' }), inscription({ id: 3, status: 'pending_attachment' })])) {
-      TestBed.configureTestingModule({ imports: [ResearchProjectsBookComponent], providers: [provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => list } }] });
+      TestBed.configureTestingModule({ imports: [ResearchProjectsBookComponent], providers: [provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => list, numbering: () => answer(numbering()) } }, { provide: LoginService, useValue: { getUser: () => ({ role: { value: 'admin' } }) } }] });
       const fixture = TestBed.createComponent(ResearchProjectsBookComponent);
       fixture.autoDetectChanges();
 
@@ -61,6 +72,115 @@ describe('Research project inscriptions', () => {
       const failed = create(throwError(() => new Error('down')) as never);
       await failed.whenStable();
       expect(text(failed)).toContain('No se pudieron cargar las inscripciones');
+    });
+  });
+
+  describe('numbering of the books', () => {
+    /** The dialog is drawn on the body, out of the fixture. */
+    const dialog = () => document.querySelector('.p-dialog')?.textContent ?? '';
+
+    async function open(service: Partial<Record<keyof ResearchProjectsService, unknown>> = {}) {
+      TestBed.configureTestingModule({ imports: [ResearchProjectNumberingComponent], providers: [{ provide: ResearchProjectsService, useValue: { numbering: () => answer(numbering()), ...service } }] });
+      const fixture = TestBed.createComponent(ResearchProjectNumberingComponent);
+      fixture.autoDetectChanges();
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+
+      return { fixture, screen, write: async (headship: string, numeral: string, folio: string) => {
+        for (const [field, value] of [['numeral', numeral], ['folio', folio]] as const) screen.write(screen.books().find(book => book.headship === headship)!, field, value);
+        await fixture.whenStable();
+      } };
+    }
+
+    it('says in the book which headship was not started, only to who may number', async () => {
+      const show = async (role: string) => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          imports: [ResearchProjectsBookComponent],
+          providers: [provideRouter([]), { provide: ResearchProjectsService, useValue: { list: () => answer([]), numbering: () => answer(numbering()) } }, { provide: LoginService, useValue: { getUser: () => ({ role: { value: role }, permissions: [] }) } }],
+        });
+        const fixture = TestBed.createComponent(ResearchProjectsBookComponent);
+        fixture.autoDetectChanges();
+        await fixture.whenStable();
+
+        return text(fixture);
+      };
+
+      expect(await show('admin')).toContain('Falta iniciar el libro 2026 de Educación.');
+      const other = await show('administrative');
+      expect(other).not.toContain('Falta iniciar');
+      expect(other).not.toContain('Numeración');
+    });
+
+    it('shows the next numbers while typing and starts a book without asking why', async () => {
+      let sent: unknown = null;
+      const { screen, write, fixture } = await open({ saveNumbering: (body: unknown) => { sent = body; return answer(numbering()); } });
+      expect(dialog()).toContain('Numeral 398 · Folio 405');
+      expect(dialog()).toContain('Completa los dos números');
+      expect(dialog()).toContain('N.° 063-2026-UNADQTC/VPA-JFE');
+
+      await write('educacion', '332', '212');
+      expect(dialog()).toContain('Numeral 333 · Folio 213');
+      screen.review();
+      await fixture.whenStable();
+      expect(dialog()).toContain('Confirma la numeración');
+      expect(dialog()).toContain('Sin iniciar');
+
+      screen.save();
+      expect(sent).toEqual({ year: 2026, reason: null, books: [{ headship: 'educacion', numeral: 332, folio: 212, previous: null }] });
+      expect(screen.visible()).toBeFalse();
+    });
+
+    it('refuses numbers already used and asks why a started book changes', async () => {
+      const { screen, write, fixture } = await open();
+      await write('arte', '300', '405');
+      screen.review();
+      await fixture.whenStable();
+      expect(screen.step()).toBe('edit');
+      expect(dialog()).toContain('El 397 ya se usó');
+      expect(dialog()).toContain('Escribe por qué cambias');
+
+      await write('arte', '398', '0');
+      expect(dialog()).toContain('Solo números, desde 1.');
+      await write('arte', '398', '405');
+      screen.reason.set('Según el libro');
+      screen.review();
+      expect(screen.step()).toBe('confirm');
+    });
+
+    it('reads the numbers again when the SGD says the book changed, and keeps them when it does not answer', async () => {
+      let reads = 0;
+      let status = 503;
+      const { screen, write, fixture } = await open({ numbering: () => { reads++; return answer(numbering()); }, saveNumbering: () => refusal('El libro cambió.', status) });
+      await write('educacion', '332', '212');
+      screen.review();
+      screen.save();
+      expect(reads).toBe(1);
+      expect(screen.step()).toBe('confirm');
+      expect(screen.changedBooks().length).toBe(1);
+
+      status = 409;
+      screen.save();
+      await fixture.whenStable();
+      expect(reads).toBe(2);
+      expect(screen.step()).toBe('edit');
+      expect(screen.changedBooks().length).toBe(0);
+      expect(dialog()).toContain('El libro cambió.');
+    });
+
+    it('locks the book of a signature in course', async () => {
+      const { fixture } = await open({ numbering: () => answer(numbering({ signing: true })) });
+      await fixture.whenStable();
+      expect(dialog()).toContain('Hay una firma en curso en Arte');
+      expect((document.getElementById('num-arte-numeral') as HTMLInputElement).disabled).toBeTrue();
+      expect((document.getElementById('num-educacion-numeral') as HTMLInputElement).disabled).toBeFalse();
+    });
+
+    it('says why the numbers cannot be read and lets the person try again', async () => {
+      await open({ numbering: () => refusal('El SGD no responde.', 503) });
+      expect(dialog()).toContain('El SGD no responde.');
+      expect(dialog()).toContain('Reintentar');
     });
   });
 

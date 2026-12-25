@@ -17,7 +17,10 @@ import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
 import { PATHS } from '../../../core/constants/app-paths.constants';
-import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchProjectsService } from '../../../services/research-projects.service';
+import { LoginService } from '../../../services/login.service';
+import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchNumbering, ResearchProjectsService } from '../../../services/research-projects.service';
+import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
+import { canSetNumbering } from './research-project-permissions';
 import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel } from './research-project-status';
 
 /** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
@@ -25,7 +28,7 @@ import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expe
   selector: 'app-research-projects-book',
   imports: [
     LucideClassPipe, DatePipe, FormsModule, RouterLink, PrimeTemplate, ButtonModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectModule, SelectButtonModule,
-    SkeletonModule, TableModule, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent,
+    SkeletonModule, TableModule, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent, ResearchProjectNumberingComponent,
   ],
   templateUrl: './research-projects-book.component.html',
   styleUrl: './research-projects-book.component.css',
@@ -33,6 +36,7 @@ import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expe
 export class ResearchProjectsBookComponent implements OnInit {
   private readonly service = inject(ResearchProjectsService);
   private readonly router = inject(Router);
+  private readonly login = inject(LoginService);
 
   readonly base = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
   readonly newLink = [...this.base, PATHS.degreesTitles.researchProjects.newPath];
@@ -50,6 +54,13 @@ export class ResearchProjectsBookComponent implements OnInit {
   readonly headship = signal<HeadshipKey | null>(null);
   readonly status = signal<InscriptionStatus | null>(null);
   readonly term = signal('');
+
+  readonly canNumber = canSetNumbering(this.login.getUser());
+  readonly numbering = signal<ResearchNumbering | null>(null);
+  readonly numberingOpen = signal(false);
+  readonly numberingSaved = signal(false);
+  /** Headships whose book of the year was not started: until then their head cannot sign. */
+  readonly notStarted = computed(() => (this.numbering()?.books ?? []).filter(book => book.last === null).map(book => book.label).join(' y '));
 
   readonly filtered = computed(() => {
     const words = this.term().trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -71,6 +82,13 @@ export class ResearchProjectsBookComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // Only a notice: if it cannot be read, the window says why when it is opened.
+    if (this.canNumber) this.service.numbering().subscribe({ next: response => this.numbering.set(response.payload.data ?? null), error: () => this.numbering.set(null) });
+  }
+
+  openNumbering(): void {
+    this.numberingSaved.set(false);
+    this.numberingOpen.set(true);
   }
 
   load(): void {

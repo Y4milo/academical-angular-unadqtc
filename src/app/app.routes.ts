@@ -116,6 +116,27 @@ export const routes: Routes = [
         ]
       },
       {
+        // The book of research projects: its own permission. It keeps its address but is not of the degrees and titles office, so it goes before that group.
+        path: PATHS.degreesTitles.researchProjects.link,
+        canActivate: [AuthRoleGuard],
+        data: {roles: [ROLE.admin], permissions: ['research_projects.manage']},
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./dashboard/staff/research-projects/research-projects-book.component').then(m => m.ResearchProjectsBookComponent),
+          },
+          {
+            path: PATHS.degreesTitles.researchProjects.newPath,
+            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
+          },
+        ],
+      },
+      {
         path: PATHS.degreesTitles.path,
         canActivate: [AuthRoleGuard],
         data: {roles: [ROLE.degrees_titles, ROLE.admin], permissions: ['degrees_titles.manage'], banner: 'degrees-titles'},
@@ -136,18 +157,6 @@ export const routes: Routes = [
           {
             path: PATHS.degreesTitles.records.path,
             loadComponent: () => import('./dashboard/staff/degrees-titles/degree-records.component').then(m => m.DegreeRecordsComponent),
-          },
-          {
-            path: PATHS.degreesTitles.researchProjects.path,
-            loadComponent: () => import('./dashboard/staff/research-projects/research-projects-book.component').then(m => m.ResearchProjectsBookComponent),
-          },
-          {
-            path: `${PATHS.degreesTitles.researchProjects.path}/${PATHS.degreesTitles.researchProjects.newPath}`,
-            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
-          },
-          {
-            path: `${PATHS.degreesTitles.researchProjects.path}/:id`,
-            loadComponent: () => import('./dashboard/staff/research-projects/research-project-form.component').then(m => m.ResearchProjectFormComponent),
           },
           // The SUNEDU export lives in each call now: the old page address lands on Convocatorias.
           {path: PATHS.degreesTitles.exports.path, pathMatch: 'full', redirectTo: PATHS.degreesTitles.calls.path},

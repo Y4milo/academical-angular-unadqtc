@@ -1,0 +1,92 @@
+<p-dialog [header]="header()" [visible]="visible()" (visibleChange)="visible.set($event)" [modal]="true" [draggable]="false" [closable]="!saving()" [style]="{ width: 'min(94vw, 46rem)' }">
+  <div class="num">
+    @if (error()) {
+      <p-message severity="error">{{ error() }}</p-message>
+    }
+
+    @if (loading()) {
+      <div class="num__books" aria-busy="true"><p-skeleton height="13rem" /><p-skeleton height="13rem" /></div>
+    } @else if (numbering() && step() === 'edit') {
+      <p class="num__hint">Escribe el <strong>último</strong> numeral y folio que ya figuran en cada libro. Lo siguiente se asigna solo.</p>
+      @if (signingLabels()) {
+        <p-message severity="info">Hay una firma en curso en {{ signingLabels() }}. Podrás cambiar su numeración cuando termine.</p-message>
+      }
+      <div class="num__books">
+        @for (book of books(); track book.headship) {
+          <section class="num__book" [attr.aria-label]="book.label">
+            <div class="num__head"><h3>{{ book.label }}</h3><app-status-tag [value]="book.tag.label" [severity]="book.tag.severity" /></div>
+            <div class="num__pair">
+              @for (field of fields; track field) {
+                <app-form-field [label]="field === 'numeral' ? 'Último numeral' : 'Último folio'" [for]="'num-' + book.headship + '-' + field"
+                                [error]="checked() && book.changed && !book.signing ? book.errors[field] : ''">
+                  <input pInputText class="w-full" inputmode="numeric" autocomplete="off" maxlength="5" [id]="'num-' + book.headship + '-' + field" [disabled]="book.signing"
+                         [invalid]="checked() && book.changed && !book.signing && book.errors[field] !== ''" [ngModel]="book.draft[field]" (ngModelChange)="write(book, field, $event)" />
+                </app-form-field>
+              }
+            </div>
+            <div class="num__next" aria-live="polite">
+              <span class="num__hint">La próxima inscripción saldrá con</span>
+              @if (book.numbers; as numbers) {
+                <strong>Numeral {{ numbers.numeral + 1 }} · Folio {{ numbers.folio + 1 }}</strong>
+              } @else {
+                <strong>{{ book.draft.numeral && book.draft.folio ? 'Revisa los números' : 'Completa los dos números' }}</strong>
+              }
+              <span class="num__hint">Documento {{ book.nextDocument }}</span>
+            </div>
+          </section>
+        }
+      </div>
+      @if (anyStarted()) {
+        <app-form-field label="Motivo del cambio" for="num-reason" [required]="reasonError() !== ''" hint="Solo si corriges un libro ya iniciado." [error]="checked() ? reasonError() : ''">
+          <input pInputText class="w-full" id="num-reason" maxlength="200" placeholder="Ej. Se corrigió según el libro en papel" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+        </app-form-field>
+      }
+      @if (numbering()?.changes?.length) {
+        <p-panel [header]="'Cambios anteriores (' + numbering()?.changes?.length + ')'" [toggleable]="true" [collapsed]="true">
+          <div class="num__changes">
+            @for (change of numbering()?.changes; track $index) {
+              <div class="num__change">
+                <strong>{{ change.label }}: @if (change.from) { de {{ change.from.numeral }}/{{ change.from.folio }} a {{ change.to.numeral }}/{{ change.to.folio }} } @else { se inició en numeral {{ change.to.numeral }}, folio {{ change.to.folio }} }</strong>
+                @if (change.reason) { <span>{{ change.reason }}</span> }
+                <span class="num__hint">{{ change.at.replace(' ', 'T') | date: 'dd/MM/yyyy HH:mm' }} · {{ change.actor }}</span>
+              </div>
+            }
+          </div>
+        </p-panel>
+      }
+    } @else if (step() === 'confirm') {
+      @for (book of changedBooks(); track book.headship) {
+        <section class="num__summary" [attr.aria-label]="book.label">
+          <h3>{{ book.label }} {{ numbering()?.year }}</h3>
+          <div class="num__diff">
+            <div class="num__next">
+              <span class="num__hint">Antes</span>
+              @if (book.last; as last) { <span>Numeral {{ last.numeral }}</span><span>Folio {{ last.folio }}</span> } @else { <span>Sin iniciar</span> }
+            </div>
+            <app-lucide-icon name="arrow-right" [size]="18" />
+            <div class="num__next">
+              <span class="num__hint">Último del libro</span>
+              <strong>Numeral {{ book.numbers?.numeral }}</strong><strong>Folio {{ book.numbers?.folio }}</strong>
+            </div>
+          </div>
+          <p>La próxima saldrá con <strong>numeral {{ (book.numbers?.numeral ?? 0) + 1 }}</strong> y <strong>folio {{ (book.numbers?.folio ?? 0) + 1 }}</strong>.</p>
+        </section>
+      }
+      <p-message severity="warn">El numeral y el folio quedan impresos en el documento firmado. Compáralos con el libro en papel.</p-message>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    @if (step() === 'confirm') {
+      <p-button label="Volver" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="step.set('edit')" />
+      <p-button label="Guardar numeración" [loading]="saving()" (onClick)="save()" />
+    } @else {
+      <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="visible.set(false)" />
+      @if (!loading() && !numbering()) {
+        <p-button label="Reintentar" (onClick)="load()" />
+      } @else {
+        <p-button label="Continuar" [disabled]="loading() || changedBooks().length === 0" (onClick)="review()" />
+      }
+    }
+  </ng-template>
+</p-dialog>

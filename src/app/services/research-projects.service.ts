@@ -126,7 +126,38 @@ export interface ResearchSigningSession {
   firmaperu: { script_url: string; port: number; param: string };
 }
 
-/** Inscription of research projects: the office's screens (Grados y títulos) and the tray of the head who signs. */
+export interface BookNumbers {
+  numeral: number;
+  folio: number;
+}
+
+/** The book of a headship in the year the SGD numbers. */
+export interface BookNumbering {
+  headship: HeadshipKey;
+  label: string;
+  code: string;
+  /** Last numeral and folio; null when the book of the year was not started. */
+  last: BookNumbers | null;
+  /** The highest ones already given to an inscription (0 when none): nothing below them is accepted. */
+  used: BookNumbers;
+  last_document: number;
+  /** A signature holds its numbers: the book cannot change until it ends. */
+  signing: boolean;
+}
+
+export interface ResearchNumbering {
+  year: number;
+  books: BookNumbering[];
+  changes: { label: string; from: BookNumbers | null; to: BookNumbers; reason: string | null; actor: string; at: string }[];
+}
+
+export interface NumberingInput {
+  year: number;
+  reason: string | null;
+  books: (BookNumbers & { headship: HeadshipKey; previous: BookNumbers | null })[];
+}
+
+/** Inscription of research projects: the office's screens (who has the module's permission) and the tray of the head who signs. */
 @Injectable({ providedIn: 'root' })
 export class ResearchProjectsService {
   private readonly office = `${environment.apiUrl}/degrees-titles/research-projects`;
@@ -191,6 +222,14 @@ export class ResearchProjectsService {
   /** Retries what is left after the signature: attaching the signed PDF to the expediente. */
   attach(id: number): Observable<ApiData<ResearchInscription>> {
     return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/attach`, {});
+  }
+
+  numbering(): Observable<ApiData<ResearchNumbering>> {
+    return this.http.get<ApiData<ResearchNumbering>>(`${this.office}/numbering`);
+  }
+
+  saveNumbering(body: NumberingInput): Observable<ApiData<ResearchNumbering>> {
+    return this.http.put<ApiData<ResearchNumbering>>(`${this.office}/numbering`, body);
   }
 
   signingAccess(): Observable<ApiData<SigningAccess>> {

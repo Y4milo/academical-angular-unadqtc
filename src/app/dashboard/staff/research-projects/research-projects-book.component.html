@@ -1,8 +1,25 @@
 <div class="book">
   <div class="book__top">
     <app-page-header title="Proyectos de investigación" subtitle="Libro de inscripciones. El numeral y el folio se asignan solos cuando la jefatura firma." />
-    <a pButton [routerLink]="newLink" label="Nueva inscripción" [icon]="'plus' | lucideClass"></a>
+    <div class="book__buttons">
+      @if (canNumber) {
+        <p-button label="Numeración" severity="secondary" [outlined]="true" (onClick)="openNumbering()" />
+      }
+      <a pButton [routerLink]="newLink" label="Nueva inscripción" [icon]="'plus' | lucideClass"></a>
+    </div>
   </div>
+
+  @if (numberingSaved()) {
+    <p-message severity="success" [closable]="true" (onClose)="numberingSaved.set(false)">Numeración guardada.</p-message>
+  }
+  @if (notStarted()) {
+    <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+      <div class="book__notice">
+        <span>Falta iniciar el libro {{ numbering()?.year }} de {{ notStarted() }}. Hasta entonces la jefatura no puede firmar.</span>
+        <p-button label="Iniciar numeración" severity="secondary" [outlined]="true" size="small" (onClick)="openNumbering()" />
+      </div>
+    </p-message>
+  }
 
   @if (loadError()) {
     <p-message severity="error">
@@ -101,3 +118,7 @@
     }
   </section>
 </div>
+
+@if (canNumber) {
+  <app-research-project-numbering [(visible)]="numberingOpen" (loaded)="numbering.set($event)" (saved)="numberingSaved.set(true)" />
+}

@@ -1,0 +1,47 @@
+.num { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container: numbering / inline-size; }
+
+.num p, .num h3 { margin: 0; }
+
+.num h3 { font-size: var(--text-card-title); font-weight: var(--weight-strong); }
+
+.num__hint { color: var(--p-text-muted-color); font-size: var(--text-small); }
+
+.num__books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+
+.num__book {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--radius-md);
+}
+
+.num__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+.num__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+
+.num__next {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--p-content-hover-background);
+  overflow-wrap: anywhere;
+}
+
+.num__book .num__next strong { font-size: var(--text-card-title); }
+
+.num__changes, .num__summary { display: grid; gap: var(--space-3); }
+
+.num__change { display: grid; gap: var(--space-1); }
+
+.num__diff { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-3); }
+
+.num__diff .num__next { align-self: stretch; align-content: start; }
+
+@container numbering (max-width: 34rem) {
+  .num__books { grid-template-columns: minmax(0, 1fr); }
+}
