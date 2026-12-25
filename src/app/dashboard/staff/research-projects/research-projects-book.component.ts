@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PrimeTemplate } from 'primeng/api';
@@ -16,6 +16,9 @@ import { AppLucideIconComponent } from '../../../core/components/lucide-icon/luc
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { liveRefresh } from '../../../core/realtime/live-refresh';
+import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { LoginService } from '../../../services/login.service';
 import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchNumbering, ResearchProjectsService } from '../../../services/research-projects.service';
@@ -28,7 +31,7 @@ import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expe
   selector: 'app-research-projects-book',
   imports: [
     LucideClassPipe, DatePipe, FormsModule, RouterLink, PrimeTemplate, ButtonModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectModule, SelectButtonModule,
-    SkeletonModule, TableModule, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent, ResearchProjectNumberingComponent,
+    SkeletonModule, TableModule, AppLucideIconComponent, PageHeaderComponent, StatusTagComponent, LiveStatusComponent, ResearchProjectNumberingComponent,
   ],
   templateUrl: './research-projects-book.component.html',
   styleUrl: './research-projects-book.component.css',
@@ -37,6 +40,8 @@ export class ResearchProjectsBookComponent implements OnInit {
   private readonly service = inject(ResearchProjectsService);
   private readonly router = inject(Router);
   private readonly login = inject(LoginService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly base = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
   readonly newLink = [...this.base, PATHS.degreesTitles.researchProjects.newPath];
@@ -82,8 +87,22 @@ export class ResearchProjectsBookComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    // Only a notice: if it cannot be read, the window says why when it is opened.
-    if (this.canNumber) this.service.numbering().subscribe({ next: response => this.numbering.set(response.payload.data ?? null), error: () => this.numbering.set(null) });
+    this.readNumbering();
+    liveRefresh(this.realtime, this.destroyRef, { channels: [{ name: 'research-projects', event: '.changed' }], refresh: () => this.refresh() });
+  }
+
+  /** Something changed: reads again without a skeleton and without touching the search. What cannot be read stays as it was. */
+  refresh(): void {
+    if (!this.loading()) {
+      this.service.list().subscribe({
+        next: response => {
+          this.rows.set(response.payload.data ?? []);
+          this.loadError.set(false);
+        },
+        error: () => undefined,
+      });
+    }
+    this.readNumbering();
   }
 
   openNumbering(): void {
@@ -104,6 +123,11 @@ export class ResearchProjectsBookComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Only a notice: if it cannot be read, the window says why when it is opened. */
+  private readNumbering(): void {
+    if (this.canNumber) this.service.numbering().subscribe({ next: response => this.numbering.set(response.payload.data ?? null), error: () => undefined });
   }
 
   clearFilters(): void {

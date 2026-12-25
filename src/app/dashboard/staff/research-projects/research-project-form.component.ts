@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -22,6 +22,9 @@ import { FormFieldComponent } from '../../../core/components/form-field.componen
 import { LucideClassPipe } from '../../../core/pipes/lucide-class.pipe';
 import { PageHeaderComponent } from '../../../core/components/page-header.component';
 import { StatusTagComponent } from '../../../core/components/status-tag.component';
+import { liveRefresh } from '../../../core/realtime/live-refresh';
+import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
 import {
@@ -40,6 +43,7 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
     InputTextModule, ListboxModule, MessageModule, SelectModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
+    LiveStatusComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -52,6 +56,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private readonly location = inject(Location);
   private readonly confirmation = inject(ConfirmationService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
   readonly statuses = INSCRIPTION_STATUS;
@@ -103,6 +109,12 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly submitted = signal(false);
   readonly actionError = signal('');
   readonly savedNotice = signal(false);
+  /** Somebody else saved this inscription while the person was writing: their text stays until they choose. */
+  readonly changedElsewhere = signal(false);
+  readonly news = signal('');
+  /** The form as it was last read or saved, to know whether something was typed since. */
+  private savedInput = '';
+  private stopLive: (() => void) | null = null;
 
   readonly pdfOpen = signal(false);
   readonly pdfLoading = signal(false);
@@ -188,6 +200,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     if (id > 0) {
       this.id.set(id);
       this.load();
+      this.listenLive(id);
     }
   }
 
@@ -202,6 +215,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     if (id === null) return;
     this.loading.set(true);
     this.loadError.set('');
+    this.changedElsewhere.set(false);
     this.service.get(id).subscribe({
       next: response => {
         this.loading.set(false);
@@ -211,6 +225,42 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       error: error => {
         this.loading.set(false);
         this.loadError.set(apiMessage(error, 'No se pudo cargar la inscripción. Revisa tu conexión e inténtalo de nuevo.'));
+      },
+    });
+  }
+
+  /** Something changed in this inscription: shows it, unless that would erase what the person is writing. */
+  refresh(): void {
+    const id = this.id();
+    if (id === null || this.loading() || this.busy() || this.retrying()) return;
+    this.service.get(id).subscribe({
+      next: response => {
+        const fresh = response.payload.data;
+        const shown = this.inscription();
+        if (this.busy() || !shown || this.version(fresh) === this.version(shown)) return;
+        const editable = fresh.status === 'draft' || fresh.status === 'returned';
+        if (editable && this.editable() && JSON.stringify(this.input()) !== this.savedInput) {
+          this.changedElsewhere.set(true);
+
+          return;
+        }
+        if (fresh.status !== shown.status) {
+          this.confirmation.close();
+          this.savedNotice.set(false);
+          this.news.set(!editable && this.editable() ? 'Otra persona acaba de enviar esta inscripción a firma.' : '');
+        }
+        this.changedElsewhere.set(false);
+        this.loadError.set('');
+        this.apply(fresh);
+        if (editable && !this.expediente()) this.lookUpSaved();
+      },
+      error: error => {
+        // Deleted by somebody else. Any other failure is a matter of the next notice.
+        if (error?.status === 404) {
+          this.stopLive?.();
+          this.confirmation.close();
+          this.loadError.set('Otra persona eliminó este borrador. Vuelve al libro de inscripciones.');
+        }
       },
     });
   }
@@ -482,9 +532,21 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private afterSave(saved: ResearchInscription): void {
     if (this.id() === null) {
       this.id.set(saved.id);
+      this.listenLive(saved.id);
       this.location.replaceState(`/${PATHS.degreesTitles.path}/${PATHS.degreesTitles.researchProjects.path}/${saved.id}`);
     }
     this.inscription.set(saved);
+    this.savedInput = JSON.stringify(this.input());
+    this.changedElsewhere.set(false);
+    this.news.set('');
+  }
+
+  private listenLive(id: number): void {
+    this.stopLive = liveRefresh(this.realtime, this.destroyRef, { channels: [{ name: `research-projects.${id}`, event: '.changed' }], refresh: () => this.refresh() });
+  }
+
+  private version(inscription: ResearchInscription): string {
+    return [inscription.status, inscription.updated_at, inscription.document?.number, inscription.numeral].join('|');
   }
 
   private apply(inscription: ResearchInscription): void {
@@ -500,6 +562,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.reportAcronym.set(inscription.report?.acronym ?? '');
     this.adviser1.set(inscription.advisers[0] ?? null);
     this.adviser2.set(inscription.advisers[1] ?? null);
+    this.savedInput = JSON.stringify(this.input());
   }
 
   /** A saved draft shows its expediente again (applicant, files) and offers the students found for it. */

@@ -2,6 +2,7 @@
   <div class="book__top">
     <app-page-header title="Proyectos de investigación" subtitle="Libro de inscripciones. El numeral y el folio se asignan solos cuando la jefatura firma." />
     <div class="book__buttons">
+      <app-live-status />
       @if (canNumber) {
         <p-button label="Numeración" severity="secondary" [outlined]="true" (onClick)="openNumbering()" />
       }
@@ -120,5 +121,5 @@
 </div>
 
 @if (canNumber) {
-  <app-research-project-numbering [(visible)]="numberingOpen" (loaded)="numbering.set($event)" (saved)="numberingSaved.set(true)" />
+  <app-research-project-numbering [(visible)]="numberingOpen" [latest]="numbering()" (loaded)="numbering.set($event)" (saved)="numberingSaved.set(true)" />
 }

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PrimeTemplate } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -45,6 +45,8 @@ export class ResearchProjectNumberingComponent {
   private readonly service = inject(ResearchProjectsService);
 
   readonly visible = model(false);
+  /** The numbering as the page read it last: the page hears the live notices and the window follows it. */
+  readonly latest = input<ResearchNumbering | null>(null);
   /** The numbering as the SGD has it, each time it is read. */
   readonly loaded = output<ResearchNumbering>();
   readonly saved = output<void>();
@@ -56,6 +58,8 @@ export class ResearchProjectNumberingComponent {
   readonly step = signal<'edit' | 'confirm'>('edit');
   readonly checked = signal(false);
   readonly error = signal('');
+  /** What changed in the books while the window was open. */
+  readonly news = signal('');
   readonly reason = signal('');
   private readonly drafts = signal<Partial<Record<HeadshipKey, Draft>>>({});
 
@@ -70,6 +74,10 @@ export class ResearchProjectNumberingComponent {
     effect(() => {
       if (this.visible()) untracked(() => this.load());
     });
+    effect(() => {
+      const latest = this.latest();
+      if (latest) untracked(() => this.follow(latest));
+    });
   }
 
   /** Reads the numbers of now and drops what was typed. `error` stays on screen: it says why they were read again. */
@@ -78,6 +86,7 @@ export class ResearchProjectNumberingComponent {
     this.step.set('edit');
     this.checked.set(false);
     this.error.set(error);
+    this.news.set('');
     this.reason.set('');
     this.drafts.set({});
     this.numbering.set(null);
@@ -128,6 +137,27 @@ export class ResearchProjectNumberingComponent {
     });
   }
 
+  /**
+   * The books changed while the window is open: takes the new numbers and keeps what was typed, except in a book whose last numbers are
+   * others now, because it was typed looking at the old ones.
+   */
+  private follow(latest: ResearchNumbering): void {
+    const shown = this.numbering();
+    if (!this.visible() || this.loading() || this.saving() || !shown || latest === shown) return;
+
+    const moved = latest.books.filter(book => {
+      const before = shown.books.find(item => item.headship === book.headship);
+
+      return before !== undefined && (before.last?.numeral !== book.last?.numeral || before.last?.folio !== book.last?.folio);
+    });
+    this.numbering.set(latest);
+    if (moved.length > 0) {
+      this.drafts.update(drafts => Object.fromEntries(Object.entries(drafts).filter(([headship]) => !moved.some(book => book.headship === headship))));
+      this.news.set(moved.map(book => `El libro de ${book.label} acaba de cambiar: ahora su último numeral es ${book.last?.numeral ?? '—'} y su último folio ${book.last?.folio ?? '—'}.`).join(' '));
+    }
+    if (this.step() === 'confirm' && (moved.length > 0 || this.changedBooks().length === 0)) this.step.set('edit');
+  }
+
   private take(numbering: ResearchNumbering): void {
     this.numbering.set(numbering);
     this.loading.set(false);
@@ -141,7 +171,8 @@ export class ResearchProjectNumberingComponent {
 
     return {
       ...book, draft, errors,
-      changed: draft.numeral !== saved.numeral || draft.folio !== saved.folio,
+      // A book in signature cannot change: what was typed waits until the signature ends.
+      changed: !book.signing && (draft.numeral !== saved.numeral || draft.folio !== saved.folio),
       numbers: errors.numeral || errors.folio ? null : { numeral: Number(draft.numeral), folio: Number(draft.folio) },
       nextDocument: `N.° ${documentNumber(book.last_document + 1)}-${this.numbering()?.year}-${book.code}`,
       tag: book.signing ? { label: 'Firmándose', severity: 'info' } : book.last ? { label: 'Iniciado', severity: 'success' } : { label: 'Sin iniciar', severity: 'warn' },

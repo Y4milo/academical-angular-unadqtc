@@ -3,6 +3,9 @@
     @if (error()) {
       <p-message severity="error">{{ error() }}</p-message>
     }
+    @if (news()) {
+      <p-message severity="info" role="status">{{ news() }}</p-message>
+    }
 
     @if (loading()) {
       <div class="num__books" aria-busy="true"><p-skeleton height="13rem" /><p-skeleton height="13rem" /></div>

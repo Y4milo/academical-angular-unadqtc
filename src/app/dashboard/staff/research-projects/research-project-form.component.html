@@ -5,7 +5,7 @@
       [subtitle]="editable() ? 'Empieza por el expediente: el resto se completa solo donde es posible.' : 'La inscripción ya salió de la oficina; aquí ves cómo va.'"
       backLabel="Libro de inscripciones" (back)="toBook()" />
     @if (inscription()) {
-      <app-status-tag [value]="status().label" [severity]="status().severity" />
+      <div class="rp__state"><app-live-status /><app-status-tag [value]="status().label" [severity]="status().severity" /></div>
     }
   </div>
 
@@ -21,6 +21,17 @@
       </div>
     </p-message>
   } @else {
+    @if (news()) {
+      <p-message severity="info" [closable]="true" (onClose)="news.set('')" role="status">{{ news() }}</p-message>
+    }
+    @if (changedElsewhere()) {
+      <p-message severity="warn" [icon]="'triangle-alert' | lucideClass" role="status">
+        <div class="rp__notice">
+          <span>Otra persona acaba de guardar cambios en esta inscripción. Lo que escribiste sigue aquí; si lo guardas, reemplaza lo suyo.</span>
+          <p-button label="Ver sus cambios" severity="secondary" [outlined]="true" size="small" (onClick)="load()" />
+        </div>
+      </p-message>
+    }
     @if (inscription()?.status === 'returned') {
       <p-message severity="error" [icon]="'undo-2' | lucideClass">
         <div class="rp__notice-text"><strong>La jefatura devolvió la inscripción</strong><span>{{ inscription()?.return_reason }}</span><span>Corrige lo observado y vuelve a enviarla.</span></div>
