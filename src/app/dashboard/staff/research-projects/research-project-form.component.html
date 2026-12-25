@@ -163,7 +163,7 @@
                   }
                 } @else {
                   @if (coreUnavailable()) {
-                    <p-message severity="warn">El Core no respondió al buscar al estudiante. Búscalo abajo en unos minutos.</p-message>
+                    <p-message severity="warn">El Core no respondió al buscar al estudiante. Búscalo abajo en unos minutos. Si sigue sin responder, comunícate con la Oficina de Tecnologías de la Información (OTI).</p-message>
                   } @else if (candidates().length > 1) {
                     <p-message severity="info">
                       {{ searchedBy() === 'document' ? 'El DNI de quien presentó el expediente tiene' : 'Por el nombre de quien presentó el expediente hay' }} {{ candidates().length }} registros de estudiante. Elige el que corresponde.
@@ -174,7 +174,7 @@
                       </ng-template>
                     </p-listbox>
                   } @else if (candidates().length === 0 && !student()) {
-                    <p-message severity="warn">No se encontró un estudiante con los datos de quien presentó el expediente. Búscalo por nombres, apellidos, DNI o código.</p-message>
+                    <p-message severity="warn">No se encontró un estudiante con los datos de quien presentó el expediente. Búscalo por nombres, apellidos, DNI o código. Si tampoco aparece, comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice los datos del estudiante.</p-message>
                   }
                   <app-form-field label="Buscar estudiante" for="rp-student" [error]="studentSearchError() || (submitted() && !student() ? 'Busca y elige al estudiante.' : '')">
                     <p-autocomplete inputId="rp-student" [suggestions]="studentSuggestions()" optionLabel="name" [minLength]="3" [delay]="350" [forceSelection]="true"
@@ -182,6 +182,9 @@
                                     (completeMethod)="searchStudents($event)" (onSelect)="chooseStudent($event.value)">
                       <ng-template #item let-option>
                         <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ studentLine(option) }}</span></div>
+                      </ng-template>
+                      <ng-template #empty>
+                        <div class="rp__option"><strong>No se encontró al estudiante.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
                       </ng-template>
                     </p-autocomplete>
                   </app-form-field>
@@ -227,6 +230,9 @@
                       <ng-template #item let-option>
                         <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
                       </ng-template>
+                      <ng-template #empty>
+                        <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+                      </ng-template>
                     </p-autocomplete>
                   </app-form-field>
                 </div>
@@ -252,6 +258,9 @@
                     <ng-template #item let-option>
                       <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
                     </ng-template>
+                    <ng-template #empty>
+                      <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+                    </ng-template>
                   </p-autocomplete>
                 </app-form-field>
                 <app-form-field label="Asesor metodológico" for="rp-adviser-2" [required]="true" [error]="staffError('adviser2', 'al asesor metodológico')">
@@ -260,6 +269,9 @@
                                   styleClass="w-full" inputStyleClass="w-full" (completeMethod)="searchStaff($event)">
                     <ng-template #item let-option>
                       <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ staffLine(option) }}</span></div>
+                    </ng-template>
+                    <ng-template #empty>
+                      <div class="rp__option"><strong>No se encontró a esa persona entre el personal activo.</strong><span class="rp__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
                     </ng-template>
                   </p-autocomplete>
                 </app-form-field>
