@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
@@ -71,7 +71,7 @@ describe('Research project inscriptions', () => {
         providers: [
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
-          { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), ...service } },
+          { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), ...service } },
         ],
       });
       const fixture = TestBed.createComponent(ResearchProjectFormComponent);
@@ -133,11 +133,36 @@ describe('Research project inscriptions', () => {
       await fixture.whenStable();
       expect(screen.missing()).not.toContain('la jefatura del estudiante');
       expect(screen.head()?.label).toBe('Jefatura de Arte');
-      expect(text(fixture)).toContain('Facultad de Arte');
 
       screen.save();
       expect((sent[0] as { headship?: string }).headship).toBe('arte');
     });
+
+    it('shows the real PDF of the server as preview, asked for once the office stops typing', fakeAsync(() => {
+      const preview = jasmine.createSpy('preview').and.returnValue(of(new Blob(['%PDF-1.4'], { type: 'application/pdf' })));
+      const fixture = create({ expediente: () => answer(lookup), preview });
+      const screen = fixture.componentInstance;
+      screen.expNumber.set(6350);
+      screen.searchExpediente();
+      tick();
+      fixture.detectChanges();
+      expect(preview).not.toHaveBeenCalled();
+      expect(screen.previewLoading()).toBeTrue();
+
+      screen.projectTitle.set('Un mueble');
+      fixture.detectChanges();
+      tick(500);
+      screen.projectTitle.set('Un mueble policromado');
+      fixture.detectChanges();
+      tick(900);
+      fixture.detectChanges();
+
+      expect(preview).toHaveBeenCalledTimes(1);
+      expect(preview.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ expediente_year: 2026, expediente_number: 6350, student_code: '2019001', project_title: 'Un mueble policromado' }));
+      expect(screen.previewLoading()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('iframe.rp__pdf--preview')).not.toBeNull();
+      fixture.destroy();
+    }));
 
     it('does not start a second inscription for an expediente that already has one', async () => {
       const fixture = create({ expediente: () => answer({ ...lookup, inscription: inscription() }) });

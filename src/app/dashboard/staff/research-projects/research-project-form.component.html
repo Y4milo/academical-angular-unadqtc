@@ -319,8 +319,20 @@
       @if (started()) {
         <aside class="rp__preview">
           <p-card>
-            <ng-template #title><div class="rp__card-head"><h2>Vista previa</h2><app-status-tag value="Plantilla del SGD" severity="secondary" /></div></ng-template>
-            <app-research-project-paper [values]="paper()" />
+            <ng-template #title><div class="rp__card-head"><h2>Vista previa</h2><app-status-tag [value]="previewLoading() ? 'Actualizando…' : 'Documento real'" [severity]="previewLoading() ? 'warn' : 'secondary'" /></div></ng-template>
+            <div class="rp__stack rp__stack--tight">
+              @if (previewError()) {
+                <p-message severity="warn">{{ previewError() }}</p-message>
+              }
+              @if (previewUrl()) {
+                <iframe class="rp__pdf rp__pdf--preview" [class.rp__pdf--stale]="previewLoading()" [src]="previewUrl()" title="Vista previa del documento"></iframe>
+              } @else if (!previewError()) {
+                <p-skeleton height="60vh" />
+              }
+              @if (editable()) {
+                <p class="rp__hint">Es el mismo PDF que firmará la jefatura. El número, el numeral, el folio y la fecha aparecen con una raya hasta la firma; también lo que aún falte llenar.</p>
+              }
+            </div>
           </p-card>
         </aside>
       }
