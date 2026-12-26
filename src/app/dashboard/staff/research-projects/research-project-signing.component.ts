@@ -100,7 +100,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   readonly progress = computed(() => {
     switch (this.phase()) {
       case 'opening': return 'Reservando el número, el numeral y el folio en el SGD…';
-      case 'waiting': return 'Completa la firma en la ventana de Firma Perú.';
+      case 'waiting': return 'En la ventana de Firma Perú, elige tu certificado y coloca el sello donde debe ir en el documento.';
       case 'confirming': return 'Comprobando la firma y adjuntando el PDF al expediente…';
       default: return '';
     }
