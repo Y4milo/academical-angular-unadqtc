@@ -3,7 +3,8 @@ import { DestroyRef, Directive, ElementRef, NgZone, inject } from '@angular/core
 /**
  * The hand: an area that scrolls is moved by dragging its content with the mouse, in any direction. The cursor says so
  * only while there is something to move. A finger already scrolls by itself, and the wheel, the scroll bars and the keys
- * keep working. For content without text to select, such as the pages of a PDF drawn on canvas.
+ * keep working. For content without text to select, such as the pages of a PDF drawn on canvas. A link in it is pressed,
+ * not dragged.
  */
 @Directive({ selector: '[appDragScroll]', host: { '[style.user-select]': '"none"' } })
 export class DragScrollDirective {
@@ -24,6 +25,7 @@ export class DragScrollDirective {
 
   private start(event: PointerEvent): void {
     if (event.pointerType !== 'mouse' || event.button !== 0 || !this.movable() || this.onScrollBar(event)) return;
+    if ((event.target as Element).closest('a')) return;
     this.from = { x: event.clientX, y: event.clientY, left: this.area.scrollLeft, top: this.area.scrollTop };
     // The drag goes on when the mouse leaves the area.
     this.area.setPointerCapture(event.pointerId);

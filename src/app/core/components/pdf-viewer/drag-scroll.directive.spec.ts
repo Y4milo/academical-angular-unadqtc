@@ -4,7 +4,7 @@ import { DragScrollDirective } from './drag-scroll.directive';
 
 @Component({
   imports: [DragScrollDirective],
-  template: `<div appDragScroll style="width: 100px; height: 100px; overflow: auto"><div [style.width.px]="size" [style.height.px]="size"></div></div>`,
+  template: `<div appDragScroll style="width: 100px; height: 100px; overflow: auto"><div [style.width.px]="size" [style.height.px]="size"><a href="#aqui">enlace</a></div></div>`,
 })
 class Host { size = 400; }
 
@@ -47,6 +47,12 @@ describe('DragScrollDirective', () => {
       send('pointermove', 20, 20);
     }
     expect([area.scrollLeft, area.scrollTop]).toEqual([0, 0]);
+  });
+
+  it('lets a link be pressed', () => {
+    const { area } = create();
+    area.querySelector('a')!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0, bubbles: true, clientX: 5, clientY: 5 }));
+    expect(area.style.cursor).not.toBe('grabbing');
   });
 
   it('shows no hand when there is nothing to move', () => {

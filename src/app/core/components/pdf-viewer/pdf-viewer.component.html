@@ -31,7 +31,13 @@
   </div>
   <div #area appDragScroll class="pv__pages" (appWheelZoom)="changeZoom($event.step, $event)" tabindex="0" role="document" [attr.aria-label]="'Páginas de ' + name()" [attr.aria-busy]="state() === 'loading'" (scroll)="onScroll()">
     @for (box of boxes(); track box.n) {
-      <div class="pv__page" [attr.data-page]="box.n" role="img" [attr.aria-label]="'Página ' + box.n" [style.width.px]="box.width" [style.height.px]="box.height"></div>
+      <div class="pv__page" [attr.data-page]="box.n" [style.width.px]="box.width" [style.height.px]="box.height">
+        <div class="pv__paper" role="img" [attr.aria-label]="'Página ' + box.n"></div>
+        @for (link of links()[box.n] ?? []; track $index) {
+          <a class="pv__link" [href]="link.href" target="_blank" rel="noopener noreferrer" draggable="false" [title]="link.title" [attr.aria-label]="link.title"
+            [style.left.%]="link.left" [style.top.%]="link.top" [style.width.%]="link.width" [style.height.%]="link.height"></a>
+        }
+      </div>
     }
     @if (state() === 'loading') { <p-skeleton class="pv__loading" height="100%" /> }
   </div>

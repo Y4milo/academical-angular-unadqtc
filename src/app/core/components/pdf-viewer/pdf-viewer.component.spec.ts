@@ -9,12 +9,16 @@ const pdf = (text = '%PDF-1.4') => new Blob([text], { type: 'application/pdf' })
 function fakePdf(pages: number) {
   const page = {
     rotate: 0,
-    getTextContent: async () => ({ items: [] }),
-    getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
+    getTextContent: async () => ({ items: [] as unknown[] }),
+    getAnnotations: async () => [] as unknown[],
+    getViewport: ({ scale }: { scale: number }) => ({
+      width: 100 * scale, height: 140 * scale,
+      convertToViewportPoint: (x: number, y: number) => [x * scale, (140 - y) * scale],
+    }),
     render: () => ({ promise: Promise.resolve() }),
   };
 
-  return { document: { numPages: pages, getPage: async () => page }, close: jasmine.createSpy('close') };
+  return { page, document: { numPages: pages, getPage: async () => page }, close: jasmine.createSpy('close') };
 }
 
 describe('PDF viewer', () => {
@@ -38,6 +42,23 @@ describe('PDF viewer', () => {
     expect(viewer.state()).toBe('ready');
     expect(fixture.nativeElement.querySelectorAll('[data-page]').length).toBe(3);
     expect(buttons()).toEqual(['Página anterior', 'Página siguiente', 'Alejar', 'Acercar', 'Ajustar al ancho', 'Girar las páginas', 'Imprimir']);
+  });
+
+  it('opens the links of the page in another tab, over the address they belong to', async () => {
+    const open = fakePdf(1);
+    open.page.getAnnotations = async () => [
+      { subtype: 'Link', url: 'https://verifica.test/ABCDE-12345', rect: [10, 14, 60, 28] },
+      { subtype: 'Link', url: 'file:///C:/privado.txt', rect: [10, 40, 60, 50] },
+      { subtype: 'Widget', rect: [0, 0, 5, 5] },
+    ];
+    const { fixture, viewer, settle } = await create(async () => open, { tools: 'basic' });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await settle();
+
+    const links = Array.from(fixture.nativeElement.querySelectorAll('.pv__page a') as NodeListOf<HTMLAnchorElement>);
+    expect(links.map(link => link.href)).toEqual(['https://verifica.test/ABCDE-12345']);
+    expect([links[0].target, links[0].rel, links[0].title]).toEqual(['_blank', 'noopener noreferrer', 'Abrir en otra pestaña: https://verifica.test/ABCDE-12345']);
+    expect(viewer.links()[1][0]).toEqual(jasmine.objectContaining({ left: 10, top: 80, width: 50, height: 10 }));
   });
 
   it('keeps only the zoom in a document of the system, and the pages when it has more than one', async () => {

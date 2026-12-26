@@ -8,6 +8,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { AppLucideIconComponent } from '../lucide-icon/lucide-icon.component';
 import { DragScrollDirective } from './drag-scroll.directive';
 import { FileProblem, problemOfBytes, problemOfError } from './file-problem';
+import { PageLink, linksOf } from './pdf-links';
 import { OpenPdf, PdfLoaderService } from './pdf-loader.service';
 import { WheelZoomDirective } from './wheel-zoom.directive';
 
@@ -27,7 +28,8 @@ interface Anchor { n: number; left: number; top: number; x: number; y: number }
  * scroll, so it looks the same in every browser and in light and dark. A page whose text reads sideways (a scan saved
  * the wrong way) is turned upright by itself.
  *
- * With the mouse the pages are also moved by dragging them (the hand), and Ctrl + wheel changes their size.
+ * With the mouse the pages are also moved by dragging them (the hand), and Ctrl + wheel changes their size. The web and
+ * mail addresses of the page open in another tab.
  *
  * `tools`: `all` for a file somebody uploaded; `basic` for a document this system draws, which comes upright and is not
  * final: only zoom and, when it has more than one page, the page arrows. With `basic` a new `data` is a newer version of
@@ -60,6 +62,8 @@ export class PdfViewerComponent {
   readonly current = signal(1);
   readonly zoom = signal(1);
   readonly boxes = signal<PageBox[]>([]);
+  /** The links of every page already drawn. */
+  readonly links = signal<Record<number, PageLink[]>>({});
   readonly straightened = signal(0);
   readonly percent = computed(() => Math.round(this.zoom() * 100));
   readonly showPaging = computed(() => this.tools() === 'all' || this.pages() > 1);
@@ -158,6 +162,7 @@ export class PdfViewerComponent {
       this.open?.close();
       this.open = open;
       this.upright.clear();
+      this.links.set({});
       this.straightened.set(0);
       this.pages.set(open.document.numPages);
       this.current.update(page => Math.min(page, open.document.numPages));
@@ -187,6 +192,7 @@ export class PdfViewerComponent {
     this.zoom.set(1);
     this.turn = 0;
     this.boxes.set([]);
+    this.links.set({});
   }
 
   private release(): void {
@@ -279,7 +285,8 @@ export class PdfViewerComponent {
 
   private async draw(document: PDFDocumentProxy, box: HTMLElement, drawing: number): Promise<void> {
     try {
-      if (box.firstElementChild) await new Promise(resolve => setTimeout(resolve, REDRAW_WAIT));
+      const paper = box.querySelector<HTMLElement>('.pv__paper')!;
+      if (paper.firstElementChild) await new Promise(resolve => setTimeout(resolve, REDRAW_WAIT));
       if (drawing !== this.drawing) return;
       const n = Number(box.dataset['page']);
       const page = await document.getPage(n);
@@ -298,7 +305,9 @@ export class PdfViewerComponent {
       // The canvas follows its box: while the next zoom is drawn, this one stretches instead of leaving a blank.
       canvas.style.cssText = 'display:block;width:100%;height:100%';
       box.style.height = `${Math.floor(natural.height * scale)}px`;
-      box.replaceChildren(canvas);
+      paper.replaceChildren(canvas);
+      const links = await linksOf(page, natural);
+      if (drawing === this.drawing) this.links.update(all => ({ ...all, [n]: links }));
     } catch { /* a page that cannot be drawn stays blank; the rest still show */ }
   }
 

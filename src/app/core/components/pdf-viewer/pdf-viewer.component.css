@@ -48,7 +48,16 @@
 .pv__pages:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 
 /* Paper is white in light and dark. */
-.pv__page { flex: none; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+.pv__page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+
+.pv__paper { height: 100%; }
+
+/* Over the address the page already shows: only the pointer and the keyboard notice it. */
+.pv__link { position: absolute; border-radius: 2px; }
+
+.pv__link:hover { background: color-mix(in srgb, var(--p-primary-color) 14%, transparent); }
+
+.pv__link:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 1px; }
 
 .pv__loading { position: absolute; inset: 0; }
 
