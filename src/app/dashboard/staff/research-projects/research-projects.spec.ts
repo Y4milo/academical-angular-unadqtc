@@ -683,6 +683,40 @@ describe('Research project inscriptions', () => {
       expect(text(fixture)).toContain('397 · 404');
     });
 
+    it('waits for the document and its numbers before letting her sign, and says whether it carries the QR', async () => {
+      const pdf = new Subject<Blob>();
+      const reading = new Subject<unknown>();
+      const signingPdf = jasmine.createSpy('pdf').and.returnValue(pdf);
+      const signingNumbers = jasmine.createSpy('numbers').and.returnValue(reading);
+      const openSigning = jasmine.createSpy('open').and.returnValue(answer(session));
+      const fixture = create({ signingPdf, signingNumbers, openSigning });
+      await openFirst(fixture);
+      const tray = fixture.componentInstance;
+      expect(text(fixture)).toContain('Preparando el documento');
+      expect(signingNumbers).not.toHaveBeenCalled();
+      tray.sign();
+      pdf.next(new Blob(['%PDF-']));
+      tray.sign();
+      expect(openSigning).not.toHaveBeenCalled();
+
+      reading.next({ payload: { data: { numbers: { document: session.document, numeral: 396, folio: 403, date: '2026-12-25' }, sealed: true } } });
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('El documento ya lleva su código QR');
+      tray.sign();
+      expect(openSigning).toHaveBeenCalledTimes(1);
+      expect(signingPdf).withContext('she signs the one on screen').toHaveBeenCalledTimes(1);
+    });
+
+    it('without the signer she reads it without the QR, and gets it with the QR when she signs', async () => {
+      const signingPdf = jasmine.createSpy('pdf').and.returnValue(of(new Blob(['%PDF-'])));
+      const fixture = create({ signingPdf, openSigning: () => answer(session) });
+      await openFirst(fixture);
+      expect(text(fixture)).toContain('se agrega al firmar');
+      fixture.componentInstance.sign();
+      await fixture.whenStable();
+      expect(signingPdf).toHaveBeenCalledTimes(2);
+    });
+
     it('signs: shows the numbers, confirms with the server and ends with the signed document', async () => {
       const fixture = create({ openSigning: () => answer(session), completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403 })) });
       await openFirst(fixture);

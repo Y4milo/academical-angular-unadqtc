@@ -58,7 +58,10 @@
 
 <ng-template #viewer>
   @if (pdfLoading() && !pdfFile()) {
-    <p-skeleton height="60vh" />
+    <div class="sg__stack" role="status">
+      <p class="sg__hint">Preparando el documento…</p>
+      <p-skeleton height="60vh" />
+    </div>
   } @else if (pdfError()) {
     <p-message severity="error">No se pudo generar el documento. Actualiza la página e inténtalo de nuevo.</p-message>
   } @else if (pdfFile(); as blob) {
@@ -160,8 +163,17 @@
                       Al firmar, el SGD asigna el número del documento, el numeral y el folio, y el documento lleva la fecha de hoy. Si cancelas, esos números vuelven al libro.
                     }
                   </p>
+                  @if (!reading() && !pdfError()) {
+                    <p class="sg__hint">
+                      @if (sealed()) {
+                        El documento ya lleva su código QR, al pie. Servirá para verificarlo desde que lo firmes.
+                      } @else {
+                        El código QR todavía no se ve en el documento: se agrega al firmar.
+                      }
+                    </p>
+                  }
                 }
-                <p-button label="Firmar con Firma Perú" [icon]="'signature' | lucideClass" styleClass="w-full" [disabled]="busy()" (onClick)="sign()" />
+                <p-button label="Firmar con Firma Perú" [icon]="'signature' | lucideClass" styleClass="w-full" [disabled]="busy() || reading() || pdfError()" (onClick)="sign()" />
                 <p-button label="Devolver con observación" severity="secondary" [outlined]="true" styleClass="w-full" [disabled]="busy()" (onClick)="openReturn()" />
                 <p class="sg__hint">Necesitas Firma Perú abierto en este equipo, en Microsoft Edge sobre Windows.</p>
               }
