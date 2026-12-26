@@ -1,6 +1,6 @@
 import { Type } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { PdfLoaderService } from '../../../core/components/pdf-viewer/pdf-loader.service';
 import { realtimeOff } from '../../../core/realtime/realtime-off';
@@ -9,6 +9,7 @@ import { LoginService } from '../../../services/login.service';
 import { ExpedienteDocument, ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
 import { ResearchProjectFileComponent } from './research-project-file.component';
+import { ResearchProjectFromSgdComponent } from './research-project-from-sgd.component';
 import { ResearchProjectFormComponent } from './research-project-form.component';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
@@ -338,14 +339,40 @@ describe('Research project inscriptions', () => {
     });
   });
 
+  describe('arriving from the SGD', () => {
+    function arrive(user: unknown) {
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      TestBed.configureTestingModule({
+        imports: [ResearchProjectFromSgdComponent],
+        providers: [provideRouter([]), { provide: LoginService, useValue: { getUser: () => user } }, { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ expediente: '6350', anio: '2026' }) } } }],
+      });
+      const fixture = TestBed.createComponent(ResearchProjectFromSgdComponent);
+      fixture.autoDetectChanges();
+
+      return { fixture, go };
+    }
+
+    it('takes who may register to the new inscription with the expediente', () => {
+      const { go } = arrive({ role: { value: 'administrative' }, permissions: ['research_projects.manage'] });
+      expect(go).toHaveBeenCalledOnceWith(['/', 'degrees-titles', 'research-projects', 'nueva'], { queryParams: { expediente: '6350', anio: '2026' }, replaceUrl: true });
+    });
+
+    it('tells anyone else to ask for the permission', () => {
+      const { fixture, go } = arrive({ role: { value: 'administrative' }, permissions: [] });
+      expect(go).not.toHaveBeenCalled();
+      expect(text(fixture)).toContain('Tu cuenta no puede registrar inscripciones');
+      expect(text(fixture)).toContain('Expediente 6350-2026');
+    });
+  });
+
   describe('form', () => {
-    function create(service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null) {
+    function create(service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null, query: Record<string, string> = {}) {
       TestBed.configureTestingModule({
         imports: [ResearchProjectFormComponent],
         providers: [noPdf, 
           realtimeOff,
           provideRouter([]),
-          { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
+          { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap(query) } } },
           { provide: ResearchProjectsService, useValue: { heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), reportAcronym: () => answer({ institution: 'UNADQTC', initials: 'MLH', offices: [], other_offices: [] }), ...service } },
         ],
       });
@@ -542,6 +569,36 @@ describe('Research project inscriptions', () => {
 
       expect(fixture.componentInstance.started()).toBeFalse();
       expect(text(fixture)).toContain('Este expediente ya tiene una inscripción');
+    });
+
+    it('looks up at once the expediente the SGD sent in the address, and ignores one that is not a number and a year', async () => {
+      const expediente = jasmine.createSpy('expediente').and.returnValue(answer(lookup));
+      const fixture = create({ expediente }, null, { expediente: '6350', anio: '2026' });
+      await fixture.whenStable();
+
+      expect(expediente).toHaveBeenCalledOnceWith(2026, 6350);
+      expect(fixture.componentInstance.student()?.code).toBe('2019001');
+      expect(text(fixture)).toContain('Viene del SGD: ya se buscó el expediente 6350-2026');
+
+      // Another one searched by hand no longer comes from the SGD.
+      fixture.componentInstance.searchExpediente();
+      await fixture.whenStable();
+      expect(text(fixture)).not.toContain('Viene del SGD');
+
+      TestBed.resetTestingModule();
+      expediente.calls.reset();
+      const other = create({ expediente }, null, { expediente: 'I-264831', anio: '2026' });
+      await other.whenStable();
+      expect(expediente).not.toHaveBeenCalled();
+      expect(text(other)).not.toContain('Viene del SGD');
+    });
+
+    it('opens the inscription the expediente of the SGD already has', async () => {
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const fixture = create({ expediente: () => answer({ ...lookup, inscription: inscription() }) }, null, { expediente: '6350', anio: '2026' });
+      await fixture.whenStable();
+
+      expect(go).toHaveBeenCalledOnceWith(['/', 'degrees-titles', 'research-projects', 7], { replaceUrl: true });
     });
 
     it('refuses the same person as both advisers and sends people as their document', async () => {
@@ -809,7 +866,7 @@ describe('Research project inscriptions', () => {
     function open<T>(component: Type<T>, service: Partial<Record<keyof ResearchProjectsService, unknown>>, id: string | null = null) {
       TestBed.configureTestingModule({ imports: [component], providers: [
         realtimeOff, provideRouter([]), admin,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap({}) } } },
         { provide: FirmaPeruSignerService, useValue: { load: () => Promise.resolve(), start: () => undefined } },
         { provide: ResearchProjectsService, useValue: {
           heads: () => answer(heads), preview: () => of(new Blob()), pdf: () => of(new Blob()), signingPdf: () => of(new Blob()), signingDestination: () => answer({ destination: null }), signingNumbers: () => answer({ numbers: null }), expediente: () => answer(lookup), numbering: () => answer(numbering()),

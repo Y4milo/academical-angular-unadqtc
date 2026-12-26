@@ -101,6 +101,9 @@
                 <p-button label="Buscar" [icon]="'search' | lucideClass" severity="secondary" [outlined]="true" [loading]="searching()" (onClick)="searchExpediente()" />
               </div>
             }
+            @if (fromSgd() && expediente()) {
+              <p-message severity="success" [icon]="'circle-check' | lucideClass" styleClass="rp__gap">Viene del SGD: ya se buscó el expediente {{ expedienteText() }}.</p-message>
+            }
             @if (expError()) {
               <p-message severity="error" styleClass="rp__gap">{{ expError() }}</p-message>
             }
