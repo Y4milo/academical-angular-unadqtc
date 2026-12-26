@@ -71,6 +71,11 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   /** The numbers the selected inscription would take if she signed now; null when reserved already or unknown. */
   readonly next = signal<NextNumbers | null>(null);
 
+  /** The document on screen already carries the QR of the signer. */
+  readonly sealed = signal(false);
+  /** The document, or the numbers it says, are still on their way: she cannot sign what she has not read. */
+  readonly reading = signal(false);
+
   readonly nextDocument = computed(() => documentLabel({ document: this.next()?.document ?? null }));
 
   readonly pdfLoading = signal(false);
@@ -200,7 +205,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
 
   sign(): void {
     const row = this.selected();
-    if (!row || this.busy()) return;
+    if (!row || this.busy() || this.reading() || this.pdfError()) return;
     this.phase.set('opening');
     this.signError.set('');
     this.notice.set('');
@@ -212,8 +217,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
         this.session.set(session);
         this.patch(row.id, { document: session.document, numeral: session.numeral, folio: session.folio, signing_prepared: true });
         this.phase.set('waiting');
-        // The document now carries its numbers and today's date: that is the one being signed.
-        this.loadPdf();
+        // What she signs is the document she read. Without its QR on screen, it is brought again: now it has it.
+        if (!this.sealed()) this.loadPdf();
         this.watchTime(session.expires_at);
         this.startSigner(session);
       },
@@ -467,33 +472,43 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     if (id === null) return;
     this.pdfLoading.set(true);
     this.pdfError.set(false);
-    this.loadNext(id);
+    this.reading.set(true);
+    this.next.set(null);
+    this.sealed.set(false);
     this.service.signingPdf(id).subscribe({
       next: blob => {
         // She chose another one while it travelled: that one brings its own PDF.
         if (this.destroyed || id !== this.shownId()) return;
         this.pdfFile.set(blob);
         this.pdfLoading.set(false);
+        this.loadNext(id);
       },
       error: () => {
         if (id !== this.shownId()) return;
         this.pdfLoading.set(false);
+        this.reading.set(false);
         this.pdfError.set(true);
       },
     });
   }
 
+  /** After the PDF, so these are the numbers of that PDF. Without them the window says «Al firmar», as the document does. */
   private loadNext(id: number): void {
-    this.next.set(null);
-    const row = this.selected();
-    if (this.result() || !row || row.status !== 'in_signature' || row.document) return;
-    // Without them the window says «Al firmar», as the document does.
+    if (this.result() || this.selected()?.status !== 'in_signature') {
+      this.reading.set(false);
+
+      return;
+    }
     this.service.signingNumbers(id).subscribe({
       next: response => {
-        const now = this.selected();
-        if (now?.id === id && !now.document && !this.busy()) this.next.set(response.payload.data.numbers);
+        if (id !== this.shownId()) return;
+        this.reading.set(false);
+        this.sealed.set(response.payload.data.sealed);
+        if (!this.selected()?.document && !this.busy()) this.next.set(response.payload.data.numbers);
       },
-      error: () => undefined,
+      error: () => {
+        if (id === this.shownId()) this.reading.set(false);
+      },
     });
   }
 
@@ -504,6 +519,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   private releasePdf(): void {
     this.pdfFile.set(null);
     this.next.set(null);
+    this.sealed.set(false);
   }
 
   private clearTimer(): void {

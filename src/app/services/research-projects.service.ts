@@ -179,6 +179,12 @@ export interface NextNumbers {
   date: string;
 }
 
+export interface SigningReading {
+  numbers: NextNumbers | null;
+  /** The document came back from the signer with its QR: it is the one that will be signed. */
+  sealed: boolean;
+}
+
 export interface ResearchSigningSession {
   session_id: string;
   expires_at: string | null;
@@ -321,9 +327,9 @@ export class ResearchProjectsService {
     return this.http.get<ApiData<{ destination: ExpedienteHolder | null }>>(`${this.tray}/${id}/destination`);
   }
 
-  /** Null when they are already reserved or the SGD does not say. */
-  signingNumbers(id: number): Observable<ApiData<{ numbers: NextNumbers | null }>> {
-    return this.http.get<ApiData<{ numbers: NextNumbers | null }>>(`${this.tray}/${id}/numbers`);
+  /** What the document of `signingPdf` says: ask after it. No numbers when they are already reserved or the SGD does not say. */
+  signingNumbers(id: number): Observable<ApiData<SigningReading>> {
+    return this.http.get<ApiData<SigningReading>>(`${this.tray}/${id}/numbers`);
   }
 
   /** `seen`: the numbers she read; the server refuses to sign with others. */
