@@ -75,6 +75,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   // 1. Expediente
   readonly expNumber = signal<number | null>(null);
   readonly expYear = signal<number | null>(new Date().getFullYear());
+  /** Opened from «Pendientes» of the SGD: the expediente came in the address. */
+  readonly fromSgd = signal(false);
   readonly searching = signal(false);
   readonly searched = signal(false);
   readonly expError = signal('');
@@ -230,7 +232,10 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       this.sideChoice.set('inscription');
       this.load();
       this.listenLive(id);
+
+      return;
     }
+    this.takeFromSgd();
   }
 
   ngOnDestroy(): void {
@@ -293,11 +298,23 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** The expediente of the address, looked up at once. Anything that is not a number and a year is ignored. */
+  private takeFromSgd(): void {
+    const query = this.route.snapshot.queryParamMap;
+    const number = query.get('expediente') ?? '';
+    const year = query.get('anio') ?? '';
+    if (!/^[1-9]\d{0,6}$/.test(number) || !/^20\d{2}$/.test(year)) return;
+    this.expNumber.set(Number(number));
+    this.expYear.set(Number(year));
+    this.searchExpediente(true);
+  }
+
   toBook(): void {
     this.router.navigate(this.bookLink);
   }
 
-  searchExpediente(): void {
+  searchExpediente(fromSgd = false): void {
+    this.fromSgd.set(fromSgd);
     this.searched.set(true);
     const number = this.expNumber();
     const year = this.expYear();
@@ -632,6 +649,12 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
   private showLookup(data: ExpedienteLookup): void {
     if (data.inscription) {
+      // From the SGD there is nothing to choose: the one it already has is what the office wants to see.
+      if (this.fromSgd()) {
+        this.router.navigate([...this.bookLink, data.inscription.id], { replaceUrl: true });
+
+        return;
+      }
       this.expediente.set(null);
       this.reception.set(null);
       this.existing.set(data.inscription);

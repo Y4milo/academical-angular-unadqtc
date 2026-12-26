@@ -37,6 +37,7 @@ describe('staff routes', () => {
     {url: '/service-orders/config', allowed: ['admin']},
     {url: '/users/profiles', allowed: ['admin', 'hr']},
     {url: '/users/profiles/new', allowed: ['admin', 'hr']},
+    {url: '/proyectos-de-investigacion/desde-sgd', allowed: ROLES},
     {url: '/documentos-de-gestion', allowed: ROLES},
     {url: '/documentos-de-gestion/configuracion', allowed: ['admin']},
   ];

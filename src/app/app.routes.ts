@@ -317,6 +317,13 @@ export const routes: Routes = [
       {path: `${PATHS.directives.legacyPath}/:id`, pathMatch: 'full', redirectTo: `${PATHS.directives.path}/:id`},
       {path: `${PATHS.directives.legacyPath}/:id/:action`, pathMatch: 'full', redirectTo: `${PATHS.directives.path}/:id/:action`},
       {
+        // From «Pendientes» of the SGD, with an expediente: any member of staff may arrive; the screen says who may go on.
+        path: PATHS.researchProjectFromSgd.path,
+        canActivate: [AuthRoleGuard],
+        data: {roles: [ROLE.admin, ROLE.administrative, ROLE.professor, ROLE.accounting, ROLE.academic, ROLE.degrees_titles, ROLE.hr, ROLE.dbu_admin, ROLE.dbu]},
+        loadComponent: () => import('./dashboard/staff/research-projects/research-project-from-sgd.component').then(m => m.ResearchProjectFromSgdComponent),
+      },
+      {
         // Research project inscriptions to sign: any member of staff may open the tray; Core (through the API) decides who signs.
         path: PATHS.researchProjectSigning.path,
         canActivate: [AuthRoleGuard],

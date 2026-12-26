@@ -139,6 +139,11 @@ export const PATHS = {
       newPath: `nueva`,
     },
   },
+  // The SGD opens this address with `expediente` and `anio`: it does not change without changing the SGD.
+  researchProjectFromSgd: {
+    path: `proyectos-de-investigacion/desde-sgd`,
+    link: `proyectos-de-investigacion/desde-sgd`,
+  },
   // The tray of the head who signs the inscriptions: any member of staff may open it; Core decides who signs.
   researchProjectSigning: {
     path: `proyectos-de-investigacion/firmas`,
