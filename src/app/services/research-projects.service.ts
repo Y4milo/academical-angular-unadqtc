@@ -234,6 +234,7 @@ export class ResearchProjectsService {
 
   constructor(private http: HttpClient) {}
 
+  /** Besides the inscriptions, the payload says in `headships` whose books this person keeps: only those come. */
   list(filters: { headship?: HeadshipKey | null; status?: InscriptionStatus | null } = {}): Observable<ApiData<ResearchInscription[]>> {
     let params = new HttpParams();
     if (filters.headship) params = params.set('headship', filters.headship);

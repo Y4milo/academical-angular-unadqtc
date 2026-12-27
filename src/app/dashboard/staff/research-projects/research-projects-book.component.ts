@@ -20,10 +20,11 @@ import { liveRefresh } from '../../../core/realtime/live-refresh';
 import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
+import { ApiData } from '../../../models/api/api-data.model';
 import { LoginService } from '../../../services/login.service';
 import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchNumbering, ResearchProjectsService } from '../../../services/research-projects.service';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
-import { canSetNumbering } from './research-project-permissions';
+import { canSetNumbering, keptHeadships } from './research-project-permissions';
 import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel } from './research-project-status';
 
 /** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
@@ -54,6 +55,14 @@ export class ResearchProjectsBookComponent implements OnInit {
   readonly skeletonRows = Array.from({ length: 5 }, (_, index) => index);
 
   readonly rows = signal<ResearchInscription[]>([]);
+  /** Whose books this person keeps, as the API says. With only one there is nothing to choose, and the screen says which. */
+  readonly kept = signal<HeadshipKey[] | null>(null);
+  readonly onlyBook = computed(() => {
+    const kept = this.kept();
+
+    return kept?.length === 1 ? this.headshipOptions.find(option => option.value === kept[0])?.label ?? null : null;
+  });
+  readonly subtitle = computed(() => `${this.onlyBook() ? 'Libro de inscripciones de la Jefatura de ' + this.onlyBook() : 'Libro de inscripciones'}. El numeral y el folio se asignan solos cuando la jefatura firma.`);
   readonly loading = signal(true);
   readonly loadError = signal(false);
   readonly headship = signal<HeadshipKey | null>(null);
@@ -96,7 +105,7 @@ export class ResearchProjectsBookComponent implements OnInit {
     if (!this.loading()) {
       this.service.list().subscribe({
         next: response => {
-          this.rows.set(response.payload.data ?? []);
+          this.show(response);
           this.loadError.set(false);
         },
         error: () => undefined,
@@ -115,7 +124,7 @@ export class ResearchProjectsBookComponent implements OnInit {
     this.loadError.set(false);
     this.service.list().subscribe({
       next: response => {
-        this.rows.set(response.payload.data ?? []);
+        this.show(response);
         this.loading.set(false);
       },
       error: () => {
@@ -123,6 +132,11 @@ export class ResearchProjectsBookComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  private show(response: ApiData<ResearchInscription[]>): void {
+    this.rows.set(response.payload.data ?? []);
+    this.kept.set(keptHeadships(response.payload));
   }
 
   /** Only a notice: if it cannot be read, the window says why when it is opened. */

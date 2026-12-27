@@ -182,6 +182,9 @@
                     </div>
                     <p-button label="Cambiar" severity="secondary" [text]="true" size="small" (onClick)="changeStudent()" />
                   </div>
+                  @if (otherHeadship()) {
+                    <p-message severity="error">Este estudiante es de otra jefatura. Tu cuenta solo lleva las inscripciones de la {{ keptLabel() }}. Revisa si elegiste al estudiante correcto.</p-message>
+                  }
                   @if (!student()!.headship && canChooseHeadship()) {
                     <p-message severity="warn">El Core no dice a qué jefatura corresponde este estudiante. Como administrador puedes elegirla; conviene además actualizar sus datos en el Core.</p-message>
                     <app-form-field label="Jefatura que firma" for="rp-headship" [required]="true" [error]="submitted() && !chosenHeadship() ? 'Elige la jefatura.' : ''">
