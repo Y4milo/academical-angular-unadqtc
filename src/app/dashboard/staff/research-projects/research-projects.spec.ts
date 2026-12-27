@@ -86,6 +86,21 @@ describe('Research project inscriptions', () => {
       expect(fixture.componentInstance.filtered().map(row => row.id)).toEqual([2]);
     });
 
+    it('shows only its headship to whoever keeps one book, and the filter to whoever keeps both', async () => {
+      const list = (headships: string[]) => of({ payload: { data: [inscription({ id: 1 })], headships } }) as never;
+      const one = create(list(['arte']));
+      await one.whenStable();
+      expect(text(one)).toContain('Libro de inscripciones de la Jefatura de Arte.');
+      expect(text(one)).not.toContain('Jefatura de Educación');
+      expect((one.nativeElement as HTMLElement).querySelector('p-selectbutton')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const both = create(list(['arte', 'educacion']));
+      await both.whenStable();
+      expect(text(both)).toContain('Libro de inscripciones. El numeral');
+      expect((both.nativeElement as HTMLElement).querySelector('p-selectbutton')).not.toBeNull();
+    });
+
     it('invites to start when the book is empty and says so when it cannot load', async () => {
       const empty = create(answer([]));
       await empty.whenStable();
@@ -469,6 +484,21 @@ describe('Research project inscriptions', () => {
       await fixture.whenStable();
       expect(text(fixture)).toContain('Vicepresidencia');
       expect(text(fixture)).toContain('Ocultar pasos intermedios');
+    });
+
+    it('says that a student is of the headship whose book the person does not keep', async () => {
+      const own = [{ ...heads[0], headship: 'educacion', label: 'Jefatura de Educación' }];
+      const fixture = create({ expediente: () => answer(lookup), heads: () => of({ payload: { data: own } }) });
+      fixture.componentInstance.expNumber.set(6350);
+      fixture.componentInstance.searchExpediente();
+      await fixture.whenStable();
+      fixture.componentInstance.student.set(student);
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Este estudiante es de otra jefatura. Tu cuenta solo lleva las inscripciones de la Jefatura de Educación.');
+
+      fixture.componentInstance.student.set({ ...student, headship: 'educacion' });
+      await fixture.whenStable();
+      expect(text(fixture)).not.toContain('es de otra jefatura');
     });
 
     it('sends to the OTI when Core has no academic data of the student or the career has no headship', async () => {

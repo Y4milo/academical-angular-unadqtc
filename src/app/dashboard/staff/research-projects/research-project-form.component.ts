@@ -181,6 +181,13 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     return first !== undefined && first === this.adviser2()?.document_number;
   });
   readonly head = computed(() => this.heads().find(item => item.headship === this.headship()) ?? null);
+  /** The API only names the headships whose book this person keeps: a student of another one is not theirs to register. */
+  readonly otherHeadship = computed(() => {
+    const headship = this.student()?.headship ?? null;
+
+    return this.editable() && headship !== null && this.heads().length > 0 && this.head() === null;
+  });
+  readonly keptLabel = computed(() => this.heads().map(item => item.label).join(' y la '));
   readonly documentText = computed(() => (this.inscription() ? documentLabel(this.inscription()!) : ''));
 
   /** What is still missing before sending, in the words of the form. */
