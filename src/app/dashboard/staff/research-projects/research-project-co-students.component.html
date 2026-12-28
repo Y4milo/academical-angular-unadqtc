@@ -1,0 +1,40 @@
+@for (student of students(); track student.code) {
+  <div class="co__card">
+    <div class="co__head">
+      <div class="co__who">
+        <strong>{{ student.name }}</strong>
+        <span class="co__muted">{{ studentLine(student) }}</span>
+      </div>
+      <p-button label="Quitar" severity="secondary" [text]="true" size="small" [ariaLabel]="'Quitar a ' + student.name" (onClick)="remove(student)" />
+    </div>
+    @if (!student.active) {
+      <p-message severity="warn">El Core lo tiene como no activo.</p-message>
+    }
+    <app-form-field label="Título profesional que obtendrá" [for]="'co-title-' + $index" [required]="true"
+                    [error]="submitted() && !student.professional_title?.trim() ? 'Escribe el título profesional.' : ''">
+      <input pInputText [id]="'co-title-' + $index" class="w-full" maxlength="200" [ngModel]="student.professional_title" (ngModelChange)="setTitle(student, $event)" />
+    </app-form-field>
+  </div>
+}
+
+@if (adding()) {
+  <div class="co__search">
+    <app-form-field label="Buscar al otro estudiante" for="co-search" [error]="error()">
+      <p-autocomplete inputId="co-search" [suggestions]="suggestions()" optionLabel="name" [minLength]="3" [delay]="350" [forceSelection]="true"
+                      placeholder="Nombres, apellidos, DNI o código" appendTo="body" styleClass="w-full" inputStyleClass="w-full"
+                      (completeMethod)="search($event)" (onSelect)="add($event.value)">
+        <ng-template #item let-option>
+          <div class="co__who"><strong>{{ option.name }}</strong><span class="co__muted">{{ studentLine(option) }}</span></div>
+        </ng-template>
+        <ng-template #empty>
+          <div class="co__who"><strong>No se encontró al estudiante.</strong><span class="co__muted">Comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice sus datos.</span></div>
+        </ng-template>
+      </p-autocomplete>
+    </app-form-field>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="cancel()" />
+  </div>
+} @else if (!full()) {
+  <p-button label="Agregar otro estudiante" severity="secondary" [outlined]="true" size="small" (onClick)="adding.set(true)" />
+} @else {
+  <p class="co__muted">Un proyecto lleva hasta cinco estudiantes.</p>
+}

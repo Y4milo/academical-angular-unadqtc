@@ -41,7 +41,7 @@
     @if (attention().unattached > 0) {
       <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
         <div class="book__notice">
-          <span>{{ attention().unattached === 1 ? '1 inscripción firmada todavía no está' : attention().unattached + ' inscripciones firmadas todavía no están' }} en su expediente del SGD.</span>
+          <span>{{ attention().unattached === 1 ? '1 inscripción firmada todavía no está' : attention().unattached + ' inscripciones firmadas todavía no están' }} en el SGD.</span>
           <p-button label="Verlas" severity="secondary" [outlined]="true" size="small" (onClick)="status.set('pending_attachment')" />
         </div>
       </p-message>
@@ -102,7 +102,7 @@
               <td data-label="Numeral">{{ row.numeral ?? '—' }}</td>
               <td data-label="Folio">{{ row.folio ?? '—' }}</td>
               <td class="book__main">
-                <a class="book__name" [routerLink]="link(row)">{{ row.student?.name ?? 'Sin estudiante' }}</a>
+                <a class="book__name" [routerLink]="link(row)">{{ studentNames(row) || 'Sin estudiante' }}</a>
                 <span class="book__muted">{{ row.project_title ?? 'Sin título del proyecto' }}</span>
                 @if (!onlyBook()) {
                   <span class="book__muted">{{ row.headship_label }}</span>

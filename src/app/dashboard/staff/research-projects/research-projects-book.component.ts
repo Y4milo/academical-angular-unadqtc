@@ -25,7 +25,7 @@ import { LoginService } from '../../../services/login.service';
 import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchNumbering, ResearchProjectsService } from '../../../services/research-projects.service';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { canSetNumbering, keptHeadships } from './research-project-permissions';
-import { STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel, inscriptionStatus } from './research-project-status';
+import { STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel, inscriptionStatus, studentNames } from './research-project-status';
 
 /** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
 @Component({
@@ -38,6 +38,7 @@ import { STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel, inscrip
   styleUrl: './research-projects-book.component.css',
 })
 export class ResearchProjectsBookComponent implements OnInit {
+  readonly studentNames = studentNames;
   private readonly service = inject(ResearchProjectsService);
   private readonly router = inject(Router);
   private readonly login = inject(LoginService);
@@ -82,7 +83,7 @@ export class ResearchProjectsBookComponent implements OnInit {
     return this.rows().filter(row => {
       if (this.headship() && row.headship !== this.headship()) return false;
       if (this.status() && row.status !== this.status()) return false;
-      const text = [row.student?.name, row.student?.code, row.project_title, expedienteLabel(row.expediente), documentLabel(row), row.numeral].join(' ').toLowerCase();
+      const text = [studentNames(row), row.student?.code, ...(row.co_students ?? []).map(student => student.code), row.project_title, expedienteLabel(row.expediente), documentLabel(row), row.numeral].join(' ').toLowerCase();
 
       return words.every(word => text.includes(word));
     });

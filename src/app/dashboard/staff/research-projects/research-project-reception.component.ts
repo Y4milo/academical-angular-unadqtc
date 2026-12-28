@@ -20,6 +20,8 @@ export class ResearchProjectReceptionComponent {
   readonly reception = input.required<ExpedienteReception>();
   /** Already inscribed: it only informs, because the reception was checked when it was registered. */
   readonly registered = input(false);
+  /** The signed document goes in the report the SGD makes for the headship, instead of joining the expediente. */
+  readonly makesReport = input(false);
   readonly checking = input(false);
   /** Said after asking again without news. */
   readonly checkNote = input('');

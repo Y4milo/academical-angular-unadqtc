@@ -45,10 +45,10 @@
       <ul class="sg__rows" aria-label="Inscripciones por firmar">
         @for (row of pending(); track row.id) {
           <li class="sg__row">
-            <div class="sg__item-main"><strong>{{ row.student?.name }}</strong><span class="sg__muted">Expediente {{ expediente(row) }} · {{ row.headship_label }}</span></div>
+            <div class="sg__item-main"><strong>{{ studentNames(row) }}</strong><span class="sg__muted">Expediente {{ expediente(row) }} · {{ row.headship_label }}</span></div>
             <app-status-tag [value]="row.status === 'pending_attachment' ? 'Por adjuntar' : 'En firma'" [severity]="row.status === 'pending_attachment' ? 'warn' : 'info'" />
-            <p-button [label]="row.status === 'pending_attachment' ? 'Ver y adjuntar' : 'Revisar y firmar'" [icon]="'signature' | lucideClass" size="small"
-                      [ariaLabel]="(row.status === 'pending_attachment' ? 'Ver y adjuntar' : 'Revisar y firmar') + ' la inscripción de ' + row.student?.name" (onClick)="select(row)" />
+            <p-button [label]="row.status === 'pending_attachment' ? 'Ver y enviar' : 'Revisar y firmar'" [icon]="'signature' | lucideClass" size="small"
+                      [ariaLabel]="(row.status === 'pending_attachment' ? 'Ver y enviar' : 'Revisar y firmar') + ' la inscripción de ' + studentNames(row)" (onClick)="select(row)" />
           </li>
         }
       </ul>
@@ -85,8 +85,8 @@
         } @else {
           <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
             <div class="sg__notice">
-              <span>Tu firma está hecha, pero el SGD todavía no recibió el PDF en el expediente {{ expediente(done) }}. No hace falta firmar de nuevo.</span>
-              <p-button label="Adjuntar al expediente" severity="secondary" [outlined]="true" size="small" [loading]="attaching()" (onClick)="attach(done)" />
+              <span>Tu firma está hecha, pero el SGD todavía no recibió el PDF. No hace falta firmar de nuevo.</span>
+              <p-button label="Enviar al SGD" severity="secondary" [outlined]="true" size="small" [loading]="attaching()" (onClick)="attach(done)" />
             </div>
           </p-message>
         }
@@ -102,8 +102,10 @@
                 <div><dt>Documento</dt><dd>{{ documentOf(done) }}</dd></div>
                 <div><dt>Numeral</dt><dd>{{ done.numeral }}</dd></div>
                 <div><dt>Folio</dt><dd>{{ done.folio }}</dd></div>
-                <div><dt>Estudiante</dt><dd>{{ done.student?.name }}</dd></div>
-                @if (done.destination; as holder) {
+                <div><dt>{{ done.co_students?.length ? 'Estudiantes' : 'Estudiante' }}</dt><dd>{{ studentNames(done) }}</dd></div>
+                @if (done.sgd_report; as report) {
+                  <div class="sg__kv-wide"><dt>Se adjuntó al informe de la {{ report.office }}</dt><dd>Está en el SGD, en «Documentos Emitidos», listo para que lo firmes.</dd></div>
+                } @else if (done.destination; as holder) {
                   <div class="sg__kv-wide"><dt>Se anexó a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
                 }
                 @if (done.signed_by?.verification_code) {
@@ -125,21 +127,23 @@
               <dl class="sg__kv">
                 <div><dt>Expediente</dt><dd>{{ expediente(row) }}</dd></div>
                 <div><dt>Jefatura</dt><dd>{{ row.headship_label }}</dd></div>
-                <div class="sg__kv-wide"><dt>Estudiante</dt><dd>{{ row.student?.name }}</dd></div>
+                <div class="sg__kv-wide"><dt>{{ row.co_students?.length ? 'Estudiantes' : 'Estudiante' }}</dt><dd>{{ studentNames(row) }}</dd></div>
                 <div class="sg__kv-wide"><dt>Proyecto</dt><dd>{{ row.project_title }}</dd></div>
                 <div><dt>Documento</dt><dd>{{ documentOf(row) || nextDocument() || 'Al firmar' }}</dd></div>
                 <div><dt>Numeral y folio</dt><dd>@if (row.numeral) { {{ row.numeral }} · {{ row.folio }} } @else if (next(); as numbers) { {{ numbers.numeral }} · {{ numbers.folio }} } @else { Al firmar }</dd></div>
-                @if (destination(); as holder) {
+                @if (makesReport()) {
+                  <div class="sg__kv-wide"><dt>Irá adjunta al</dt><dd>Informe para la Vicepresidencia Académica</dd></div>
+                } @else if (destination(); as holder) {
                   <div class="sg__kv-wide"><dt>Se anexará a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
                 }
               </dl>
 
               @if (row.status === 'pending_attachment') {
-                <p-message severity="warn">Ya firmaste este documento. Falta que el SGD lo reciba en el expediente.</p-message>
+                <p-message severity="warn">Ya firmaste este documento. Falta que el SGD lo reciba.</p-message>
                 @if (signError()) {
                   <p-message severity="error">{{ signError() }}</p-message>
                 }
-                <p-button label="Adjuntar al expediente" styleClass="w-full" [loading]="attaching()" (onClick)="attach(row)" />
+                <p-button label="Enviar al SGD" styleClass="w-full" [loading]="attaching()" (onClick)="attach(row)" />
               } @else {
                 @if (notice()) {
                   <p-message severity="info">{{ notice() }}</p-message>
@@ -183,8 +187,13 @@
           <section class="sg__panel">
             <h3>Después de firmar</h3>
             <div class="sg__steps">
-              <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta al expediente {{ expediente(row) }} en el SGD.</span></div>
-              <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></div>
+              @if (makesReport()) {
+                <div class="sg__step"><span class="sg__num">1</span><span>El SGD genera el informe para la Vicepresidencia Académica, con esta inscripción adjunta.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>Firmas ese informe en el SGD, en «Documentos Emitidos». Recién entonces sale de tu oficina.</span></div>
+              } @else {
+                <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta al expediente {{ expediente(row) }} en el SGD.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></div>
+              }
               <div class="sg__step"><span class="sg__num">3</span><span>La inscripción queda en el libro con su numeral y folio.</span></div>
             </div>
           </section>
