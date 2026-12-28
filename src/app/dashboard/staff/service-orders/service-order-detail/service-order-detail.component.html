@@ -14,14 +14,40 @@
   } @else {
     @if (order(); as o) {
       <header class="summary">
-        <div class="summary__main">
-          <h2>OS N°{{ o.order_number }}-{{ o.year }}</h2>
-          <p>{{ o.denomination }}</p>
+        <div class="summary__head">
+          <div class="summary__main">
+            <h2>
+              <span [class.summary__number--cancelled]="o.cancelled">OS N°{{ o.order_number }}-{{ o.year }}</span>
+              @if (o.office_acronym) {
+                <p-tag severity="secondary" [value]="o.office_acronym"></p-tag>
+              }
+              @if (o.cancelled) {
+                <p-tag severity="danger" value="Anulada"></p-tag>
+              }
+            </h2>
+            <p>{{ o.denomination }}</p>
+          </div>
+          @if (o.can_cancel) {
+            <p-button label="Anular orden" severity="danger" [outlined]="true" size="small" (onClick)="cancelDialog = true">
+              <ng-template #icon><app-lucide-icon name="circle-x" [size]="16" /></ng-template></p-button>
+          }
         </div>
+        @if (o.cancelled; as cancelled) {
+          <p-message severity="warn" variant="simple">
+            <span><strong>Anulada el {{ localDay(cancelled.at) }}{{ cancelled.by ? ' por ' + cancelled.by : '' }}.</strong>
+              @if (cancelled.reason) { Motivo: «{{ cancelled.reason }}».} Los documentos emitidos siguen disponibles para descargar.</span>
+          </p-message>
+        }
         <dl class="summary__facts">
           <div><dt>Contratista</dt><dd>{{ o.contractor_name }}</dd></div>
           <div><dt>RUC</dt><dd>{{ o.ruc }}</dd></div>
+          @if (o.office_acronym) {
+            <div><dt>Oficina</dt><dd>{{ o.office_acronym }}{{ o.office_name ? ' · ' + o.office_name : '' }}</dd></div>
+          }
           <div><dt>Notificación</dt><dd>{{ shortDate(o.notified_at) }}</dd></div>
+          @if (o.ends_on) {
+            <div><dt>Último entregable</dt><dd>{{ shortDate(o.ends_on) }}</dd></div>
+          }
           <div><dt>Monto por entregable</dt><dd>S/ {{ o.amount_per_deliverable }}</dd></div>
         </dl>
         <div class="progress" role="group" aria-label="Avance de la orden">
@@ -32,7 +58,11 @@
         </div>
       </header>
 
-      @if (nextStep(); as next) {
+      <app-core-account-panel [orderId]="o.id" [orderLabel]="'OS N°' + o.order_number + '-' + o.year" [ruc]="o.ruc" [version]="accountVersion()" (loaded)="coreAccount.set($event)" />
+
+      <app-cancel-order-dialog [order]="o" [account]="coreAccount()" [(visible)]="cancelDialog" (cancelled)="onCancelled($event)" />
+
+      @if (!o.cancelled && nextStep(); as next) {
         <section class="next" aria-label="Siguiente paso">
           <div class="next__text">
             <app-lucide-icon name="arrow-right" size="1em" />
@@ -93,10 +123,10 @@
                     </div>
                     <p class="tile__meta">{{ doc.meta }}</p>
                     <div class="tile__actions" [class.tile__actions--x1]="doc.extras === 1" [class.tile__actions--x2]="doc.extras === 2">
-                      @if (doc.emit === 'letter') {
+                      @if (doc.emit === 'letter' && !o.cancelled) {
                         <p-button label="Emitir carta" severity="secondary" [outlined]="true" size="small" (onClick)="openLetter(d)"></p-button>
                       }
-                      @if (doc.emit === 'conformity') {
+                      @if (doc.emit === 'conformity' && !o.cancelled) {
                         <p-button label="Emitir conformidad" severity="secondary" [outlined]="true" size="small" (onClick)="openConformity(d)"></p-button>
                       }
                       @if (doc.issued) {

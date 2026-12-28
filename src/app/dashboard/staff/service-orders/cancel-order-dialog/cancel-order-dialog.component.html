@@ -1,0 +1,45 @@
+<p-dialog [header]="'Anular ' + label" [visible]="visible" (visibleChange)="visibleChange.emit($event)" (onShow)="onShow()" [modal]="true" [draggable]="false"
+  [closable]="!saving()" [style]="{ width: 'min(94vw, 34rem)' }" appendTo="body" styleClass="cancel-order">
+  <div class="cancel">
+    <p-message severity="warn" variant="simple">La orden queda anulada desde hoy. No se puede deshacer.</p-message>
+
+    <!-- primeng-ok: lista fija de consecuencias de anular; no son datos que se carguen ni se paginen -->
+    <ul class="cancel__effects" aria-label="Qué pasa al anular">
+      @if (liveAccount; as account) {
+        <li class="cancel__effect cancel__effect--strong">
+          <app-lucide-icon name="key-round" size="1em" />
+          <span><strong>Tiene una cuenta en Core.</strong> «{{ account.label }}» se dará de baja hoy y dejará de entrar a los sistemas.@if (account.delivered_to) { Core avisa al buzón {{ account.delivered_to }}.}</span>
+        </li>
+      }
+      <li class="cancel__effect">
+        <app-lucide-icon name="file-check" size="1em" />
+        @if (letters + conformities > 0) {
+          <span>Se conservan {{ count(letters, 'carta', 'cartas') }} y {{ count(conformities, 'conformidad', 'conformidades') }} ya emitidas.</span>
+        } @else {
+          <span>Todavía no tiene documentos emitidos.</span>
+        }
+      </li>
+      <li class="cancel__effect">
+        <app-lucide-icon name="file-x" size="1em" />
+        <span>{{ remaining === 1 ? 'El entregable que falta ya no se podrá emitir.' : 'Los ' + remaining + ' entregables que faltan ya no se podrán emitir.' }}</span>
+      </li>
+      <li class="cancel__effect">
+        <app-lucide-icon name="lock" size="1em" />
+        <span>El número {{ label }} no se reutiliza.</span>
+      </li>
+    </ul>
+
+    <app-form-field label="Motivo de la anulación" for="cancel-reason" [required]="true" [error]="reasonError()" hint="Escribe el motivo (mínimo 5 caracteres).">
+      <textarea pTextarea id="cancel-reason" name="reason" rows="3" maxlength="300" [(ngModel)]="reason" [disabled]="saving()" class="w-full"></textarea>
+    </app-form-field>
+
+    @if (failure()) {
+      <p-message severity="error" variant="simple">{{ failure() }}</p-message>
+    }
+  </div>
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="close()"></p-button>
+    <p-button label="Anular la orden" severity="danger" [loading]="saving()" (onClick)="confirm()">
+      <ng-template #icon><app-lucide-icon name="circle-x" [size]="16" /></ng-template></p-button>
+  </ng-template>
+</p-dialog>

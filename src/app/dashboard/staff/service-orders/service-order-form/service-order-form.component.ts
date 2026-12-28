@@ -15,7 +15,7 @@ import { FormFieldComponent } from '../../../../core/components/form-field.compo
 import { PATHS } from '../../../../core/constants/app-paths.constants';
 import { STATUS } from '../../../../core/constants/api-status.constants';
 import { NotificationService } from '../../../../services/notification.service';
-import { DEADLINE_LABELS, DeadlineMode, ServiceOrderAuthorities, ServiceOrdersService, addDays, contractorInitials, daysBetween, deliverableOrdinal, toIsoDate } from '../../../../services/service-orders.service';
+import { DEADLINE_LABELS, DeadlineMode, ServiceOrderAuthorities, ServiceOrdersService, Taxpayer, addDays, contractorInitials, daysBetween, deliverableOrdinal, isValidRuc, toIsoDate } from '../../../../services/service-orders.service';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
 import { AuthoritiesListComponent, AuthorityRow } from '../authorities-list/authorities-list.component';
 
@@ -82,6 +82,8 @@ export class ServiceOrderFormComponent implements OnInit {
   rows: DeliverableRow[] = this.emptyRows(3);
 
   readonly searching = signal(false);
+  /** Lo que Core hará con la orden según el RUC buscado; ninguno de estos avisos impide guardarla. */
+  readonly rucNotice = signal<{ kind: Taxpayer['account_notice']; state: string } | null>(null);
   readonly saving = signal(false);
   readonly errors = signal<FieldErrors>({});
   /** Error por entregable (mismo orden que `rows`); se actualiza en vivo una vez intentado guardar. */
@@ -174,9 +176,19 @@ export class ServiceOrderFormComponent implements OnInit {
     return /^\d{11}$/.test(this.ruc);
   }
 
+  /** Al cambiar el RUC el aviso anterior ya no vale. */
+  onRucChange(): void {
+    this.rucNotice.set(null);
+  }
+
   lookupRuc(): void {
+    this.rucNotice.set(null);
     if (!this.rucReady) {
       this.setError('ruc', 'El RUC tiene 11 dígitos.');
+      return;
+    }
+    if (!isValidRuc(this.ruc)) {
+      this.setError('ruc', 'El dígito verificador no coincide. Revisa el número.');
       return;
     }
     this.searching.set(true);
@@ -184,7 +196,9 @@ export class ServiceOrderFormComponent implements OnInit {
       next: response => {
         this.searching.set(false);
         if (response.status === STATUS.success) {
-          this.onContractorChange(response.payload.data.business_name);
+          const taxpayer = response.payload.data;
+          this.onContractorChange(taxpayer.business_name);
+          this.rucNotice.set({ kind: taxpayer.account_notice, state: [taxpayer.status, taxpayer.condition].filter(Boolean).join(' · ') });
           this.setError('ruc', '');
           this.setError('contractor', '');
         } else {
@@ -269,6 +283,8 @@ export class ServiceOrderFormComponent implements OnInit {
     }
     if (!this.rucReady) {
       errors.ruc = 'Escribe un RUC de 11 dígitos.';
+    } else if (!isValidRuc(this.ruc)) {
+      errors.ruc = 'El dígito verificador no coincide. Revisa el número.';
     }
     if (!this.contractorName.trim()) {
       errors.contractor = 'Busca el RUC para traer el nombre del contratista.';

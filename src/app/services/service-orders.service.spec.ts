@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ServiceOrdersService, addDays, contractorInitials, daysBetween, deliverableOrdinal, fromIsoDate, toIsoDate } from './service-orders.service';
+import { ServiceOrdersService, addDays, contractorInitials, daysBetween, deliverableOrdinal, fromIsoDate, isValidRuc, toIsoDate } from './service-orders.service';
 
 describe('ServiceOrdersService', () => {
   let service: ServiceOrdersService;
@@ -14,6 +14,28 @@ describe('ServiceOrdersService', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('checks the last digit of a RUC', () => {
+    expect(isValidRuc('10456789124')).toBeTrue();
+    expect(isValidRuc('20601234565')).toBeTrue();
+    expect(isValidRuc('10412345671')).toBeFalse();
+    expect(isValidRuc('1045678912')).toBeFalse();
+  });
+
+  it('cancels an order, reads its Core account and sends it to Core', () => {
+    service.cancel(7, 'Se emitió con el RUC equivocado').subscribe();
+    const cancel = http.expectOne(request => request.url.endsWith('/service-orders/7/cancel'));
+    expect([cancel.request.method, cancel.request.body]).toEqual(['POST', { reason: 'Se emitió con el RUC equivocado' }]);
+    cancel.flush({});
+
+    service.coreAccount(7).subscribe();
+    http.expectOne(request => request.url.endsWith('/service-orders/7/core-account') && request.method === 'GET').flush({});
+    service.coreAccount(7, true).subscribe();
+    http.expectOne(request => request.urlWithParams.endsWith('/service-orders/7/core-account?fresh=1')).flush({});
+
+    service.sendToCore(7).subscribe();
+    http.expectOne(request => request.url.endsWith('/service-orders/7/core-account/send') && request.method === 'POST').flush({});
+  });
 
   it('turns a local date into AAAA-MM-DD without shifting the day', () => {
     expect(toIsoDate(new Date(2026, 7, 31, 23, 30))).toBe('2026-08-31');

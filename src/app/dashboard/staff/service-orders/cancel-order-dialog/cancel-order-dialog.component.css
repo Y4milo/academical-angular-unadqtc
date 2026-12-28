@@ -1,0 +1,6 @@
+.cancel { display: grid; gap: var(--space-4); }
+.cancel__effects { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cancel__effect { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: start; font-size: var(--text-small); color: var(--p-text-muted-color); }
+.cancel__effect app-lucide-icon { margin-top: .15em; }
+.cancel__effect--strong { color: var(--p-text-color); }
+:host ::ng-deep .cancel textarea { width: 100%; resize: vertical; }

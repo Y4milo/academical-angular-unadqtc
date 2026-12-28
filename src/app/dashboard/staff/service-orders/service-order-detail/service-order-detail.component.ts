@@ -26,6 +26,9 @@ import {
   DeliverableStatus, DocumentFormat, DocumentKind, DocumentSignature, DocumentVoid, LetterAttachment, VoidReason, ServiceOrder, ServiceOrderDeliverable, ServiceOrdersConfig,
   ServiceOrdersService, deliverableOrdinal, fromIsoDate, toIsoDate,
 } from '../../../../services/service-orders.service';
+import { OrderCoreAccount } from '../../../../services/service-orders.service';
+import { CoreAccountPanelComponent } from '../core-account-panel/core-account-panel.component';
+import { CancelOrderDialogComponent } from '../cancel-order-dialog/cancel-order-dialog.component';
 import {AppLucideIconComponent} from '../../../../core/components/lucide-icon/lucide-icon.component';
 import {lucideClass} from '../../../../core/utils/lucide-icon.util';
 import {LucideClassPipe} from '../../../../core/pipes/lucide-class.pipe';
@@ -60,7 +63,7 @@ const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes
 /** Una orden de servicio y sus entregables: carta, conformidad y descarga en Word o PDF. */
 @Component({
   selector: 'app-service-order-detail',
-  imports: [LucideClassPipe, AppLucideIconComponent, 
+  imports: [LucideClassPipe, AppLucideIconComponent, CoreAccountPanelComponent, CancelOrderDialogComponent,
     FormsModule, RouterLink, ButtonModule, CheckboxModule, DatePickerModule, DialogModule, InputNumberModule, InputTextModule, MenuModule, MessageModule, SelectModule,
     SkeletonModule, TagModule, TextareaModule, TooltipModule, FormFieldComponent, DocumentSignDialogComponent,
   ],
@@ -69,6 +72,11 @@ const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes
 })
 export class ServiceOrderDetailComponent implements OnInit {
   readonly order = signal<ServiceOrder | null>(null);
+  /** La cuenta de Core de la orden, como la leyó su panel: el diálogo de anular avisa si hay una vigente. */
+  readonly coreAccount = signal<OrderCoreAccount | null>(null);
+  /** Sube cuando la orden cambió y el panel debe volver a leer la cuenta. */
+  readonly accountVersion = signal(0);
+  cancelDialog = false;
   readonly config = signal<ServiceOrdersConfig | null>(null);
   readonly loading = signal(true);
   readonly loadError = signal(false);
@@ -222,6 +230,18 @@ export class ServiceOrderDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** El día, en la hora de quien mira, de un instante que la API da en UTC. */
+  localDay(iso: string): string {
+    const at = new Date(iso);
+    return `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')}/${at.getFullYear()}`;
+  }
+
+  /** La orden quedó anulada: se muestra como quedó y el panel vuelve a preguntar por la cuenta. */
+  onCancelled(order: ServiceOrder): void {
+    this.order.set(order);
+    this.accountVersion.update(version => version + 1);
   }
 
   load(): void {

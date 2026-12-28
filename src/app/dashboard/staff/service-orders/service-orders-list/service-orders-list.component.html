@@ -11,10 +11,21 @@
   </div>
 
   @if (loading()) {
+    <div class="filters" aria-hidden="true">
+      <p-skeleton width="12rem" height="2.5rem"></p-skeleton>
+      <p-skeleton width="12rem" height="2.5rem"></p-skeleton>
+    </div>
     <div class="list" aria-busy="true">
-      <p-skeleton height="4.5rem"></p-skeleton>
-      <p-skeleton height="4.5rem"></p-skeleton>
-      <p-skeleton height="4.5rem"></p-skeleton>
+      @for (row of [1, 2, 3]; track row) {
+        <div class="order order--skeleton">
+          <span class="order__main">
+            <span class="order__title"><p-skeleton width="8rem" height="1.1rem"></p-skeleton><p-skeleton width="3rem" height="1.4rem"></p-skeleton></span>
+            <p-skeleton width="60%" height=".9rem"></p-skeleton>
+            <p-skeleton width="45%" height=".9rem"></p-skeleton>
+          </span>
+          <span class="order__tags"><p-skeleton width="7rem" height="1.5rem"></p-skeleton><p-skeleton width="9rem" height="1.5rem"></p-skeleton></span>
+        </div>
+      }
     </div>
   } @else if (loadError()) {
     <p-message severity="error" styleClass="mb-3">No se pudieron cargar las órdenes de servicio.</p-message>
@@ -28,21 +39,60 @@
         <ng-template #icon><app-lucide-icon name="plus" [size]="16" /></ng-template></p-button>
     </div>
   } @else {
-    <ul class="list">
-      @for (order of orders(); track order.id) {
-        <li>
-          <button type="button" class="order" (click)="open(order)" [attr.aria-label]="'Abrir la orden de servicio ' + order.order_number + '-' + order.year">
-            <span class="order__main">
-              <strong>OS N°{{ order.order_number }}-{{ order.year }}</strong>
-              <span class="order__name">{{ order.denomination }}</span>
-              <span class="order__meta">{{ order.contractor_name }}</span>
-            </span>
-            <p-tag
-              [severity]="isComplete(order) ? 'success' : order.finished_count > 0 ? 'info' : 'secondary'"
-              [value]="order.finished_count + ' de ' + order.deliverables_count + ' con conformidad'"></p-tag>
-          </button>
-        </li>
+    <div class="filters">
+      @if (officeOptions().length > 1) {
+        <label class="filter" for="os-filter-office">
+          <span>Oficina</span>
+          <p-select inputId="os-filter-office" [options]="officeOptions()" optionLabel="label" optionValue="value" [ngModel]="office()" (ngModelChange)="office.set($event)"
+            placeholder="Todas" [showClear]="true" appendTo="body" styleClass="filter__select"></p-select>
+        </label>
       }
-    </ul>
+      @if (accountOptions().length > 1) {
+        <label class="filter" for="os-filter-account">
+          <span>Cuenta en Core</span>
+          <p-select inputId="os-filter-account" [options]="accountOptions()" optionLabel="label" optionValue="value" [ngModel]="account()" (ngModelChange)="account.set($event)"
+            placeholder="Todas" [showClear]="true" appendTo="body" styleClass="filter__select"></p-select>
+        </label>
+      }
+    </div>
+
+    @if (!coreAvailable()) {
+      <p-message severity="warn" variant="simple" styleClass="mb-3">Core no responde: no se muestra el estado de la cuenta de cada orden.</p-message>
+    }
+
+    @if (visible().length === 0) {
+      <div class="empty">
+        <h3>Ninguna orden coincide con los filtros</h3>
+        <p-button label="Quitar filtros" severity="secondary" [outlined]="true" size="small" (onClick)="clearFilters()"></p-button>
+      </div>
+    } @else {
+      <ul class="list">
+        @for (order of visible(); track order.id) {
+          <li>
+            <button type="button" class="order" [class.order--cancelled]="order.cancelled" (click)="open(order)"
+              [attr.aria-label]="'Abrir la orden de servicio ' + order.order_number + '-' + order.year + (order.cancelled ? ', anulada' : '')">
+              <span class="order__main">
+                <span class="order__title">
+                  <strong>OS N°{{ order.order_number }}-{{ order.year }}</strong>
+                  @if (order.office_acronym) {
+                    <p-tag severity="secondary" [value]="order.office_acronym" styleClass="order__office"></p-tag>
+                  }
+                </span>
+                <span class="order__name">{{ order.denomination }}</span>
+                <span class="order__meta">{{ order.contractor_name }} · RUC {{ order.ruc }}</span>
+              </span>
+              <span class="order__tags">
+                @if (accountTag(order); as tag) {
+                  <p-tag [severity]="tag.severity" [value]="tag.label"></p-tag>
+                }
+                <p-tag
+                  [severity]="isComplete(order) ? 'success' : order.finished_count > 0 ? 'info' : 'secondary'"
+                  [value]="order.finished_count + ' de ' + order.deliverables_count + ' con conformidad'"></p-tag>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
   }
 </div>
