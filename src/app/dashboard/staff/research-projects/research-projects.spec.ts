@@ -426,10 +426,8 @@ describe('Research project inscriptions', () => {
     });
 
     it('takes a signed document back with a reason and opens the form with the same numbers', async () => {
-      sessionStorage.setItem('user', JSON.stringify({ role: { value: 'admin' } }));
       const correct = jasmine.createSpy().and.returnValue(answer(toCorrect));
       const fixture = create({ get: () => answer(signed), expediente: () => answer(lookup), correct }, '7');
-      sessionStorage.removeItem('user');
       await fixture.whenStable();
       const screen = fixture.componentInstance;
       expect(text(fixture)).toContain('Anular y corregir');
@@ -449,10 +447,10 @@ describe('Research project inscriptions', () => {
       expect(text(fixture)).not.toContain('Eliminar borrador');
     });
 
-    it('offers it only to who sets the numbering and says why the SGD refuses', async () => {
-      const office = create({ get: () => answer(signed) }, '7');
-      await office.whenStable();
-      expect(text(office)).not.toContain('Anular y corregir');
+    it('offers it only once signed and says why the SGD refuses', async () => {
+      const waiting = create({ get: () => answer(inscription()) }, '7');
+      await waiting.whenStable();
+      expect(text(waiting)).not.toContain('Anular y corregir');
       TestBed.resetTestingModule();
 
       const fixture = create({ get: () => answer(signed), correct: () => refusal('El documento firmado ya se envió.', 409) }, '7');
