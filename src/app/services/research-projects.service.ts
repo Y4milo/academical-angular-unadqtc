@@ -114,6 +114,8 @@ export interface ResearchInscription {
   headship_label: string | null;
   student: ResearchStudent | null;
   professional_title: string | null;
+  /** The other students of the same project, each with their title. */
+  co_students?: ResearchStudent[];
   project_title: string | null;
   project_file: string | null;
   project_pages: number | null;
@@ -129,6 +131,8 @@ export interface ResearchInscription {
   signed_by: { name?: string; title?: string; verification_code?: string | null } | null;
   /** Who got the signed document in the SGD. */
   destination?: ExpedienteHolder | null;
+  /** The report the SGD made with the signed document annexed; null when it joined the expediente. */
+  sgd_report?: { office: string; state: 'por_firmar' | 'firmado' | 'anulado' } | null;
   signing_prepared: boolean;
   sent_at: string | null;
   signed_at: string | null;
@@ -139,10 +143,18 @@ export interface ExpedienteLookup {
   expediente: Expediente;
   /** Null while the SGD does not say it: then nothing is held back. */
   reception: ExpedienteReception | null;
+  /** The SGD makes the report of the headship and annexes the signed document to it. */
+  makes_report?: boolean;
   students: ResearchStudent[];
   students_searched_by: 'document' | 'name' | null;
   core_unavailable: boolean;
   inscription: ResearchInscription | null;
+}
+
+/** Where the signed document goes: the report of the headship or, without it, whoever holds the expediente. */
+export interface SigningDestination {
+  destination: ExpedienteHolder | null;
+  makes_report?: boolean;
 }
 
 export interface HeadshipHead {
@@ -160,6 +172,7 @@ export interface InscriptionInput {
   /** Only the administrator, and only when the student's career gives no headship. */
   headship?: HeadshipKey | null;
   professional_title?: string | null;
+  co_students?: { code: string; professional_title: string | null }[];
   project_title?: string | null;
   project_file?: string | null;
   project_pages?: number | null;
@@ -300,12 +313,12 @@ export class ResearchProjectsService {
     return this.http.get(`${this.office}/${id}/pdf`, { responseType: 'blob' });
   }
 
-  /** Retries what is left after the signature: attaching the signed PDF to the expediente. */
+  /** Retries what is left after the signature: handing the signed PDF to the SGD. */
   attach(id: number): Observable<ApiData<ResearchInscription>> {
     return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/attach`, {});
   }
 
-  /** Takes a signed document back to correct it: it leaves the expediente and the inscription keeps its numbers. */
+  /** Takes a signed document back to correct it: it leaves the SGD and the inscription keeps its numbers. */
   correct(id: number, reason: string): Observable<ApiData<ResearchInscription>> {
     return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/correct`, { reason });
   }
@@ -331,8 +344,8 @@ export class ResearchProjectsService {
   }
 
   /** The office or person that will get the signed document. */
-  signingDestination(id: number): Observable<ApiData<{ destination: ExpedienteHolder | null }>> {
-    return this.http.get<ApiData<{ destination: ExpedienteHolder | null }>>(`${this.tray}/${id}/destination`);
+  signingDestination(id: number): Observable<ApiData<SigningDestination>> {
+    return this.http.get<ApiData<SigningDestination>>(`${this.tray}/${id}/destination`);
   }
 
   /** What the document of `signingPdf` says: ask after it. No numbers when they are already reserved or the SGD does not say. */

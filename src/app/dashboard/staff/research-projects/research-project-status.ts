@@ -1,4 +1,4 @@
-import { ExpedienteDocument, ExpedienteHolder, InscriptionStatus, ResearchInscription } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ExpedienteHolder, InscriptionStatus, ResearchInscription, ResearchStudent } from '../../../services/research-projects.service';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -23,6 +23,17 @@ export function documentLabel(inscription: Pick<ResearchInscription, 'document'>
   const document = inscription.document;
 
   return document ? `${documentNumber(document.number)}-${document.year}-${document.code}` : '';
+}
+
+/** Everybody the project is of: «Ana Paz, Luis Soto y Eva Ríos». */
+export function studentNames(inscription: Pick<ResearchInscription, 'student' | 'co_students'>): string {
+  const names = [inscription.student, ...(inscription.co_students ?? [])].filter((student): student is ResearchStudent => student !== null).map(student => student.name);
+
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
+export function studentLine(student: ResearchStudent): string {
+  return [student.code, student.career, student.campus].filter(Boolean).join(' · ');
 }
 
 /** «6350-2026». */

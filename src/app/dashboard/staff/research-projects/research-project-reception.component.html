@@ -21,8 +21,14 @@
 @if (received() || registered()) {
   <p-message severity="success" [icon]="'paperclip' | lucideClass" role="status">
     <div class="rc__text">
-      <span>El documento firmado se anexará a {{ destination() }}</span>
-      <strong>{{ reception().destination.name }}</strong>
+      @if (makesReport()) {
+        <span>El documento firmado irá adjunto al</span>
+        <strong>Informe de la jefatura a la Vicepresidencia Académica</strong>
+        <span>El SGD lo genera al firmar la inscripción y lo deja listo para la firma de la jefatura.</span>
+      } @else {
+        <span>El documento firmado se anexará a {{ destination() }}</span>
+        <strong>{{ reception().destination.name }}</strong>
+      }
       @if (received()) { <span>{{ reception().message }}</span> }
     </div>
   </p-message>

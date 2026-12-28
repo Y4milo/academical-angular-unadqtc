@@ -31,11 +31,12 @@ import { ApiData } from '../../../models/api/api-data.model';
 import {
   Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
+import { ResearchProjectCoStudentsComponent } from './research-project-co-students.component';
 import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate } from './research-project-status';
+import { apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate, studentLine, studentNames } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
 
@@ -48,7 +49,7 @@ type StaffField = 'report' | 'adviser1' | 'adviser2';
   imports: [
     LucideClassPipe, FormsModule, RouterLink, AutoCompleteModule, ButtonModule, CardModule, ConfirmDialogModule, DialogModule, InputNumberModule,
     InputTextModule, ListboxModule, MessageModule, SelectModule, SelectButtonModule, SkeletonModule, TextareaModule, TooltipModule, FormFieldComponent, PageHeaderComponent, StatusTagComponent,
-    LiveStatusComponent, PdfViewerComponent, ResearchProjectDocumentsComponent, ResearchProjectFileComponent, ResearchProjectReceptionComponent, ResearchProjectReportComponent,
+    LiveStatusComponent, PdfViewerComponent, ResearchProjectCoStudentsComponent, ResearchProjectDocumentsComponent, ResearchProjectFileComponent, ResearchProjectReceptionComponent, ResearchProjectReportComponent,
   ],
   providers: [ConfirmationService],
   templateUrl: './research-project-form.component.html',
@@ -66,6 +67,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
   readonly statusOf = inscriptionStatus;
   readonly destinationLabel = destinationLabel;
+  readonly studentLine = studentLine;
 
   readonly id = signal<number | null>(null);
   readonly loading = signal(false);
@@ -83,6 +85,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly expediente = signal<Expediente | null>(null);
   readonly existing = signal<ResearchInscription | null>(null);
   readonly reception = signal<ExpedienteReception | null>(null);
+  /** The SGD puts the signed document in the report of the headship, not in the expediente. */
+  readonly makesReport = signal(false);
   readonly rechecking = signal(false);
   readonly recheckNote = signal('');
 
@@ -94,6 +98,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly studentSuggestions = signal<ResearchStudent[]>([]);
   readonly studentSearchError = signal('');
   readonly changingStudent = signal(false);
+  /** The other students of the same project. */
+  readonly coStudents = signal<ResearchStudent[]>([]);
 
   // 3 to 5. What the office writes and the teachers it picks
   readonly professionalTitle = signal('');
@@ -199,7 +205,14 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
     return this.editable() && headship !== null && this.heads().length > 0 && this.head() === null;
   });
+  /** Changing the applicant may leave the others repeated or of another headship. */
+  readonly studentsClash = computed(() => {
+    const student = this.student();
+
+    return student !== null && this.coStudents().some(item => item.code === student.code || (item.headship !== null && this.headship() !== null && item.headship !== this.headship()));
+  });
   readonly keptLabel = computed(() => this.heads().map(item => item.label).join(' y la '));
+  readonly names = computed(() => (this.inscription() ? studentNames(this.inscription()!) : ''));
   readonly documentText = computed(() => (this.inscription() ? documentLabel(this.inscription()!) : ''));
 
   /** What is still missing before sending, in the words of the form. */
@@ -209,6 +222,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       ['el estudiante', student === null],
       ['la jefatura del estudiante', student !== null && this.headship() === null],
       ['el título profesional', this.professionalTitle().trim() === ''],
+      ['el título profesional de cada estudiante', this.coStudents().some(item => !item.professional_title?.trim())],
+      ['que los estudiantes sean distintos y de la misma jefatura', this.studentsClash()],
       ['el título del proyecto', this.projectTitle().trim() === ''],
       ['las páginas del proyecto', !this.pages()],
       ['el docente del informe', this.reportTeacher() === null],
@@ -347,6 +362,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.reception.set(null);
     this.recheckNote.set('');
     this.student.set(null);
+    this.coStudents.set([]);
     this.service.expediente(year, number).subscribe({
       next: response => {
         this.searching.set(false);
@@ -477,7 +493,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.correctOpen.set(true);
   }
 
-  /** The signed document leaves the expediente and the form opens again with the same data and numbers. */
+  /** The signed document leaves the SGD and the form opens again with the same data and numbers. */
   correct(): void {
     const id = this.id();
     this.correctTried.set(true);
@@ -555,10 +571,6 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  studentLine(student: ResearchStudent): string {
-    return [student.code, student.career, student.campus].filter(Boolean).join(' · ');
-  }
-
   staffLine(person: ResearchStaffOption): string {
     return [person.document_number, person.position, person.office].filter(Boolean).join(' · ');
   }
@@ -622,6 +634,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       student_code: this.student()?.code ?? null,
       ...(this.student() && !this.student()!.headship && this.canChooseHeadship() ? { headship: this.chosenHeadship() } : {}),
       professional_title: this.professionalTitle().trim() || null,
+      co_students: this.coStudents().map(student => ({ code: student.code, professional_title: student.professional_title?.trim() || null })),
       project_title: this.projectTitle().trim() || null,
       project_file: this.projectFile(),
       project_pages: this.pages(),
@@ -664,6 +677,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.student.set(inscription.student);
     this.chosenHeadship.set(inscription.student?.headship ? null : inscription.headship);
     this.professionalTitle.set(inscription.professional_title ?? '');
+    this.coStudents.set(inscription.co_students ?? []);
     this.projectTitle.set(inscription.project_title ?? '');
     this.pages.set(inscription.project_pages);
     this.projectFile.set(inscription.project_file);
@@ -684,6 +698,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       next: response => {
         this.expediente.set(response.payload.data.expediente);
         this.reception.set(response.payload.data.reception);
+        this.makesReport.set(response.payload.data.makes_report === true);
         this.offerStudents(response.payload.data.students, response.payload.data.students_searched_by, response.payload.data.core_unavailable);
       },
       error: () => undefined,
@@ -706,6 +721,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     }
     this.expediente.set(data.expediente);
     this.reception.set(data.reception);
+    this.makesReport.set(data.makes_report === true);
     this.offerStudents(data.students, data.students_searched_by, data.core_unavailable);
     this.projectFile.set(data.expediente.project_file?.name ?? null);
     this.pages.set(data.expediente.project_file?.pages ?? null);

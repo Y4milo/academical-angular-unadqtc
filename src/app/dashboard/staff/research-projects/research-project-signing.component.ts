@@ -17,8 +17,8 @@ import { liveRefresh } from '../../../core/realtime/live-refresh';
 import { LiveStatusComponent } from '../../../core/realtime/live-status.component';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
-import { ExpedienteHolder, NextNumbers, ResearchInscription, ResearchProjectsService, ResearchSigningSession } from '../../../services/research-projects.service';
-import { apiMessage, apiReason, destinationLabel, documentLabel, expedienteLabel } from './research-project-status';
+import { ExpedienteHolder, NextNumbers, ResearchInscription, ResearchProjectsService, ResearchSigningSession, SigningDestination } from '../../../services/research-projects.service';
+import { apiMessage, apiReason, destinationLabel, documentLabel, expedienteLabel, studentNames } from './research-project-status';
 
 type Phase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
 
@@ -68,6 +68,9 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
   /** Who will get the signed document of the selected inscription; null when the SGD does not say. */
   readonly destination = signal<ExpedienteHolder | null>(null);
   readonly destinationLabel = destinationLabel;
+  readonly studentNames = studentNames;
+  /** The SGD puts it in the report of the headship, not in the expediente. */
+  readonly makesReport = signal(false);
   /** The numbers the selected inscription would take if she signed now; null when reserved already or unknown. */
   readonly next = signal<NextNumbers | null>(null);
 
@@ -101,7 +104,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     switch (this.phase()) {
       case 'opening': return 'Reservando el número, el numeral y el folio en el SGD…';
       case 'waiting': return 'En la ventana de Firma Perú, elige tu certificado y coloca el sello donde debe ir en el documento.';
-      case 'confirming': return 'Comprobando la firma y adjuntando el PDF al expediente…';
+      case 'confirming': return 'Comprobando la firma y enviando el PDF al SGD…';
       default: return '';
     }
   });
@@ -122,11 +125,17 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     effect(onCleanup => {
       const id = this.selectedId();
       this.destination.set(null);
+      this.makesReport.set(false);
       if (id === null) return;
       // Only to inform: signing goes on without it.
-      const request = this.service.signingDestination(id).subscribe({ next: response => this.destination.set(response.payload.data.destination), error: () => undefined });
+      const request = this.service.signingDestination(id).subscribe({ next: response => this.showDestination(response.payload.data), error: () => undefined });
       onCleanup(() => request.unsubscribe());
     });
+  }
+
+  private showDestination(data: SigningDestination): void {
+    this.destination.set(data.destination);
+    this.makesReport.set(data.makes_report === true);
   }
 
   ngOnInit(): void {
@@ -335,7 +344,7 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     this.returnOpen.set(false);
     this.returnReason.set('');
     this.leave();
-    this.gone.set(`La inscripción de ${before.student?.name ?? 'ese estudiante'} ya no está en tu bandeja.`);
+    this.gone.set(`La inscripción de ${studentNames(before) || 'ese estudiante'} ya no está en tu bandeja.`);
   }
 
   private version(row: ResearchInscription): string {

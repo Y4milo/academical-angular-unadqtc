@@ -7,6 +7,7 @@ import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
 import { LoginService } from '../../../services/login.service';
 import { ExpedienteDocument, ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ResearchProjectCoStudentsComponent } from './research-project-co-students.component';
 import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectFromSgdComponent } from './research-project-from-sgd.component';
@@ -15,6 +16,7 @@ import { ResearchProjectNumberingComponent } from './research-project-numbering.
 import { ResearchProjectReportComponent } from './research-project-report.component';
 import { ResearchProjectSigningComponent } from './research-project-signing.component';
 import { ResearchProjectsBookComponent } from './research-projects-book.component';
+import { studentNames } from './research-project-status';
 
 const answer = <T>(data: T) => of({ status: 'success', payload: { data } } as never);
 const refusal = (message: string, status: number) => throwError(() => ({ status, error: { status: 'warning', payload: { message } } }));
@@ -239,6 +241,54 @@ describe('Research project inscriptions', () => {
       const down = await open({}, () => refusal('Core no responde', 503));
       expect(text(down.fixture)).toContain('Core no respondió');
       expect(down.fixture.nativeElement.querySelector('#rp-report-acronym').disabled).toBeFalse();
+    });
+  });
+
+  describe('several students', () => {
+    const second: ResearchStudent = { ...student, code: '2019002', name: 'Pedro Huamán', gender: 'M', professional_title: 'Licenciado en Artes Visuales' };
+
+    async function open(students: ResearchStudent[] = []) {
+      TestBed.configureTestingModule({ imports: [ResearchProjectCoStudentsComponent], providers: [{ provide: ResearchProjectsService, useValue: { students: () => answer([second]) } }] });
+      const fixture = TestBed.createComponent(ResearchProjectCoStudentsComponent);
+      for (const [name, value] of Object.entries({ students, applicant: student, headship: 'arte', submitted: true })) fixture.componentRef.setInput(name, value);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+
+      return { fixture, screen: fixture.componentInstance };
+    }
+
+    it('adds one with their own title and takes them out', async () => {
+      const { fixture, screen } = await open();
+      screen.adding.set(true);
+      screen.add(second);
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Pedro Huamán');
+      expect(screen.adding()).toBeFalse();
+      screen.setTitle(second, '');
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Escribe el título profesional.');
+      screen.remove(second);
+      expect(screen.students()).toEqual([]);
+    });
+
+    it('refuses who is already there and who is of the other headship', async () => {
+      const { screen } = await open([second]);
+      screen.add(student);
+      expect(screen.error()).toContain('ya está en la lista');
+      screen.add(second);
+      expect(screen.error()).toContain('ya está en la lista');
+      screen.add({ ...second, code: '2019003', headship: 'educacion' });
+      expect(screen.error()).toContain('es de otra jefatura');
+      expect(screen.students().length).toBe(1);
+    });
+
+    it('takes up to five and names them all', async () => {
+      const four = ['2', '3', '4', '5'].map(code => ({ ...second, code }));
+      const { fixture } = await open(four);
+      expect(text(fixture)).toContain('hasta cinco estudiantes');
+      expect(text(fixture)).not.toContain('Agregar otro estudiante');
+      expect(studentNames({ student, co_students: [second, { ...second, name: 'Eva Ríos' }] })).toBe('Brizayda Huaman Rodriguez, Pedro Huamán y Eva Ríos');
+      expect(studentNames({ student })).toBe('Brizayda Huaman Rodriguez');
     });
   });
 
@@ -902,6 +952,19 @@ describe('Research project inscriptions', () => {
       await openFirst(without);
       expect(text(without)).not.toContain('Se anexará a');
       expect(text(without)).toContain('Firmar con Firma Perú');
+    });
+
+    it('says it goes in the report of the headship when the SGD makes it', async () => {
+      const fixture = create({ signingDestination: () => answer({ destination: { name: 'Ana Rojas', kind: 'person' }, makes_report: true }), openSigning: () => answer(session),
+        completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403, destination: null, sgd_report: { office: 'Jefatura de Arte', state: 'por_firmar' } })) });
+      await openFirst(fixture);
+      expect(text(fixture)).toContain('Informe para la Vicepresidencia Académica');
+      expect(text(fixture)).not.toContain('Se anexará a');
+      fixture.componentInstance.sign();
+      await fixture.whenStable();
+      handlers.ok();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Se adjuntó al informe de la Jefatura de Arte');
     });
 
     it('gives the numbers back when the head cancels, and keeps the document waiting', async () => {
