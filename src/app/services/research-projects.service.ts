@@ -132,7 +132,7 @@ export interface ResearchInscription {
   /** Who got the signed document in the SGD. */
   destination?: ExpedienteHolder | null;
   /** The report the SGD made with the signed document annexed; null when it joined the expediente. */
-  sgd_report?: { office: string; state: 'por_firmar' | 'firmado' | 'anulado' } | null;
+  sgd_report?: { office: string; state: 'por_firmar' | 'firmado' | 'anulado'; drafted_by?: string | null } | null;
   signing_prepared: boolean;
   sent_at: string | null;
   signed_at: string | null;
