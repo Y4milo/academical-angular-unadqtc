@@ -37,7 +37,7 @@
     <div class="grid">
       <app-form-field label="RUC" for="os-ruc" [required]="true" [error]="errors().ruc ?? ''" hint="Se busca en Core.">
         <div class="ruc">
-          <input pInputText id="os-ruc" name="ruc" [(ngModel)]="ruc" inputmode="numeric" maxlength="11" autocomplete="off" (keyup.enter)="lookupRuc()">
+          <input pInputText id="os-ruc" name="ruc" [(ngModel)]="ruc" (ngModelChange)="onRucChange()" inputmode="numeric" maxlength="11" autocomplete="off" (keyup.enter)="lookupRuc()">
           <p-button severity="secondary" [outlined]="true" ariaLabel="Buscar RUC en Core" [loading]="searching()" (onClick)="lookupRuc()">
             <ng-template #icon><app-lucide-icon name="search" [size]="16" /></ng-template></p-button>
         </div>
@@ -45,6 +45,21 @@
       <app-form-field label="Contratista" for="os-contractor" [required]="true" [error]="errors().contractor ?? ''">
         <input pInputText id="os-contractor" name="contractor" [ngModel]="contractorName" (ngModelChange)="onContractorChange($event)" autocomplete="off">
       </app-form-field>
+      @if (rucNotice(); as notice) {
+        <div class="ruc-notice" aria-live="polite">
+          @switch (notice.kind) {
+            @case ('ok') {
+              <p-message severity="success" variant="simple" size="small"><span><strong>{{ notice.state || 'RUC en regla' }}.</strong> Esta orden podrá tener una cuenta en Core si la oficina la pide a OTI.</span></p-message>
+            }
+            @case ('company') {
+              <p-message severity="info" variant="simple" size="small"><span><strong>Sin cuenta en Core.</strong> Las cuentas solo se dan a RUC que empieza en 10. La orden se registra con normalidad.</span></p-message>
+            }
+            @default {
+              <p-message severity="warn" variant="simple" size="small"><span><strong>SUNAT: {{ notice.state }}.</strong> Puedes registrar la orden, pero no podrá tener cuenta en Core mientras siga así.</span></p-message>
+            }
+          }
+        </div>
+      }
       <app-form-field label="Sigla de sus cartas" for="os-acronym" [required]="true" [error]="errors().acronym ?? ''" [hint]="'Sus cartas saldrán como «CARTA N°…-' + letterSuffix + '». Son las iniciales del contratista; se puede corregir.'">
         <div class="acronym">
           <input pInputText id="os-acronym" name="acronym" [ngModel]="acronym" (ngModelChange)="onAcronymChange($event)" maxlength="8" autocomplete="off">

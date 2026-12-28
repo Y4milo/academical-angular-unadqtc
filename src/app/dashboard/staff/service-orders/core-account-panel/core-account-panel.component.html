@@ -1,0 +1,82 @@
+<section class="core-account" aria-labelledby="core-account-title" [attr.aria-busy]="loading()">
+  <header class="core-account__head">
+    <h3 id="core-account-title"><app-lucide-icon name="key-round" size="1em" /> Cuenta en Core</h3>
+    @if (loading()) {
+      <p-skeleton width="6rem" height="1.5rem"></p-skeleton>
+    } @else {
+      <p-tag [severity]="tag().severity" [value]="tag().label"></p-tag>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="core-account__facts" aria-hidden="true">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div><p-skeleton width="6rem" height=".8rem"></p-skeleton><p-skeleton width="10rem" height="1.1rem" styleClass="mt-1"></p-skeleton></div>
+      }
+    </div>
+    <p-skeleton width="70%" height=".9rem"></p-skeleton>
+  } @else {
+    @switch (state()) {
+      @case ('active') {
+        @if (account(); as a) {
+          <dl class="core-account__facts">
+            <div><dt>Nombre de la cuenta</dt><dd>{{ a.label }}</dd></div>
+            <div><dt>Vigente hasta</dt><dd>{{ date(a.ends_on) }} · {{ daysLeft() === 1 ? 'queda' : 'quedan' }} {{ plural(daysLeft(), 'día') }}</dd></div>
+            @if (data()?.grace_days) {
+              <div><dt>Después</dt><dd>{{ plural(data()!.grace_days!, 'día') }} de gracia, hasta el {{ date(a.grace_ends_on) }}</dd></div>
+            }
+            @if (a.delivered_to) {
+              <div><dt>Se entregó a</dt><dd class="core-account__mail">{{ a.delivered_to }}</dd></div>
+            }
+          </dl>
+        }
+      }
+      @case ('grace') {
+        <p class="core-account__text"><strong>{{ account()?.label }}</strong>. La orden terminó el {{ date(account()?.ends_on) }}; la cuenta se suspende sola el {{ suspensionDate() }} si no llega una orden nueva.</p>
+      }
+      @case ('renewal') {
+        <p class="core-account__text">El mismo RUC ya tiene la cuenta <strong>{{ account()?.label }}</strong> en esta oficina, vigente hasta el {{ date(account()?.ends_on) }}. OTI decide si la renueva con esta orden.</p>
+      }
+      @case ('ended') {
+        <p class="core-account__text"><strong>{{ account()?.label }}</strong> se suspendió{{ account()?.suspended_at ? ' el ' + date(account()?.suspended_at) : '' }}. Con una orden nueva del mismo RUC y oficina, OTI puede reactivarla.</p>
+      }
+      @case ('renewed') {
+        <p class="core-account__text"><strong>{{ account()?.label }}</strong> siguió con la orden {{ account()?.order_label }}: esta orden ya no es la que la sostiene.</p>
+      }
+      @case ('not_admitted') {
+        @if (isCompany()) {
+          <p class="core-account__text">Las cuentas solo se dan a RUC que empieza en 10. Esta orden es de una empresa (RUC {{ ruc.slice(0, 2) }}…).</p>
+        } @else {
+          <p class="core-account__text">El RUC de esta orden no es válido: su dígito verificador no coincide. Core no crea una cuenta con él.</p>
+        }
+      }
+      @case ('cancelled') {
+        @if (account(); as a) {
+          <p class="core-account__text"><strong>{{ a.label }}</strong> se dio de baja{{ a.suspended_at ? ' el ' + date(a.suspended_at) : '' }} al anularse la orden.</p>
+        } @else {
+          <p class="core-account__text">La orden está anulada: si tenía una cuenta, se dio de baja ese día.</p>
+        }
+      }
+      @case ('pending') {
+        <p class="core-account__text">Core no respondió al guardar. Se reintenta sola cada noche.</p>
+        @if (sendError()) {
+          <p-message severity="error" variant="simple" size="small">{{ sendError() }}</p-message>
+        }
+        <p-button label="Enviar ahora" severity="secondary" [outlined]="true" size="small" [loading]="sending()" (onClick)="send()">
+          <ng-template #icon><app-lucide-icon name="send" [size]="16" /></ng-template></p-button>
+      }
+      @case ('unavailable') {
+        <p class="core-account__text">No se pudo leer el estado de la cuenta.</p>
+        <p-button label="Reintentar" severity="secondary" [outlined]="true" size="small" (onClick)="load(true)">
+          <ng-template #icon><app-lucide-icon name="refresh-cw" [size]="16" /></ng-template></p-button>
+      }
+      @default {
+        <p class="core-account__text">Esta orden puede tener una cuenta. La oficina la pide a OTI indicando <strong>{{ orderLabel }}</strong> y los sistemas que necesita.</p>
+      }
+    }
+
+    @if (state() !== 'pending' && state() !== 'unavailable') {
+      <p class="core-account__foot">La cuenta la crea y la renueva OTI en Core.@if (data()?.sent_at) { Orden enviada a Core el {{ dateTime(data()?.sent_at) }}.}</p>
+    }
+  }
+</section>

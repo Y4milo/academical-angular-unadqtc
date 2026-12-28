@@ -8,7 +8,35 @@ export type DeliverableStatus = 'locked' | 'pending_letter' | 'pending_conformit
 export type DocumentKind = 'letter' | 'conformity';
 export type DocumentFormat = 'docx' | 'pdf';
 
+/** La etiqueta de la cuenta de Core en la lista: `pending` = Core todavía no tiene la orden; `unknown` = Core no responde. */
+export type OrderAccountTag = 'none' | 'active' | 'renewal' | 'ended' | 'not_admitted' | 'cancelled' | 'pending' | 'unknown';
+
+/** El estado de la cuenta de Core de una orden: los de Core, más `pending` (no enviada) y `unavailable` (Core no responde). */
+export type OrderAccountState = 'none' | 'renewal' | 'active' | 'grace' | 'ended' | 'renewed' | 'not_admitted' | 'cancelled' | 'pending' | 'unavailable';
+
+/** La cuenta de un puesto («Administrativo OGC 01»): nunca lleva el usuario ni datos de una persona. */
+export interface OrderCoreAccount {
+  state: OrderAccountState;
+  sent_at: string | null;
+  grace_days: number | null;
+  account: {
+    label: string;
+    status: string;
+    ends_on: string | null;
+    grace_ends_on: string | null;
+    days_left: number | null;
+    suspended_at: string | null;
+    delivered_to: string | null;
+    order_label: string | null;
+  } | null;
+}
+
 export interface ServiceOrderSummary {
+  ruc: string;
+  office_code: string | null;
+  cancelled: boolean;
+  account_tag: OrderAccountTag;
+  account_label: string | null;
   id: number;
   order_number: number;
   year: number;
@@ -128,6 +156,11 @@ export interface ServiceOrder {
   /** Sigla de las cartas del contratista («YAPL-SI») y el número que tomaría su próxima carta. */
   letter_suffix: string;
   next_letter_number: number;
+  /** Último vencimiento de sus entregables. */
+  ends_on: string | null;
+  /** Se puede anular: no está anulada y le queda algún entregable sin conformidad. */
+  can_cancel: boolean;
+  cancelled: { at: string; reason: string | null; by: string | null } | null;
   deliverables: ServiceOrderDeliverable[];
 }
 
@@ -191,6 +224,8 @@ export interface Taxpayer {
   status: string | null;
   condition: string | null;
   document_number: string | null;
+  /** Qué hará Core con la orden: `ok` podrá tener cuenta, `company` no es RUC 10, `inactive` de baja o no habido. Ninguno impide guardar. */
+  account_notice: 'ok' | 'company' | 'inactive';
 }
 
 export interface LetterBody {
@@ -273,6 +308,21 @@ export class ServiceOrdersService {
 
   show(id: number): Observable<ApiData<ServiceOrder>> {
     return this.http.get<ApiData<ServiceOrder>>(`${this.apiURL}/service-orders/${id}`);
+  }
+
+  /** Anula la orden: queda en la lista, conserva lo emitido y Core da de baja su cuenta ese día. */
+  cancel(id: number, reason: string): Observable<ApiData<ServiceOrder>> {
+    return this.http.post<ApiData<ServiceOrder>>(`${this.apiURL}/service-orders/${id}/cancel`, { reason });
+  }
+
+  /** La cuenta de Core que responde a la orden; `fresh` vuelve a preguntar a Core. */
+  coreAccount(id: number, fresh = false): Observable<ApiData<OrderCoreAccount>> {
+    return this.http.get<ApiData<OrderCoreAccount>>(`${this.apiURL}/service-orders/${id}/core-account${fresh ? '?fresh=1' : ''}`);
+  }
+
+  /** «Enviar ahora»: publica las órdenes a Core cuando no respondió al guardar. */
+  sendToCore(id: number): Observable<ApiData<OrderCoreAccount>> {
+    return this.http.post<ApiData<OrderCoreAccount>>(`${this.apiURL}/service-orders/${id}/core-account/send`, {});
   }
 
   taxpayer(ruc: string): Observable<ApiData<Taxpayer>> {
@@ -363,3 +413,25 @@ export class ServiceOrdersService {
     return this.http.get(`${this.apiURL}/service-orders/deliverables/${deliverableId}/${kind}/voids/${voidId}`, { observe: 'response', responseType: 'blob' });
   }
 }
+
+/** El dígito verificador del RUC (pesos 5,4,3,2,7,6,5,4,3,2; 11 menos el resto de dividir entre 11; 10 es 0 y 11 es 1). */
+export function isValidRuc(ruc: string): boolean {
+  if (!/^\d{11}$/.test(ruc)) {
+    return false;
+  }
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const sum = weights.reduce((total, weight, index) => total + Number(ruc[index]) * weight, 0);
+  const digit = 11 - (sum % 11);
+  return (digit === 10 ? 0 : digit === 11 ? 1 : digit) === Number(ruc[10]);
+}
+
+/** Cómo se muestra la etiqueta de la cuenta en la lista de órdenes. */
+export const ORDER_ACCOUNT_TAGS: Record<Exclude<OrderAccountTag, 'unknown'>, { label: string; severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' }> = {
+  none: { label: 'Sin cuenta', severity: 'secondary' },
+  active: { label: 'Cuenta vigente', severity: 'success' },
+  renewal: { label: 'Cuenta por renovar', severity: 'warn' },
+  ended: { label: 'Cuenta terminada', severity: 'contrast' },
+  not_admitted: { label: 'No admite cuenta', severity: 'secondary' },
+  cancelled: { label: 'Anulada', severity: 'danger' },
+  pending: { label: 'Pendiente de enviar', severity: 'warn' },
+};
