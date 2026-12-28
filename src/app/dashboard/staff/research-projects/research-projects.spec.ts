@@ -288,13 +288,17 @@ describe('Research project inscriptions', () => {
       const { screen, write, fixture } = await open({ saveNumbering: (body: unknown) => { sent = body; return answer(numbering()); } });
       expect(dialog()).toContain('Numeral 398 · Folio 405');
       expect(dialog()).toContain('Completa los dos números');
-      expect(dialog()).toContain('N.° 063-2026-UNADQTC/VPA-JFE');
+      // The number of the inscription is the numeral, not the last document the office issued (395 and 62 here).
+      expect(dialog()).toContain('N.° 398-2026-UNADQTC/VPA-JFA');
+      expect(dialog()).not.toContain('N.° 063');
 
       await write('educacion', '332', '212');
       expect(dialog()).toContain('Numeral 333 · Folio 213');
+      expect(dialog()).toContain('N.° 333-2026-UNADQTC/VPA-JFE');
       screen.review();
       await fixture.whenStable();
       expect(dialog()).toContain('Confirma la numeración');
+      expect(dialog()).toContain('N.° 333-2026-UNADQTC/VPA-JFE');
       expect(dialog()).toContain('Sin iniciar');
 
       screen.save();
