@@ -107,10 +107,10 @@ describe('staff routes', () => {
     });
   }
 
-  /** Cuentas, depuración y soporte: una dirección por pantalla; la de /admin lleva a la del módulo (incluida la ficha de una cuenta). */
+  /** Cuentas, depuración y soporte: una dirección por pantalla; la de /admin lleva a la del módulo (la ficha de una cuenta ya no existe: lleva a la lista). */
   const USERS_SUPPORT_ONE_URL: [string, string, string][] = [
     ['/admin/users/accounts', '/users/accounts', 'users.manage'],
-    ['/admin/users/accounts/7', '/users/accounts/7', 'users.manage'],
+    ['/admin/users/accounts/7', '/users/accounts', 'users.manage'],
     ['/admin/users/cases', '/users/cases', 'users.manage'],
     ['/admin/support/requests', '/support/requests', 'support.manage'],
   ];
