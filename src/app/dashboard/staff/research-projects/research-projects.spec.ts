@@ -965,6 +965,19 @@ describe('Research project inscriptions', () => {
       handlers.ok();
       await fixture.whenStable();
       expect(text(fixture)).toContain('Se adjuntó al informe de la Jefatura de Arte');
+      expect(text(fixture)).toContain('listo para que lo firmes');
+    });
+
+    it('says who drafted the report when the expediente is assigned to a person', async () => {
+      const fixture = create({ signingDestination: () => answer({ destination: { name: 'Ana Rojas', kind: 'person' }, makes_report: true }), openSigning: () => answer(session),
+        completeSigning: () => answer(inscription({ status: 'signed', document: session.document, numeral: 396, folio: 403, destination: null, sgd_report: { office: 'Jefatura de Arte', state: 'por_firmar', drafted_by: 'Ana Rojas' } })) });
+      await openFirst(fixture);
+      fixture.componentInstance.sign();
+      await fixture.whenStable();
+      handlers.ok();
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('proyectado por Ana Rojas');
+      expect(text(fixture)).not.toContain('listo para que lo firmes');
     });
 
     it('gives the numbers back when the head cancels, and keeps the document waiting', async () => {

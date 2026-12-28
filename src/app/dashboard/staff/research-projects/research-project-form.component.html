@@ -68,7 +68,7 @@
                 @case ('signed') {
                   <p-message severity="success" [icon]="'circle-check' | lucideClass">
                     @if (inscription()?.sgd_report; as report) {
-                      Firmada. El SGD generó el informe de la {{ report.office }} para la Vicepresidencia Académica, con esta inscripción adjunta. La jefatura lo firma en el SGD, en «Documentos Emitidos».
+                      Firmada. El SGD generó el informe de la {{ report.office }} para la Vicepresidencia Académica, con esta inscripción adjunta. @if (report.drafted_by) { Está proyectado por {{ report.drafted_by }}: la jefatura lo aprueba y lo firma en el SGD. } @else { La jefatura lo firma en el SGD, en «Documentos Emitidos». }
                     } @else {
                       Firmada y adjunta al expediente {{ expedienteText() }} en el SGD.@if (inscription()?.destination; as holder) { Se anexó a {{ destinationLabel(holder) }}: {{ holder.name }}. }
                     }

@@ -104,7 +104,7 @@
                 <div><dt>Folio</dt><dd>{{ done.folio }}</dd></div>
                 <div><dt>{{ done.co_students?.length ? 'Estudiantes' : 'Estudiante' }}</dt><dd>{{ studentNames(done) }}</dd></div>
                 @if (done.sgd_report; as report) {
-                  <div class="sg__kv-wide"><dt>Se adjuntó al informe de la {{ report.office }}</dt><dd>Está en el SGD, en «Documentos Emitidos», listo para que lo firmes.</dd></div>
+                  <div class="sg__kv-wide"><dt>Se adjuntó al informe de la {{ report.office }}</dt><dd>@if (report.drafted_by) { Está en el SGD, proyectado por {{ report.drafted_by }}. Lo firmas cuando lo apruebes. } @else { Está en el SGD, en «Documentos Emitidos», listo para que lo firmes. }</dd></div>
                 } @else if (done.destination; as holder) {
                   <div class="sg__kv-wide"><dt>Se anexó a {{ destinationLabel(holder) }}</dt><dd>{{ holder.name }}</dd></div>
                 }
@@ -189,7 +189,7 @@
             <div class="sg__steps">
               @if (makesReport()) {
                 <div class="sg__step"><span class="sg__num">1</span><span>El SGD genera el informe para la Vicepresidencia Académica, con esta inscripción adjunta.</span></div>
-                <div class="sg__step"><span class="sg__num">2</span><span>Firmas ese informe en el SGD, en «Documentos Emitidos». Recién entonces sale de tu oficina.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>Firmas ese informe en el SGD. Si el expediente está asignado a una persona, sale proyectado por ella y primero lo apruebas.</span></div>
               } @else {
                 <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta al expediente {{ expediente(row) }} en el SGD.</span></div>
                 <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></div>
