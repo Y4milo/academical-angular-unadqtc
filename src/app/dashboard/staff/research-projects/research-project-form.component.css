@@ -45,7 +45,11 @@
 
 .rp__hint, .rp__muted { color: var(--p-text-muted-color); font-size: var(--text-small); }
 
-.rp__hint { margin: 0; }
+.rp__hint, .rp__plain { margin: 0; }
+
+.rp__hint.rp__gap { margin-top: var(--space-4); }
+
+.rp__title-print { text-transform: uppercase; }
 
 .rp__kv { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3) var(--space-4); margin-bottom: 0; }
 
@@ -113,6 +117,7 @@
   .rp__search p-button { margin-top: calc(var(--text-small) * 1.5 + var(--space-2)); }
   .rp__grid, .rp__kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp__grid-wide, .rp__kv-wide { grid-column: 1 / -1; }
+  .rp__see { padding-top: calc(var(--text-small) * 1.5 + var(--space-2)); }
 }
 
 @media (min-width: 1200px) {

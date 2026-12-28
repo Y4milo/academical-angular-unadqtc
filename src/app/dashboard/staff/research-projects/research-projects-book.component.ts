@@ -25,7 +25,7 @@ import { LoginService } from '../../../services/login.service';
 import { HeadshipKey, InscriptionStatus, ResearchInscription, ResearchNumbering, ResearchProjectsService } from '../../../services/research-projects.service';
 import { ResearchProjectNumberingComponent } from './research-project-numbering.component';
 import { canSetNumbering, keptHeadships } from './research-project-permissions';
-import { INSCRIPTION_STATUS, STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel } from './research-project-status';
+import { STATUS_OPTIONS, documentLabel, documentNumber, expedienteLabel, inscriptionStatus } from './research-project-status';
 
 /** The book of inscriptions of research projects: every inscription of the office, from draft to signed. */
 @Component({
@@ -168,10 +168,10 @@ export class ResearchProjectsBookComponent implements OnInit {
   }
 
   tag(row: ResearchInscription): { label: string; severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary' } {
-    return INSCRIPTION_STATUS[row.status];
+    return inscriptionStatus(row);
   }
 
   action(row: ResearchInscription): string {
-    return row.status === 'draft' ? 'Continuar' : row.status === 'returned' ? 'Corregir' : 'Abrir';
+    return row.status === 'returned' || (row.status === 'draft' && row.correction) ? 'Corregir' : row.status === 'draft' ? 'Continuar' : 'Abrir';
   }
 }

@@ -121,6 +121,8 @@ export interface ResearchInscription {
   advisers: ResearchStaffOption[];
   missing: string[];
   return_reason: string | null;
+  /** The last signed document withdrawn to be corrected. The inscription keeps its numbers. */
+  correction?: { reason: string; by: string | null; at: string; signed_at: string | null } | null;
   document: { number: number; year: number; code: string } | null;
   numeral: number | null;
   folio: number | null;
@@ -301,6 +303,11 @@ export class ResearchProjectsService {
   /** Retries what is left after the signature: attaching the signed PDF to the expediente. */
   attach(id: number): Observable<ApiData<ResearchInscription>> {
     return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/attach`, {});
+  }
+
+  /** Takes a signed document back to correct it: it leaves the expediente and the inscription keeps its numbers. */
+  correct(id: number, reason: string): Observable<ApiData<ResearchInscription>> {
+    return this.http.post<ApiData<ResearchInscription>>(`${this.office}/${id}/correct`, { reason });
   }
 
   numbering(): Observable<ApiData<ResearchNumbering>> {

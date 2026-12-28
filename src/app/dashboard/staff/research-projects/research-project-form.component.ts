@@ -28,6 +28,7 @@ import { LiveStatusComponent } from '../../../core/realtime/live-status.componen
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
+import { LoginService } from '../../../services/login.service';
 import {
   Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
@@ -35,7 +36,8 @@ import { ResearchProjectDocumentsComponent } from './research-project-documents.
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { INSCRIPTION_STATUS, apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, longDate } from './research-project-status';
+import { canSetNumbering } from './research-project-permissions';
+import { apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
 
@@ -64,7 +66,9 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
-  readonly statuses = INSCRIPTION_STATUS;
+  /** Only who sets the numbering takes back a signed document (the API checks it). */
+  readonly canCorrect = canSetNumbering(inject(LoginService).getUser());
+  readonly statusOf = inscriptionStatus;
   readonly destinationLabel = destinationLabel;
 
   readonly id = signal<number | null>(null);
@@ -136,6 +140,18 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private savedInput = '';
   private stopLive: (() => void) | null = null;
 
+  /** The last look before sending: what the document will say of the project. */
+  readonly reviewOpen = signal(false);
+  /** The signed document withdrawn: the draft keeps its number, numeral and folio. */
+  readonly correction = computed(() => this.inscription()?.correction ?? null);
+  readonly correctOpen = signal(false);
+  readonly correctReason = signal('');
+  readonly correctTried = signal(false);
+  readonly correcting = signal(false);
+  readonly correctError = signal('');
+  readonly reasonError = computed(() => (this.correctTried() && this.correctReason().trim().length < 5 ? 'Escribe qué hay que corregir.' : ''));
+  readonly reportText = computed(() => [this.reportNumber().trim(), this.reportAcronym().trim()].filter(Boolean).join('-'));
+
   readonly pdfOpen = signal(false);
   readonly pdfLoading = signal(false);
   readonly pdfError = signal('');
@@ -167,7 +183,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly found = computed(() => this.expediente() !== null || this.inscription() !== null);
   /** A new inscription goes on only when the headship, or the person it assigned it to, received the expediente. */
   readonly started = computed(() => this.inscription() !== null || (this.expediente() !== null && (this.reception()?.state ?? 'received') === 'received'));
-  readonly status = computed(() => INSCRIPTION_STATUS[this.inscription()?.status ?? 'draft']);
+  readonly status = computed(() => inscriptionStatus(this.inscription()));
   readonly expedienteText = computed(() => {
     const saved = this.inscription()?.expediente ?? this.expediente();
 
@@ -198,6 +214,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
       ['la jefatura del estudiante', student !== null && this.headship() === null],
       ['el título profesional', this.professionalTitle().trim() === ''],
       ['el título del proyecto', this.projectTitle().trim() === ''],
+      ['las páginas del proyecto', !this.pages()],
       ['el docente del informe', this.reportTeacher() === null],
       ['el número del informe', this.reportNumber().trim() === ''],
       ['los dos asesores', this.adviser1() === null || this.adviser2() === null || this.sameAdviser()],
@@ -449,17 +466,40 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.submitted.set(true);
     this.savedNotice.set(false);
     if (this.missing().length > 0 || this.busy()) return;
+    this.reviewOpen.set(true);
+  }
 
-    const head = this.head()?.head;
-    this.confirmation.confirm({
-      header: 'Enviar a firma',
-      message: head
-        ? `La inscripción pasa a la bandeja de ${head.name}. Mientras esté en firma no podrás cambiarla.`
-        : 'La inscripción pasa a la bandeja de la jefatura. Mientras esté en firma no podrás cambiarla.',
-      acceptLabel: 'Enviar a firma',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => this.send(),
+  confirmSend(): void {
+    this.reviewOpen.set(false);
+    this.send();
+  }
+
+  askCorrect(): void {
+    this.correctReason.set('');
+    this.correctTried.set(false);
+    this.correctError.set('');
+    this.correctOpen.set(true);
+  }
+
+  /** The signed document leaves the expediente and the form opens again with the same data and numbers. */
+  correct(): void {
+    const id = this.id();
+    this.correctTried.set(true);
+    if (id === null || this.correcting() || this.reasonError()) return;
+    this.correcting.set(true);
+    this.correctError.set('');
+    this.service.correct(id, this.correctReason().trim()).subscribe({
+      next: response => {
+        this.correcting.set(false);
+        this.correctOpen.set(false);
+        this.submitted.set(false);
+        this.apply(response.payload.data);
+        this.lookUpSaved();
+      },
+      error: error => {
+        this.correcting.set(false);
+        this.correctError.set(apiMessage(error, 'No se pudo anular el documento. Inténtalo de nuevo.'));
+      },
     });
   }
 
