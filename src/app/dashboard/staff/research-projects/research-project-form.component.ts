@@ -28,7 +28,6 @@ import { LiveStatusComponent } from '../../../core/realtime/live-status.componen
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
-import { LoginService } from '../../../services/login.service';
 import {
   Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
 } from '../../../services/research-projects.service';
@@ -36,7 +35,6 @@ import { ResearchProjectDocumentsComponent } from './research-project-documents.
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { canSetNumbering } from './research-project-permissions';
 import { apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
@@ -66,8 +64,6 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly bookLink = ['/', PATHS.degreesTitles.path, PATHS.degreesTitles.researchProjects.path];
-  /** Only who sets the numbering takes back a signed document (the API checks it). */
-  readonly canCorrect = canSetNumbering(inject(LoginService).getUser());
   readonly statusOf = inscriptionStatus;
   readonly destinationLabel = destinationLabel;
 

@@ -88,7 +88,7 @@
               }
               <div class="rp__row">
                 <p-button [label]="inscription()?.status === 'in_signature' ? 'Ver documento' : 'Ver documento firmado'" [icon]="'file-text' | lucideClass" (onClick)="openPdf()" />
-                @if (canCorrect && inscription()?.status === 'signed') {
+                @if (inscription()?.status === 'signed') {
                   <p-button label="Anular y corregir" severity="secondary" [outlined]="true" (onClick)="askCorrect()" />
                 }
               </div>
