@@ -11,6 +11,11 @@ export const INSCRIPTION_STATUS: Record<InscriptionStatus, { label: string; seve
   signed: { label: 'Firmada', severity: 'success' },
 };
 
+/** The state as it is told: a draft whose signed document was withdrawn is one to correct, not a new one. */
+export function inscriptionStatus(inscription: Pick<ResearchInscription, 'status' | 'correction'> | null): { label: string; severity: Severity } {
+  return inscription?.status === 'draft' && inscription.correction ? { label: 'Por corregir', severity: 'warn' } : INSCRIPTION_STATUS[inscription?.status ?? 'draft'];
+}
+
 export const STATUS_OPTIONS = (Object.keys(INSCRIPTION_STATUS) as InscriptionStatus[]).map(value => ({ value, label: INSCRIPTION_STATUS[value].label }));
 
 /** «392-2026-UNADQTC/VPA-JFA». */

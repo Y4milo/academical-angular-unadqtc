@@ -401,6 +401,69 @@ describe('Research project inscriptions', () => {
       return fixture;
     }
 
+    const signed = inscription({ status: 'signed', document: { number: 396, year: 2026, code: 'UNADQTC/VPA-JFA' }, numeral: 396, folio: 404, project_pages: null });
+    const toCorrect = { ...signed, status: 'draft' as const, correction: { reason: 'Faltan palabras en el título.', by: 'oti', at: '2026-12-28T16:00:00Z', signed_at: null } };
+
+    it('does not send without the pages and shows the project once more before sending', async () => {
+      const sent = jasmine.createSpy().and.returnValue(answer(inscription()));
+      const draft = inscription({ status: 'draft', project_pages: null });
+      const fixture = create({ get: () => answer(draft), expediente: () => answer(lookup), update: () => answer(draft), send: sent }, '7');
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+
+      screen.askSend();
+      await fixture.whenStable();
+      expect(screen.missing()).toEqual(['las páginas del proyecto']);
+      expect(text(fixture)).toContain('Escribe cuántas páginas tiene el proyecto.');
+      expect(screen.reviewOpen()).toBeFalse();
+
+      screen.pages.set(48);
+      screen.askSend();
+      expect(screen.reviewOpen()).toBeTrue();
+      expect(sent).not.toHaveBeenCalled();
+      screen.confirmSend();
+      expect(sent).toHaveBeenCalledOnceWith(7);
+    });
+
+    it('takes a signed document back with a reason and opens the form with the same numbers', async () => {
+      sessionStorage.setItem('user', JSON.stringify({ role: { value: 'admin' } }));
+      const correct = jasmine.createSpy().and.returnValue(answer(toCorrect));
+      const fixture = create({ get: () => answer(signed), expediente: () => answer(lookup), correct }, '7');
+      sessionStorage.removeItem('user');
+      await fixture.whenStable();
+      const screen = fixture.componentInstance;
+      expect(text(fixture)).toContain('Anular y corregir');
+
+      screen.askCorrect();
+      screen.correct();
+      expect(screen.reasonError()).not.toBe('');
+      expect(correct).not.toHaveBeenCalled();
+      screen.correctReason.set('Faltan palabras en el título.');
+      screen.correct();
+      await fixture.whenStable();
+
+      expect(correct).toHaveBeenCalledOnceWith(7, 'Faltan palabras en el título.');
+      expect(screen.editable()).toBeTrue();
+      expect(screen.status().label).toBe('Por corregir');
+      expect(text(fixture)).toContain('Conserva el N.° 396-2026-UNADQTC/VPA-JFA, numeral 396 y folio 404');
+      expect(text(fixture)).not.toContain('Eliminar borrador');
+    });
+
+    it('offers it only to who sets the numbering and says why the SGD refuses', async () => {
+      const office = create({ get: () => answer(signed) }, '7');
+      await office.whenStable();
+      expect(text(office)).not.toContain('Anular y corregir');
+      TestBed.resetTestingModule();
+
+      const fixture = create({ get: () => answer(signed), correct: () => refusal('El documento firmado ya se envió.', 409) }, '7');
+      const screen = fixture.componentInstance;
+      await fixture.whenStable();
+      screen.correctReason.set('Faltan palabras');
+      screen.correct();
+      expect(screen.correctError()).toBe('El documento firmado ya se envió.');
+      expect(screen.editable()).toBeFalse();
+    });
+
     it('writes the acronym when the teacher is picked and leaves alone the one of a saved draft', async () => {
       let sent: { report?: unknown } = {};
       const saved = inscription({ status: 'draft', report: { ...teacher('23840001', 'Marco Luque'), number: '31', acronym: 'S/N' } });

@@ -37,6 +37,12 @@
         <div class="rp__notice-text"><strong>La jefatura devolvió la inscripción</strong><span>{{ inscription()?.return_reason }}</span><span>Corrige lo observado y vuelve a enviarla.</span></div>
       </p-message>
     }
+    @if (editable() && correction(); as last) {
+      <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+        <div class="rp__notice-text"><strong>El documento firmado se anuló para corregirlo</strong><span>{{ last.reason }}</span>
+          <span>Conserva el N.° {{ documentText() }}, numeral {{ inscription()?.numeral }} y folio {{ inscription()?.folio }}. Corrige los datos y vuelve a enviarla a firma.</span></div>
+      </p-message>
+    }
 
     <div class="rp__cols">
       <div class="rp__stack">
@@ -48,7 +54,7 @@
               @switch (inscription()?.status) {
                 @case ('in_signature') {
                   <p-message severity="info" [icon]="'clock' | lucideClass">
-                    En la bandeja de {{ head()?.head?.name ?? 'la jefatura' }}. El número del documento, el numeral y el folio se asignan cuando firme.
+                    En la bandeja de {{ head()?.head?.name ?? 'la jefatura' }}. {{ correction() ? 'Se firmará con el mismo número, numeral y folio.' : 'El número del documento, el numeral y el folio se asignan cuando firme.' }}
                   </p-message>
                 }
                 @case ('pending_attachment') {
@@ -73,12 +79,18 @@
                 @if (inscription()?.signed_by?.verification_code) {
                   <div><dt>Código de verificación</dt><dd>{{ inscription()?.signed_by?.verification_code }}</dd></div>
                 }
+                @if (correction(); as last) {
+                  <div class="rp__kv-wide"><dt>Corrección</dt><dd>Reemplaza al documento que se anuló: {{ last.reason }}</dd></div>
+                }
               </dl>
               @if (actionError()) {
                 <p-message severity="error">{{ actionError() }}</p-message>
               }
               <div class="rp__row">
                 <p-button [label]="inscription()?.status === 'in_signature' ? 'Ver documento' : 'Ver documento firmado'" [icon]="'file-text' | lucideClass" (onClick)="openPdf()" />
+                @if (canCorrect && inscription()?.status === 'signed') {
+                  <p-button label="Anular y corregir" severity="secondary" [outlined]="true" (onClick)="askCorrect()" />
+                }
               </div>
             </div>
           </p-card>
@@ -110,7 +122,7 @@
             @if (existing(); as other) {
               <p-message severity="warn" styleClass="rp__gap">
                 <div class="rp__notice">
-                  <span>Este expediente ya tiene una inscripción ({{ statuses[other.status].label.toLowerCase() }}).</span>
+                  <span>Este expediente ya tiene una inscripción ({{ statusOf(other).label.toLowerCase() }}).</span>
                   <a pButton [routerLink]="[...bookLink, other.id]" label="Abrirla" severity="secondary" [outlined]="true" size="small"></a>
                 </div>
               </p-message>
@@ -241,15 +253,18 @@
               <div class="rp__grid">
                 <div class="rp__grid-wide">
                   <app-form-field label="Título del proyecto" for="rp-project" [required]="true" [error]="required(projectTitle(), 'Escribe el título del proyecto.')"
-                                  hint="Se imprime en mayúsculas, tal como lo escribes.">
+                                  hint="Compáralo con el proyecto del expediente: se imprime en mayúsculas, tal como lo escribes.">
                     <textarea pTextarea id="rp-project" class="w-full" rows="3" [autoResize]="true" maxlength="1000" [ngModel]="projectTitle()" (ngModelChange)="projectTitle.set($event)"
                               placeholder="Escribe el título tal como figura en el proyecto"></textarea>
                   </app-form-field>
                 </div>
-                <app-form-field label="Páginas del proyecto" for="rp-pages"
+                <app-form-field label="Páginas del proyecto" for="rp-pages" [required]="true" [error]="submitted() && !pages() ? 'Escribe cuántas páginas tiene el proyecto.' : ''"
                                 [hint]="projectFile() ? 'Contadas en «' + projectFile() + '». Corrígelas si no coinciden.' : 'No se reconoció el archivo del proyecto: escribe cuántas páginas tiene.'">
                   <p-inputnumber inputId="rp-pages" [ngModel]="pages()" (ngModelChange)="pages.set($event)" [min]="1" [max]="5000" [useGrouping]="false" styleClass="w-full" inputStyleClass="w-full" />
                 </app-form-field>
+                @if (documents().length > 0) {
+                  <div class="rp__see"><p-button label="Ver los archivos del expediente" severity="secondary" [outlined]="true" (onClick)="documentsOpen.set(true)" /></div>
+                }
               </div>
             </p-card>
 
@@ -347,7 +362,7 @@
                 }
               </div>
               <div class="rp__row">
-                @if (inscription()?.status === 'draft') {
+                @if (inscription()?.status === 'draft' && !correction()) {
                   <p-button label="Eliminar borrador" severity="danger" [text]="true" [disabled]="busy()" (onClick)="askDelete()" />
                 }
                 @if (id() !== null) {
@@ -385,7 +400,7 @@
                 <p-skeleton height="60vh" />
               }
               @if (editable()) {
-                <p class="rp__hint">Es el mismo PDF que firmará la jefatura. Hasta la firma el número dice «S/N», y el numeral, el folio y la fecha llevan una raya; también lo que aún falte llenar.</p>
+                <p class="rp__hint">Es el mismo PDF que firmará la jefatura. {{ correction() ? 'Conserva su número, numeral y folio; la fecha lleva una raya hasta la firma, igual que lo que aún falte llenar.' : 'Hasta la firma el número dice «S/N», y el numeral, el folio y la fecha llevan una raya; también lo que aún falte llenar.' }}</p>
               }
               }
             </div>
@@ -401,6 +416,36 @@
 }
 
 <p-confirmdialog [style]="{ width: 'min(94vw, 32rem)' }" />
+
+<p-dialog header="Revisa antes de enviar a firma" [(visible)]="reviewOpen" [modal]="true" [draggable]="false" [style]="{ width: 'min(94vw, 38rem)' }">
+  <dl class="rp__kv">
+    <div class="rp__kv-wide"><dt>Título del proyecto</dt><dd class="rp__title-print">{{ projectTitle().trim() }}</dd></div>
+    <div><dt>Páginas</dt><dd>{{ pages() }}</dd></div>
+    <div><dt>Informe</dt><dd>N.° {{ reportText() }}</dd></div>
+  </dl>
+  <p class="rp__hint rp__gap">Pasa a la bandeja de {{ head()?.head?.name ?? 'la jefatura' }}. Mientras esté en firma no podrás cambiarla.</p>
+  <ng-template #footer>
+    <p-button label="Volver a corregir" severity="secondary" [outlined]="true" (onClick)="reviewOpen.set(false)" />
+    <p-button label="Enviar a firma" [icon]="'send' | lucideClass" (onClick)="confirmSend()" />
+  </ng-template>
+</p-dialog>
+
+<p-dialog [header]="'Anular y corregir la N.° ' + documentText()" [(visible)]="correctOpen" [modal]="true" [draggable]="false" [closable]="!correcting()" [style]="{ width: 'min(94vw, 38rem)' }">
+  <div class="rp__stack rp__stack--tight">
+    <p class="rp__plain">El documento firmado se retira del expediente {{ expedienteText() }} en el SGD y se abre el formulario con los mismos datos para corregirlos.</p>
+    <app-form-field label="Qué hay que corregir" for="rp-reason" [required]="true" [error]="reasonError()">
+      <textarea pTextarea id="rp-reason" class="w-full" rows="3" maxlength="500" [ngModel]="correctReason()" (ngModelChange)="correctReason.set($event)" placeholder="Ej. Faltan palabras en el título"></textarea>
+    </app-form-field>
+    <p-message severity="warn">Conserva el N.° {{ documentText() }}, numeral {{ inscription()?.numeral }} y folio {{ inscription()?.folio }}. La jefatura debe firmarla otra vez.</p-message>
+    @if (correctError()) {
+      <p-message severity="error">{{ correctError() }}</p-message>
+    }
+  </div>
+  <ng-template #footer>
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="correcting()" (onClick)="correctOpen.set(false)" />
+    <p-button label="Anular y corregir" [loading]="correcting()" (onClick)="correct()" />
+  </ng-template>
+</p-dialog>
 
 <p-dialog header="Documento de inscripción" [visible]="pdfOpen()" (visibleChange)="pdfOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: 'min(94vw, 64rem)' }">
   @if (pdfLoading()) {
