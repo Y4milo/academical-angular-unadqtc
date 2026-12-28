@@ -23,6 +23,7 @@ interface BookView extends BookNumbering {
   errors: Draft;
   /** The numbers the draft stands for, or null while one is not valid. */
   numbers: BookNumbers | null;
+  /** The number of the document is the numeral; empty while what was typed is not valid. */
   nextDocument: string;
   tag: { label: string; severity: 'success' | 'info' | 'warn' };
 }
@@ -169,12 +170,13 @@ export class ResearchProjectNumberingComponent {
     const draft = this.drafts()[book.headship] ?? saved;
     const errors: Draft = { numeral: this.problem(book, 'numeral', draft.numeral), folio: this.problem(book, 'folio', draft.folio) };
 
+    const numbers = errors.numeral || errors.folio ? null : { numeral: Number(draft.numeral), folio: Number(draft.folio) };
+
     return {
-      ...book, draft, errors,
+      ...book, draft, errors, numbers,
       // A book in signature cannot change: what was typed waits until the signature ends.
       changed: !book.signing && (draft.numeral !== saved.numeral || draft.folio !== saved.folio),
-      numbers: errors.numeral || errors.folio ? null : { numeral: Number(draft.numeral), folio: Number(draft.folio) },
-      nextDocument: `N.° ${documentNumber(book.last_document + 1)}-${this.numbering()?.year}-${book.code}`,
+      nextDocument: numbers === null ? '' : `N.° ${documentNumber(numbers.numeral + 1)}-${this.numbering()?.year}-${book.code}`,
       tag: book.signing ? { label: 'Firmándose', severity: 'info' } : book.last ? { label: 'Iniciado', severity: 'success' } : { label: 'Sin iniciar', severity: 'warn' },
     };
   }
