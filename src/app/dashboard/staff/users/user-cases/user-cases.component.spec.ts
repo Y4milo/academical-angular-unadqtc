@@ -12,7 +12,7 @@ const base: UserCase = {
 
 const cases: UserCase[] = [
   base,
-  { ...base, id: 2, user_id: 11, nick: 'adgaa', display_name: 'Asistente DGGA', code: 'functional_without_holder', suggested_action: 'assign_holder', detail: 'La cuenta funcional no tiene titular vigente.' },
+  { ...base, id: 2, user_id: 11, nick: 'adgaa', display_name: 'Asistente DGGA', code: 'functional_without_holder', suggested_action: 'review', detail: 'La cuenta funcional no tiene titular vigente.' },
 ];
 
 const page: UserCasesPage = { cases, total: 2, page: 1, per_page: 25, summary: { by_status: { open: 2 }, open_by_code: { not_linked: 1, functional_without_holder: 1 } } };

@@ -90,7 +90,7 @@ export const routes: Routes = [
           {path: PATHS.admin.users.accounts.path, pathMatch: 'full', redirectTo: '/' + PATHS.userAdmin.accounts.link},
           {path: PATHS.admin.users.cases.path, pathMatch: 'full', redirectTo: '/' + PATHS.userAdmin.cases.link},
           {path: PATHS.admin.users.validation.path, pathMatch: 'full', redirectTo: '/' + PATHS.userAdmin.validation.link},
-          {path: PATHS.admin.users.accounts.sheetPath, pathMatch: 'full', redirectTo: '/' + PATHS.userAdmin.path + '/accounts/:id'},
+          {path: PATHS.admin.users.accounts.sheetPath, pathMatch: 'full', redirectTo: '/' + PATHS.userAdmin.accounts.link},
           {
             path: PATHS.admin.accounting.bank.incidents.path,
             loadComponent: () => import('./dashboard/staff/accounting/bn-incidents/bn-incidents.component').then(m => m.BnIncidentsComponent)
@@ -163,7 +163,7 @@ export const routes: Routes = [
         ],
       },
       {
-        // Cuentas funcionales y depuración de usuarios: quien tiene el permiso entra aunque no sea administrador.
+        // Cuentas de servicio y depuración de usuarios: quien tiene el permiso entra aunque no sea administrador.
         path: PATHS.userAdmin.path,
         canActivate: [AuthRoleGuard],
         data: {roles: [ROLE.admin], permissions: ['users.manage']},
@@ -173,10 +173,8 @@ export const routes: Routes = [
             pathMatch: 'full',
             loadComponent: () => import('./dashboard/staff/users/user-accounts/user-accounts.component').then(m => m.UserAccountsComponent)
           },
-          {
-            path: PATHS.userAdmin.accounts.sheetPath,
-            loadComponent: () => import('./dashboard/staff/users/user-accounts/user-account-sheet.component').then(m => m.UserAccountSheetComponent)
-          },
+          // La ficha de una cuenta era la de su titular (cuentas funcionales, retiradas): su dirección lleva a la lista.
+          {path: PATHS.userAdmin.accounts.sheetPath, pathMatch: 'full', redirectTo: PATHS.userAdmin.accounts.path},
           {
             path: PATHS.userAdmin.profilesCore.path,
             loadComponent: () => import('./dashboard/staff/users/profiles/profiles-core.component').then(m => m.ProfilesCoreComponent)

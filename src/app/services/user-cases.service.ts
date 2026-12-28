@@ -7,7 +7,7 @@ import { ApiData } from '../models/api/api-data.model';
 export type CaseCode = 'not_linked' | 'separated_active' | 'duplicate_link' | 'profile_missing' | 'functional_without_holder' | 'holder_expired' | 'inactive';
 export type CaseStatus = 'open' | 'in_management' | 'postponed' | 'resolved';
 export type CaseAction = 'suspend' | 'keep' | 'postpone' | 'manage' | 'reopen';
-export type SuggestedAction = 'suspend' | 'review' | 'assign_holder';
+export type SuggestedAction = 'suspend' | 'review';
 
 export interface UserCase {
   id: number;
