@@ -239,7 +239,7 @@
                   </app-form-field>
                 }
                 <app-form-field label="Título profesional que obtendrá" for="rp-title" [required]="true" [error]="required(professionalTitle(), 'Escribe el título profesional.')"
-                                hint="Sale de la carrera y el sexo del estudiante, como en Grados y títulos. Corrígelo solo si no corresponde.">
+                                hint="Sale de la carrera, la especialidad y el sexo del estudiante, como en Grados y títulos. Corrígelo solo si no corresponde.">
                   <input pInputText id="rp-title" class="w-full" [ngModel]="professionalTitle()" (ngModelChange)="professionalTitle.set($event)" maxlength="200" />
                 </app-form-field>
               </div>
