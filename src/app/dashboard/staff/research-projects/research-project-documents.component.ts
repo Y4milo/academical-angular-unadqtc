@@ -2,7 +2,7 @@ import { Component, computed, input, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { ListboxModule } from 'primeng/listbox';
-import { ExpedienteDocument } from '../../../services/research-projects.service';
+import { ExpedienteDocument, SgdOrigin } from '../../../services/research-projects.service';
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { fileLine } from './research-project-status';
 
@@ -14,8 +14,9 @@ import { fileLine } from './research-project-status';
   styleUrl: './research-project-documents.component.css',
 })
 export class ResearchProjectDocumentsComponent {
-  readonly year = input.required<number>();
-  readonly number = input.required<number>();
+  readonly origin = input.required<SgdOrigin>();
+  /** «del expediente 6350-2026», «del documento INFORME N° 041-2026…». */
+  readonly of = input.required<string>();
   readonly documents = input.required<ExpedienteDocument[]>();
   readonly visible = model(false);
 

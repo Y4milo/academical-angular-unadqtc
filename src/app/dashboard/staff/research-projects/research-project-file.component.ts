@@ -5,13 +5,13 @@ import { Subscription } from 'rxjs';
 import { AppLucideIconComponent } from '../../../core/components/lucide-icon/lucide-icon.component';
 import { FileProblem } from '../../../core/components/pdf-viewer/file-problem';
 import { PdfViewerComponent } from '../../../core/components/pdf-viewer/pdf-viewer.component';
-import { ExpedienteDocument, ResearchProjectsService } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ResearchProjectsService, SgdOrigin } from '../../../services/research-projects.service';
 
 type Problem = FileProblem | 'unreachable';
 
 /** What is said when a file is not drawn. `download`: the file is fine, it just has no preview here. */
 const PROBLEMS: Record<Problem, { icon: string; title: string; text: string; tone: 'error' | 'warn' | 'plain'; download?: boolean }> = {
-  missing: { icon: 'file-x', title: 'El archivo no está en el SGD', text: 'Se registró con el expediente, pero ya no se encuentra. Pídelo a quien lo agregó.', tone: 'error' },
+  missing: { icon: 'file-x', title: 'El archivo no está en el SGD', text: 'Se registró en el SGD, pero ya no se encuentra. Pídelo a quien lo agregó.', tone: 'error' },
   empty: { icon: 'file-x', title: 'El archivo está vacío', text: 'No tiene contenido. Pídelo de nuevo a quien lo agregó.', tone: 'warn' },
   damaged: { icon: 'file-x', title: 'El archivo está dañado', text: 'No es un PDF válido o se guardó incompleto. Pídelo de nuevo a quien lo agregó.', tone: 'warn' },
   locked: { icon: 'lock', title: 'El archivo tiene contraseña', text: 'No se puede ver aquí. Descárgalo si conoces la contraseña.', tone: 'plain', download: true },
@@ -19,7 +19,7 @@ const PROBLEMS: Record<Problem, { icon: string; title: string; text: string; ton
   unreachable: { icon: 'wifi', title: 'No se pudo abrir el archivo', text: 'El SGD no respondió. Inténtalo de nuevo en unos minutos.', tone: 'warn' },
 };
 
-/** One file of the SGD expediente: the viewer when it is a PDF, otherwise why it is not shown and what can be done. */
+/** One file of the SGD expediente, or of the internal document: the viewer when it is a PDF, otherwise why it is not shown and what can be done. */
 @Component({
   selector: 'app-research-project-file',
   imports: [ButtonModule, SkeletonModule, AppLucideIconComponent, PdfViewerComponent],
@@ -27,8 +27,7 @@ const PROBLEMS: Record<Problem, { icon: string; title: string; text: string; ton
   styleUrl: './research-project-file.component.css',
 })
 export class ResearchProjectFileComponent {
-  readonly year = input.required<number>();
-  readonly number = input.required<number>();
+  readonly origin = input.required<SgdOrigin>();
   readonly file = input.required<ExpedienteDocument>();
 
   private readonly service = inject(ResearchProjectsService);
@@ -40,7 +39,7 @@ export class ResearchProjectFileComponent {
   readonly detail = computed(() => (this.problem() ? PROBLEMS[this.problem()!] : null));
 
   /** The screen asks the SGD again now and then; the same file is not downloaded twice. */
-  private readonly key = computed(() => `${this.year()}-${this.number()}-${this.file().id}`);
+  private readonly key = computed(() => `${JSON.stringify(this.origin())}-${this.file().id}`);
 
   constructor() {
     effect(() => {
@@ -70,7 +69,7 @@ export class ResearchProjectFileComponent {
   }
 
   private fetch(done: (blob: Blob) => void): Subscription {
-    return this.service.expedienteFile(this.year(), this.number(), this.file().id).subscribe({
+    return this.service.expedienteFile(this.origin(), this.file().id).subscribe({
       next: done,
       error: error => {
         this.downloading.set(false);
