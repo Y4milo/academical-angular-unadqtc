@@ -401,7 +401,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
 
   searchExpediente(fromSgd = false, document: SgdOrigin | null = null): void {
     this.fromSgd.set(fromSgd);
-    this.searched.set(true);
+    // A document the SGD sent is not something typed: the number and the year have nothing to complain about.
+    this.searched.set(document === null);
     const number = this.expNumber();
     const year = this.expYear();
     const origin = document ?? (number && year ? { year, number } : null);
