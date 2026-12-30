@@ -392,6 +392,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
       next: response => {
         const data = response.payload.data;
         if (data.status !== 'in_signature') {
+          // What an earlier check complained about no longer holds.
+          this.signError.set('');
           this.patch(row.id, data);
           this.finish(data);
         } else if (triesLeft > 1) {
