@@ -1,4 +1,4 @@
-import { ExpedienteDocument, ExpedienteHolder, InscriptionStatus, ResearchInscription, ResearchStudent } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ExpedienteHolder, InscriptionStatus, InternalDocument, ResearchInscription, ResearchStudent, SgdOrigin } from '../../../services/research-projects.service';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -36,9 +36,29 @@ export function studentLine(student: ResearchStudent): string {
   return [student.code, student.career, student.campus].filter(Boolean).join(' · ');
 }
 
-/** «6350-2026». */
-export function expedienteLabel(expediente: { year: number; number: number }): string {
-  return `${expediente.number}-${expediente.year}`;
+/** What an inscription starts from, as the screens receive it: an expediente or an internal document of the SGD. */
+type Origin = { year: number | null; number: number | null; internal?: InternalDocument | null };
+
+/** «6350-2026»; for an internal document, its title: «INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA». */
+export function expedienteLabel(expediente: Origin): string {
+  return expediente.internal ? expediente.internal.title || expediente.internal.registry : `${expediente.number}-${expediente.year}`;
+}
+
+/** «Expediente 6350-2026», «INFORME N° 041-2026…»: the origin on its own. */
+export function originName(expediente: Origin): string {
+  return expediente.internal ? expedienteLabel(expediente) : `Expediente ${expedienteLabel(expediente)}`;
+}
+
+/** «el expediente 6350-2026», «al documento INFORME N° 041-2026…»: the origin inside a sentence. */
+export function originPhrase(expediente: Origin, article: 'el' | 'al' | 'del' = 'el'): string {
+  return `${article} ${expediente.internal ? 'documento' : 'expediente'} ${expedienteLabel(expediente)}`;
+}
+
+/** How the server is asked for it. Null while there is neither an expediente nor a document. */
+export function sgdOrigin(expediente: Origin): SgdOrigin | null {
+  if (expediente.internal) return { document: expediente.internal.id };
+
+  return expediente.year && expediente.number ? { year: expediente.year, number: expediente.number } : null;
 }
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];

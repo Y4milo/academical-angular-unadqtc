@@ -18,7 +18,7 @@ import { LiveStatusComponent } from '../../../core/realtime/live-status.componen
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { FirmaPeruSignerService } from '../../../services/firma-peru-signer.service';
 import { ExpedienteHolder, NextNumbers, ResearchInscription, ResearchProjectsService, ResearchSigningSession, SigningDestination } from '../../../services/research-projects.service';
-import { apiMessage, apiReason, destinationLabel, documentLabel, expedienteLabel, studentNames } from './research-project-status';
+import { apiMessage, apiReason, destinationLabel, documentLabel, expedienteLabel, originName, originPhrase, studentNames } from './research-project-status';
 
 type Phase = 'idle' | 'opening' | 'waiting' | 'confirming' | 'done';
 
@@ -208,6 +208,20 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
     return expedienteLabel(row.expediente);
   }
 
+  /** «Expediente 6350-2026», or the title of the internal document. */
+  originName(row: ResearchInscription): string {
+    return originName(row.expediente);
+  }
+
+  /** «el expediente 6350-2026», «al documento INFORME N° 041-2026…». */
+  origin(row: ResearchInscription, article: 'el' | 'al' | 'del'): string {
+    return originPhrase(row.expediente, article);
+  }
+
+  originWord(row: ResearchInscription): string {
+    return row.expediente.internal ? 'documento' : 'expediente';
+  }
+
   documentOf(row: ResearchInscription): string {
     return documentLabel(row);
   }
@@ -378,6 +392,8 @@ export class ResearchProjectSigningComponent implements OnInit, OnDestroy {
       next: response => {
         const data = response.payload.data;
         if (data.status !== 'in_signature') {
+          // What an earlier check complained about no longer holds.
+          this.signError.set('');
           this.patch(row.id, data);
           this.finish(data);
         } else if (triesLeft > 1) {

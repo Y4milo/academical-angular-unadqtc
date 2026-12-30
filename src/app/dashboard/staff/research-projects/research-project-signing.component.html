@@ -26,7 +26,7 @@
   } @else {
     @if (returned(); as back) {
       <p-message severity="info" [icon]="'undo-2' | lucideClass" [closable]="true" (onClose)="returned.set(null)">
-        Devolviste a la oficina la inscripción del expediente {{ expediente(back) }}. No se gastó ningún número.
+        Devolviste a la oficina la inscripción {{ origin(back, 'del') }}. No se gastó ningún número.
       </p-message>
     }
 
@@ -45,7 +45,7 @@
       <ul class="sg__rows" aria-label="Inscripciones por firmar">
         @for (row of pending(); track row.id) {
           <li class="sg__row">
-            <div class="sg__item-main"><strong>{{ studentNames(row) }}</strong><span class="sg__muted">Expediente {{ expediente(row) }} · {{ row.headship_label }}</span></div>
+            <div class="sg__item-main"><strong>{{ studentNames(row) }}</strong><span class="sg__muted">{{ originName(row) }} · {{ row.headship_label }}</span></div>
             <app-status-tag [value]="row.status === 'pending_attachment' ? 'Por adjuntar' : 'En firma'" [severity]="row.status === 'pending_attachment' ? 'warn' : 'info'" />
             <p-button [label]="row.status === 'pending_attachment' ? 'Ver y enviar' : 'Revisar y firmar'" [icon]="'signature' | lucideClass" size="small"
                       [ariaLabel]="(row.status === 'pending_attachment' ? 'Ver y enviar' : 'Revisar y firmar') + ' la inscripción de ' + studentNames(row)" (onClick)="select(row)" />
@@ -80,7 +80,7 @@
       <div class="sg__stack">
         @if (done.status === 'signed') {
           <p-message severity="success" [icon]="'circle-check' | lucideClass">
-            Firmaste la inscripción N.° {{ documentOf(done) }}. El PDF firmado ya está en el expediente {{ expediente(done) }} del SGD, que sigue donde estaba.
+            Firmaste la inscripción N.° {{ documentOf(done) }}. El PDF firmado ya está en {{ origin(done, 'el') }} del SGD, que sigue donde estaba.
           </p-message>
         } @else {
           <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
@@ -125,7 +125,7 @@
           <section class="sg__panel" aria-label="Tu firma">
             <div class="sg__stack">
               <dl class="sg__kv">
-                <div><dt>Expediente</dt><dd>{{ expediente(row) }}</dd></div>
+                <div><dt>{{ row.expediente.internal ? 'Documento del SGD' : 'Expediente' }}</dt><dd>{{ expediente(row) }}</dd></div>
                 <div><dt>Jefatura</dt><dd>{{ row.headship_label }}</dd></div>
                 <div class="sg__kv-wide"><dt>{{ row.co_students?.length ? 'Estudiantes' : 'Estudiante' }}</dt><dd>{{ studentNames(row) }}</dd></div>
                 <div class="sg__kv-wide"><dt>Proyecto</dt><dd>{{ row.project_title }}</dd></div>
@@ -189,10 +189,10 @@
             <div class="sg__steps">
               @if (makesReport()) {
                 <div class="sg__step"><span class="sg__num">1</span><span>El SGD genera el informe para la Vicepresidencia Académica, con esta inscripción adjunta.</span></div>
-                <div class="sg__step"><span class="sg__num">2</span><span>Firmas ese informe en el SGD. Si el expediente está asignado a una persona, sale proyectado por ella y primero lo apruebas.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>Firmas ese informe en el SGD. Si el {{ originWord(row) }} está asignado a una persona, sale proyectado por ella y primero lo apruebas.</span></div>
               } @else {
-                <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta al expediente {{ expediente(row) }} en el SGD.</span></div>
-                <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el expediente sigue donde está.</span></div>
+                <div class="sg__step"><span class="sg__num">1</span><span>El PDF firmado se adjunta {{ origin(row, 'al') }} en el SGD.</span></div>
+                <div class="sg__step"><span class="sg__num">2</span><span>No se deriva a ninguna oficina: el {{ originWord(row) }} sigue donde está.</span></div>
               }
               <div class="sg__step"><span class="sg__num">3</span><span>La inscripción queda en el libro con su numeral y folio.</span></div>
             </div>

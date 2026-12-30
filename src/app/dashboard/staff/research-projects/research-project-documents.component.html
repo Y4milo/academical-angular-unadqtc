@@ -1,4 +1,4 @@
-<p-dialog [header]="'Documentos del expediente ' + number() + '-' + year()" [(visible)]="visible" [modal]="true" [dismissableMask]="true" [draggable]="false"
+<p-dialog [header]="'Documentos ' + of()" [(visible)]="visible" [modal]="true" [dismissableMask]="true" [draggable]="false"
           [style]="{ width: 'min(96vw, 76rem)' }" [breakpoints]="{ '640px': '100vw' }" (onHide)="chosenId.set(null)">
   <!-- In a template: nothing is built, nor any file brought, until the window opens. -->
   <ng-template #content>
@@ -14,7 +14,7 @@
           </div>
         </ng-template>
       </p-listbox>
-      <app-research-project-file class="dc__file" [year]="year()" [number]="number()" [file]="file" />
+      <app-research-project-file class="dc__file" [origin]="origin()" [file]="file" />
     </div>
   }
   </ng-template>

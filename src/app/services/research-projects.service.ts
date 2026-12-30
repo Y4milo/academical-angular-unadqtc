@@ -21,7 +21,37 @@ export interface ResearchStudent {
   active: boolean;
   headship: HeadshipKey | null;
   professional_title: string | null;
+  /** The inscriptions this student already has, when the server looked for them: a warning, never a refusal. */
+  inscriptions?: StudentInscription[];
 }
+
+/** Another inscription of a student: where it started and how far it got. */
+export interface StudentInscription {
+  id: number;
+  status: InscriptionStatus;
+  /** «expediente 6350-2026», or the title of the internal document. */
+  origin: string;
+  /** «062-2026» once it has a number. */
+  document: string | null;
+  headship_label: string | null;
+}
+
+/** An internal document of the SGD (one without an expediente number) that a headship received. */
+export interface InternalDocument {
+  /** The row of the document the headship received: how the SGD knows it. */
+  id: number;
+  /** «I-265973», as the SGD lists it. */
+  registry: string;
+  /** «INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA». */
+  title: string;
+  type: string | null;
+  number: number | null;
+  year: number | null;
+  sender: { name: string; kind: 'office' | 'person' | null };
+}
+
+/** What an inscription starts from in the SGD: an expediente, or an internal document by one of its rows. */
+export type SgdOrigin = { year: number; number: number } | { document: number };
 
 /** A member of staff found by names, last names or document number. */
 export interface ResearchStaffOption {
@@ -72,8 +102,10 @@ export interface ExpedienteDocument {
 }
 
 export interface Expediente {
-  year: number;
-  number: number;
+  /** Null, like the number, when it is an internal document. */
+  year: number | null;
+  number: number | null;
+  internal?: InternalDocument | null;
   date: string | null;
   subject: string | null;
   document_type: string | null;
@@ -109,7 +141,9 @@ export interface ExpedienteReception {
 export interface ResearchInscription {
   id: number;
   status: InscriptionStatus;
-  expediente: { year: number; number: number; date: string | null };
+  expediente: { year: number | null; number: number | null; date: string | null; internal?: InternalDocument | null };
+  /** What its students already have besides this one. Only where one inscription is read. */
+  other_inscriptions?: (StudentInscription & { student: string })[];
   headship: HeadshipKey | null;
   headship_label: string | null;
   student: ResearchStudent | null;
@@ -168,6 +202,8 @@ export interface HeadshipHead {
 export interface InscriptionInput {
   expediente_year?: number;
   expediente_number?: number;
+  /** In place of the expediente: a row of the internal document, as the SGD sent it. */
+  sgd_document?: number;
   student_code?: string | null;
   /** Only the administrator, and only when the student's career gives no headship. */
   headship?: HeadshipKey | null;
@@ -262,12 +298,12 @@ export class ResearchProjectsService {
     return this.http.get<ApiData<ResearchInscription>>(`${this.office}/${id}`);
   }
 
-  expediente(year: number, number: number): Observable<ApiData<ExpedienteLookup>> {
-    return this.http.get<ApiData<ExpedienteLookup>>(`${this.office}/expediente`, { params: new HttpParams().set('year', year).set('number', number) });
+  expediente(origin: SgdOrigin): Observable<ApiData<ExpedienteLookup>> {
+    return this.http.get<ApiData<ExpedienteLookup>>(`${this.office}/expediente`, { params: new HttpParams({ fromObject: origin }) });
   }
 
-  expedienteFile(year: number, number: number, id: number): Observable<Blob> {
-    return this.http.get(`${this.office}/expediente/file`, { params: new HttpParams().set('year', year).set('number', number).set('id', id), responseType: 'blob' });
+  expedienteFile(origin: SgdOrigin, id: number): Observable<Blob> {
+    return this.http.get(`${this.office}/expediente/file`, { params: new HttpParams({ fromObject: { ...origin, id } }), responseType: 'blob' });
   }
 
   students(term: string): Observable<ApiData<ResearchStudent[]>> {

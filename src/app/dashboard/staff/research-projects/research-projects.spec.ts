@@ -6,7 +6,7 @@ import { PdfLoaderService } from '../../../core/components/pdf-viewer/pdf-loader
 import { realtimeOff } from '../../../core/realtime/realtime-off';
 import { FirmaPeruSignerService, SignerHandlers } from '../../../services/firma-peru-signer.service';
 import { LoginService } from '../../../services/login.service';
-import { ExpedienteDocument, ExpedienteReception, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
+import { ExpedienteDocument, ExpedienteReception, InternalDocument, ReportAcronym, ResearchInscription, ResearchNumbering, ResearchProjectsService, ResearchStudent } from '../../../services/research-projects.service';
 import { ResearchProjectCoStudentsComponent } from './research-project-co-students.component';
 import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
 import { ResearchProjectFileComponent } from './research-project-file.component';
@@ -16,7 +16,7 @@ import { ResearchProjectNumberingComponent } from './research-project-numbering.
 import { ResearchProjectReportComponent } from './research-project-report.component';
 import { ResearchProjectSigningComponent } from './research-project-signing.component';
 import { ResearchProjectsBookComponent } from './research-projects-book.component';
-import { studentNames } from './research-project-status';
+import { expedienteLabel, originName, originPhrase, sgdOrigin, studentNames } from './research-project-status';
 
 const answer = <T>(data: T) => of({ status: 'success', payload: { data } } as never);
 const refusal = (message: string, status: number) => throwError(() => ({ status, error: { status: 'warning', payload: { message } } }));
@@ -39,6 +39,8 @@ function inscription(more: Partial<ResearchInscription> = {}): ResearchInscripti
 const heads = [{ headship: 'arte', label: 'Jefatura de Arte', head: { person_id: 77, name: 'Maria Bravo', title: 'Jefa de la Facultad de Arte', condition: 'titular' }, core_unavailable: false }];
 const lookup = { expediente: { year: 2026, number: 6350, date: '2026-11-04', subject: 'Solicita inscripción', document_type: 'Solicitud', applicant: { name: 'HUAMAN', document_number: '70000001' }, files: [], project_file: { name: 'PROYECTO.pdf', pages: 60 }, documents: [] as ExpedienteDocument[] }, students: [student], students_searched_by: 'document', core_unavailable: false, inscription: null, reception: null };
 
+const internal: InternalDocument = { id: 538292, registry: 'I-265973', title: 'INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA', type: 'INFORME', number: 41, year: 2026, sender: { name: 'Departamento Académico de Arte', kind: 'office' } };
+
 const file = (id: number, name: string, by: string, more: Partial<ExpedienteDocument> = {}): ExpedienteDocument => ({ id, name, pages: 3, extension: 'pdf', date: '2026-12-16 09:10:00', added_by: { name: by, kind: 'office' }, ...more });
 const documents = [file(4, 'INFORME 78.pdf', 'Jefatura de Arte'), file(3, 'Informe.docx', 'Jefatura de Arte', { extension: 'docx', pages: null }), file(1, 'PROYECTO.pdf', 'Mesa de Partes')];
 /** PDF.js stays out of these specs: the file never finishes opening. */
@@ -54,6 +56,9 @@ const pending: ExpedienteReception = {
   state: 'pending', route: [step('Mesa de Partes'), step('Jefatura de Arte'), step('Ana Rojas', 'person', false)], destination: office,
   message: 'No se puede registrar todavía: falta que la persona asignada, Ana Rojas, lo reciba en «Mis asignaciones» del SGD.',
 };
+
+/** What the SGD answers for an internal document Arte received: nobody presented it, so no student comes with it. */
+const internalLookup = { ...lookup, expediente: { ...lookup.expediente, year: null, number: null, date: '2026-12-28', internal, applicant: { name: null, document_number: null }, documents: [file(4, 'INFORME 41.pdf', 'Departamento Académico de Arte')] }, students: [], students_searched_by: null, reception: received };
 
 const numbering = (more: Partial<ResearchNumbering['books'][0]> = {}): ResearchNumbering => ({
   year: 2026,
@@ -115,11 +120,26 @@ describe('Research project inscriptions', () => {
     });
   });
 
+  describe('what an inscription starts from', () => {
+    it('is named as an expediente or by the title of the internal document, and asked of the server accordingly', () => {
+      const expediente = { year: 2026, number: 6350 };
+      const document = { year: null, number: null, internal };
+
+      expect([expedienteLabel(expediente), originName(expediente), originPhrase(expediente, 'al'), sgdOrigin(expediente)])
+        .toEqual(['6350-2026', 'Expediente 6350-2026', 'al expediente 6350-2026', { year: 2026, number: 6350 }]);
+      expect([expedienteLabel(document), originName(document), originPhrase(document, 'del'), sgdOrigin(document)])
+        .toEqual(['INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA', 'INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA', 'del documento INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA', { document: 538292 }]);
+      // Without a title the registry of the SGD names it; without anything there is nothing to ask.
+      expect(expedienteLabel({ ...document, internal: { ...internal, title: '' } })).toBe('I-265973');
+      expect(sgdOrigin({ year: null, number: null })).toBeNull();
+    });
+  });
+
   describe('files of the expediente', () => {
     async function show(shown: ExpedienteDocument, expedienteFile: jasmine.Spy) {
       TestBed.configureTestingModule({ imports: [ResearchProjectFileComponent], providers: [noPdf, { provide: ResearchProjectsService, useValue: { expedienteFile } }] });
       const fixture = TestBed.createComponent(ResearchProjectFileComponent);
-      for (const [name, value] of Object.entries({ year: 2026, number: 6350, file: shown })) fixture.componentRef.setInput(name, value);
+      for (const [name, value] of Object.entries({ origin: { year: 2026, number: 6350 }, file: shown })) fixture.componentRef.setInput(name, value);
       fixture.autoDetectChanges();
       await fixture.whenStable();
 
@@ -155,7 +175,7 @@ describe('Research project inscriptions', () => {
     it('lists them by who added them and starts with the last one', () => {
       TestBed.configureTestingModule({ imports: [ResearchProjectDocumentsComponent], providers: [noPdf, { provide: ResearchProjectsService, useValue: {} }] });
       const fixture = TestBed.createComponent(ResearchProjectDocumentsComponent);
-      for (const [name, value] of Object.entries({ year: 2026, number: 6350, documents })) fixture.componentRef.setInput(name, value);
+      for (const [name, value] of Object.entries({ origin: { year: 2026, number: 6350 }, of: 'del expediente 6350-2026', documents })) fixture.componentRef.setInput(name, value);
       const screen = fixture.componentInstance;
 
       expect(screen.groups().map(group => [group.label, group.items.length])).toEqual([['Jefatura de Arte', 2], ['Mesa de Partes', 1]]);
@@ -409,11 +429,11 @@ describe('Research project inscriptions', () => {
   });
 
   describe('arriving from the SGD', () => {
-    function arrive(user: unknown) {
+    function arrive(user: unknown, query: Record<string, string> = { expediente: '6350', anio: '2026' }) {
       const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
       TestBed.configureTestingModule({
         imports: [ResearchProjectFromSgdComponent],
-        providers: [provideRouter([]), { provide: LoginService, useValue: { getUser: () => user } }, { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ expediente: '6350', anio: '2026' }) } } }],
+        providers: [provideRouter([]), { provide: LoginService, useValue: { getUser: () => user } }, { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } }],
       });
       const fixture = TestBed.createComponent(ResearchProjectFromSgdComponent);
       fixture.autoDetectChanges();
@@ -424,6 +444,11 @@ describe('Research project inscriptions', () => {
     it('takes who may register to the new inscription with the expediente', () => {
       const { go } = arrive({ role: { value: 'administrative' }, permissions: ['research_projects.manage'] });
       expect(go).toHaveBeenCalledOnceWith(['/', 'degrees-titles', 'research-projects', 'nueva'], { queryParams: { expediente: '6350', anio: '2026' }, replaceUrl: true });
+    });
+
+    it('takes an internal document of the SGD on by its row', () => {
+      const { go } = arrive({ role: { value: 'administrative' }, permissions: ['research_projects.manage'] }, { documento: '538297' });
+      expect(go).toHaveBeenCalledOnceWith(['/', 'degrees-titles', 'research-projects', 'nueva'], { queryParams: { documento: '538297' }, replaceUrl: true });
     });
 
     it('tells anyone else to ask for the permission', () => {
@@ -695,7 +720,7 @@ describe('Research project inscriptions', () => {
       await fixture.whenStable();
 
       expect(screen.side()).toBe('document');
-      expect(expedienteFile.calls.allArgs()).toEqual([[2026, 6350, 4]]);
+      expect(expedienteFile.calls.allArgs()).toEqual([[{ year: 2026, number: 6350 }, 4]]);
       expect(text(fixture)).toContain('INFORME 78.pdf');
       expect(text(fixture)).toContain('Último, agregado por Jefatura de Arte · 16/12/2026, 09:10 · 3 pág.');
       expect(text(fixture)).toContain('Ver todos (3)');
@@ -721,7 +746,7 @@ describe('Research project inscriptions', () => {
       const fixture = create({ expediente }, null, { expediente: '6350', anio: '2026' });
       await fixture.whenStable();
 
-      expect(expediente).toHaveBeenCalledOnceWith(2026, 6350);
+      expect(expediente).toHaveBeenCalledOnceWith({ year: 2026, number: 6350 });
       expect(fixture.componentInstance.student()?.code).toBe('2019001');
       expect(text(fixture)).toContain('Viene del SGD: ya se buscó el expediente 6350-2026');
 
@@ -736,6 +761,53 @@ describe('Research project inscriptions', () => {
       await other.whenStable();
       expect(expediente).not.toHaveBeenCalled();
       expect(text(other)).not.toContain('Viene del SGD');
+    });
+
+    it('starts from the internal document the SGD sent: no number to type, the sender shown and the student searched by hand', async () => {
+      const expediente = jasmine.createSpy('expediente').and.returnValue(answer(internalLookup));
+      const expedienteFile = jasmine.createSpy('expedienteFile').and.returnValue(of(new Blob(['%PDF-1.4'])));
+      const create$ = jasmine.createSpy('create').and.returnValue(answer(inscription({ status: 'draft', expediente: { year: null, number: null, date: '2026-12-28', internal } })));
+      const preview = jasmine.createSpy('preview').and.returnValue(of(new Blob()));
+      const fixture = create({ expediente, expedienteFile, create: create$, preview }, null, { documento: '538297' });
+      await fixture.whenStable();
+
+      expect(expediente).toHaveBeenCalledOnceWith({ document: 538297 });
+      const shown = text(fixture);
+      expect(shown).toContain('Viene del SGD: ya se buscó el documento INFORME N° 041-2026-UNADQTC/VPA-DFA-DAA');
+      expect(shown).toContain('I-265973');
+      expect(shown).toContain('Remitido por');
+      expect(shown).toContain('Departamento Académico de Arte');
+      expect(shown).not.toContain('Presentado por');
+      expect(shown).toContain('el estudiante no se busca solo');
+      expect(fixture.nativeElement.querySelector('#rp-exp-number')).toBeNull();
+      expect(fixture.componentInstance.student()).toBeNull();
+      // Its files are asked for by the row the headship received.
+      expect(expedienteFile.calls.allArgs()).toEqual([[{ document: 538292 }, 4]]);
+
+      fixture.componentInstance.chooseStudent(student);
+      fixture.componentInstance.save();
+      await fixture.whenStable();
+      expect(create$.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ sgd_document: 538292, student_code: '2019001' }));
+      expect(create$.calls.mostRecent().args[0].expediente_year).toBeUndefined();
+    });
+
+    it('warns, without stopping, when the chosen student already has an inscription', async () => {
+      const other = { id: 3, status: 'signed' as const, origin: 'expediente 6350-2026', document: '062-2026', headship_label: 'Jefatura de Arte' };
+      const fixture = create({ expediente: () => answer(internalLookup), expedienteFile: () => of(new Blob(['%PDF-1.4'])) }, null, { documento: '538297' });
+      await fixture.whenStable();
+      expect(text(fixture)).not.toContain('ya tiene otra inscripción');
+
+      fixture.componentInstance.chooseStudent({ ...student, inscriptions: [other] });
+      await fixture.whenStable();
+      expect(text(fixture)).toContain('Brizayda Huaman Rodriguez ya tiene otra inscripción: expediente 6350-2026 · Firmada · N.° 062-2026 · Jefatura de Arte');
+      expect(fixture.componentInstance.missing()).not.toContain('el estudiante');
+
+      // A saved one says it by itself, and never counts itself.
+      TestBed.resetTestingModule();
+      const saved = inscription({ status: 'draft', other_inscriptions: [{ ...other, student: student.name }, { ...other, id: 7, student: student.name }] });
+      const opened = create({ get: () => answer(saved), expediente: () => answer(lookup) }, '7');
+      await opened.whenStable();
+      expect(opened.componentInstance.otherInscriptions().map(item => item.id)).toEqual([3]);
     });
 
     it('opens the inscription the expediente of the SGD already has', async () => {

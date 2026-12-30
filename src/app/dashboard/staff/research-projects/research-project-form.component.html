@@ -2,7 +2,7 @@
   <div class="rp__top">
     <app-page-header
       [title]="id() === null ? 'Nueva inscripción de proyecto' : 'Inscripción de proyecto'"
-      [subtitle]="editable() ? 'Empieza por el expediente: el resto se completa solo donde es posible.' : 'La inscripción ya salió de la oficina; aquí ves cómo va.'"
+      [subtitle]="editable() ? (internal() ? 'Empieza por el documento del SGD: elige al estudiante y completa el resto.' : 'Empieza por el expediente: el resto se completa solo donde es posible.') : 'La inscripción ya salió de la oficina; aquí ves cómo va.'"
       backLabel="Libro de inscripciones" (back)="toBook()" />
     @if (inscription()) {
       <div class="rp__state"><app-live-status /><app-status-tag [value]="status().label" [severity]="status().severity" /></div>
@@ -70,13 +70,13 @@
                     @if (inscription()?.sgd_report; as report) {
                       Firmada. El SGD generó el informe de la {{ report.office }} para la Vicepresidencia Académica, con esta inscripción adjunta. @if (report.drafted_by) { Está proyectado por {{ report.drafted_by }}: la jefatura lo aprueba y lo firma en el SGD. } @else { La jefatura lo firma en el SGD, en «Documentos Emitidos». }
                     } @else {
-                      Firmada y adjunta al expediente {{ expedienteText() }} en el SGD.@if (inscription()?.destination; as holder) { Se anexó a {{ destinationLabel(holder) }}: {{ holder.name }}. }
+                      Firmada y adjunta {{ toOriginText() }} en el SGD.@if (inscription()?.destination; as holder) { Se anexó a {{ destinationLabel(holder) }}: {{ holder.name }}. }
                     }
                   </p-message>
                 }
               }
               <dl class="rp__kv">
-                <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
+                <div [class.rp__kv-wide]="internal()"><dt>{{ internal() ? 'Documento del SGD' : 'Expediente' }}</dt><dd>{{ expedienteText() }}</dd></div>
                 <div><dt>Jefatura</dt><dd>{{ inscription()?.headship_label }}</dd></div>
                 <div class="rp__kv-wide"><dt>{{ inscription()?.co_students?.length ? 'Estudiantes' : 'Estudiante' }}</dt><dd>{{ names() }}</dd></div>
                 <div><dt>Documento</dt><dd>{{ documentText() || 'Se asigna al firmar' }}</dd></div>
@@ -105,9 +105,9 @@
           <!-- 1. Expediente -->
           <p-card>
             <ng-template #title>
-              <div class="rp__card-head"><h2><span class="rp__num">1</span>Expediente</h2><app-status-tag value="Consulta al SGD" severity="info" /></div>
+              <div class="rp__card-head"><h2><span class="rp__num">1</span>{{ internal() ? 'Documento del SGD' : 'Expediente' }}</h2><app-status-tag value="Consulta al SGD" severity="info" /></div>
             </ng-template>
-            @if (id() === null) {
+            @if (id() === null && !internal()) {
               <div class="rp__search">
                 <app-form-field label="N.° de expediente" for="rp-exp-number" [required]="true" [error]="searched() && !expNumber() ? 'Escribe el número del expediente.' : ''">
                   <p-inputnumber inputId="rp-exp-number" [ngModel]="expNumber()" (ngModelChange)="expNumber.set($event)" [useGrouping]="false" [min]="1" [max]="9999999"
@@ -121,7 +121,7 @@
               </div>
             }
             @if (fromSgd() && expediente()) {
-              <p-message severity="success" [icon]="'circle-check' | lucideClass" styleClass="rp__gap">Viene del SGD: ya se buscó el expediente {{ expedienteText() }}.</p-message>
+              <p-message severity="success" [icon]="'circle-check' | lucideClass" styleClass="rp__gap">Viene del SGD: ya se buscó {{ originText() }}.</p-message>
             }
             @if (expError()) {
               <p-message severity="error" styleClass="rp__gap">{{ expError() }}</p-message>
@@ -129,17 +129,27 @@
             @if (existing(); as other) {
               <p-message severity="warn" styleClass="rp__gap">
                 <div class="rp__notice">
-                  <span>Este expediente ya tiene una inscripción ({{ statusOf(other).label.toLowerCase() }}).</span>
+                  <span>Este {{ originWord() }} ya tiene una inscripción ({{ statusOf(other).label.toLowerCase() }}).</span>
                   <a pButton [routerLink]="[...bookLink, other.id]" label="Abrirla" severity="secondary" [outlined]="true" size="small"></a>
                 </div>
               </p-message>
             }
             @if (found()) {
               <dl class="rp__kv" [class.rp__gap]="id() === null">
-                <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
+                @if (internal(); as doc) {
+                  <div class="rp__kv-wide"><dt>Documento</dt><dd>{{ expedienteText() }}</dd></div>
+                  <div><dt>Registro en el SGD</dt><dd>{{ doc.registry }}</dd></div>
+                } @else {
+                  <div><dt>Expediente</dt><dd>{{ expedienteText() }}</dd></div>
+                }
                 <div><dt>Fecha</dt><dd>{{ expedienteDateText() || 'Sin fecha en el SGD' }}</dd></div>
+                @if (internal(); as doc) {
+                  <div class="rp__kv-wide"><dt>Remitido por</dt><dd>{{ doc.sender.name || 'Sin remitente en el SGD' }}</dd></div>
+                }
                 @if (expediente(); as exp) {
-                  <div><dt>Presentado por</dt><dd>{{ exp.applicant.name || 'Sin nombre' }}@if (exp.applicant.document_number) { · DNI {{ exp.applicant.document_number }} }</dd></div>
+                  @if (!exp.internal) {
+                    <div><dt>Presentado por</dt><dd>{{ exp.applicant.name || 'Sin nombre' }}@if (exp.applicant.document_number) { · DNI {{ exp.applicant.document_number }} }</dd></div>
+                  }
                   <div class="rp__kv-wide"><dt>Asunto</dt><dd>{{ exp.subject || 'Sin asunto' }}</dd></div>
                   <div class="rp__kv-wide"><dt>Archivos</dt>
                     <dd>
@@ -154,7 +164,7 @@
                       } @else {
                         @for (file of exp.files; track $index) {
                           <span class="rp__file">{{ file.name }}@if (file.pages) { <span class="rp__muted"> · {{ file.pages }} pág.</span> }</span>
-                        } @empty { El expediente no tiene archivos }
+                        } @empty { El {{ originWord() }} no tiene archivos }
                       }
                     </dd>
                   </div>
@@ -173,7 +183,7 @@
               <ng-template #title>
                 <div class="rp__card-head"><h2><span class="rp__num">2</span>Estudiante</h2><app-status-tag value="Pendiente" severity="secondary" /></div>
               </ng-template>
-              <p class="rp__hint">Se abre cuando el expediente esté recibido.</p>
+              <p class="rp__hint">Se abre cuando el {{ originWord() }} esté recibido.</p>
             </p-card>
           }
           @if (started()) {
@@ -201,6 +211,14 @@
                     </div>
                     <p-button label="Cambiar" severity="secondary" [text]="true" size="small" (onClick)="changeStudent()" />
                   </div>
+                  @for (other of otherInscriptions(); track other.id + other.student) {
+                    <p-message severity="warn" [icon]="'triangle-alert' | lucideClass">
+                      <div class="rp__notice">
+                        <span>{{ other.student }} ya tiene otra inscripción: {{ other.line }}. Revisa que no sea el mismo proyecto antes de enviarla a firma.</span>
+                        <a pButton [routerLink]="[...bookLink, other.id]" target="_blank" rel="noopener" label="Abrirla" severity="secondary" [outlined]="true" size="small"></a>
+                      </div>
+                    </p-message>
+                  }
                   @if (otherHeadship()) {
                     <p-message severity="error">Este estudiante es de otra jefatura. Tu cuenta solo lleva las inscripciones de la {{ keptLabel() }}. Revisa si elegiste al estudiante correcto.</p-message>
                   }
@@ -229,6 +247,8 @@
                         <div class="rp__option"><strong>{{ option.name }}</strong><span class="rp__muted">{{ studentLine(option) }}</span></div>
                       </ng-template>
                     </p-listbox>
+                  } @else if (internal() && !student()) {
+                    <p-message severity="info">Este documento lo remite una oficina o un docente, así que el estudiante no se busca solo. Búscalo por nombres, apellidos, DNI o código.</p-message>
                   } @else if (candidates().length === 0 && !student()) {
                     <p-message severity="warn">No se encontró un estudiante con los datos de quien presentó el expediente. Búscalo por nombres, apellidos, DNI o código. Si tampoco aparece, comunícate con la Oficina de Tecnologías de la Información (OTI) para que actualice los datos del estudiante.</p-message>
                   }
@@ -266,7 +286,7 @@
               <div class="rp__grid">
                 <div class="rp__grid-wide">
                   <app-form-field label="Título del proyecto" for="rp-project" [required]="true" [error]="required(projectTitle(), 'Escribe el título del proyecto.')"
-                                  hint="Compáralo con el proyecto del expediente: se imprime en mayúsculas, tal como lo escribes.">
+                                  hint="Compáralo con el proyecto del {{ originWord() }}: se imprime en mayúsculas, tal como lo escribes.">
                     <textarea pTextarea id="rp-project" class="w-full" rows="3" [autoResize]="true" maxlength="1000" [ngModel]="projectTitle()" (ngModelChange)="projectTitle.set($event)"
                               placeholder="Escribe el título tal como figura en el proyecto"></textarea>
                   </app-form-field>
@@ -276,7 +296,7 @@
                   <p-inputnumber inputId="rp-pages" [ngModel]="pages()" (ngModelChange)="pages.set($event)" [min]="1" [max]="5000" [useGrouping]="false" styleClass="w-full" inputStyleClass="w-full" />
                 </app-form-field>
                 @if (documents().length > 0) {
-                  <div class="rp__see"><p-button label="Ver los archivos del expediente" severity="secondary" [outlined]="true" (onClick)="documentsOpen.set(true)" /></div>
+                  <div class="rp__see"><p-button [label]="'Ver los archivos del ' + originWord()" severity="secondary" [outlined]="true" (onClick)="documentsOpen.set(true)" /></div>
                 }
               </div>
             </p-card>
@@ -400,9 +420,9 @@
                 <p-selectbutton [options]="sideOptions" optionLabel="label" optionValue="value" [allowEmpty]="false" [fluid]="true" size="small" ariaLabel="Qué se ve"
                                 [ngModel]="side()" (ngModelChange)="sideChoice.set($event)" />
               }
-              @if (side() === 'document' && lastDocument(); as file) {
-                <p class="rp__hint rp__file-name">Último documento: {{ file.name }}</p>
-                <app-research-project-file class="rp__viewer" [year]="expediente()!.year" [number]="expediente()!.number" [file]="file" />
+              @if (side() === 'document' && lastDocument() && fileOrigin(); as from) {
+                <p class="rp__hint rp__file-name">Último documento: {{ lastDocument()!.name }}</p>
+                <app-research-project-file class="rp__viewer" [origin]="from" [file]="lastDocument()!" />
               } @else {
               @if (previewError()) {
                 <p-message severity="warn">{{ previewError() }}</p-message>
@@ -424,8 +444,8 @@
   }
 </div>
 
-@if (expediente(); as exp) {
-  <app-research-project-documents [(visible)]="documentsOpen" [year]="exp.year" [number]="exp.number" [documents]="documents()" />
+@if (fileOrigin(); as from) {
+  <app-research-project-documents [(visible)]="documentsOpen" [origin]="from" [of]="ofOriginText()" [documents]="documents()" />
 }
 
 <p-confirmdialog [style]="{ width: 'min(94vw, 32rem)' }" />

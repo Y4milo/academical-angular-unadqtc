@@ -29,19 +29,20 @@ import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { PATHS } from '../../../core/constants/app-paths.constants';
 import { ApiData } from '../../../models/api/api-data.model';
 import {
-  Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent,
+  Expediente, ExpedienteLookup, ExpedienteReception, HeadshipHead, HeadshipKey, InscriptionInput, ResearchInscription, ResearchProjectsService, ResearchStaffOption, ResearchStudent, SgdOrigin,
+  StudentInscription,
 } from '../../../services/research-projects.service';
 import { ResearchProjectCoStudentsComponent } from './research-project-co-students.component';
 import { ResearchProjectDocumentsComponent } from './research-project-documents.component';
 import { ResearchProjectFileComponent } from './research-project-file.component';
 import { ResearchProjectReceptionComponent } from './research-project-reception.component';
 import { ResearchProjectReportComponent } from './research-project-report.component';
-import { apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate, studentLine, studentNames } from './research-project-status';
+import { INSCRIPTION_STATUS, apiMessage, destinationLabel, documentLabel, expedienteLabel, fileLine, inscriptionStatus, longDate, originPhrase, sgdOrigin, studentLine, studentNames } from './research-project-status';
 
 type StaffField = 'report' | 'adviser1' | 'adviser2';
 
 /**
- * The office inscribes a research project: it starts from an SGD expediente, the student and the teachers come from
+ * The office inscribes a research project: it starts from an SGD expediente, or from an internal document of the SGD the headship received; the student and the teachers come from
  * Core, and the result goes to the head of the headship to be signed. Once sent, the screen only shows it.
  */
 @Component({
@@ -77,8 +78,10 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   // 1. Expediente
   readonly expNumber = signal<number | null>(null);
   readonly expYear = signal<number | null>(new Date().getFullYear());
-  /** Opened from «Pendientes» of the SGD: the expediente came in the address. */
+  /** Opened from «Pendientes» of the SGD: the expediente, or the internal document, came in the address. */
   readonly fromSgd = signal(false);
+  /** What was last asked of the SGD, to say the right thing when it already has an inscription. */
+  private readonly asked = signal<SgdOrigin | null>(null);
   readonly searching = signal(false);
   readonly searched = signal(false);
   readonly expError = signal('');
@@ -111,8 +114,8 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   readonly reportAcronym = signal('');
   /** Whether the teacher was just picked here: only then the acronym is written for them. */
   readonly reportPicked = signal(false);
-  /** The report is of the year of the expediente. */
-  readonly reportYear = computed(() => this.expediente()?.year ?? this.inscription()?.expediente.year ?? new Date().getFullYear());
+  /** The report is of the year of the expediente, or of the internal document. */
+  readonly reportYear = computed(() => this.expediente()?.year ?? this.inscription()?.expediente.year ?? this.internal()?.year ?? new Date().getFullYear());
   readonly adviser1 = signal<ResearchStaffOption | null>(null);
   readonly adviser2 = signal<ResearchStaffOption | null>(null);
   readonly staffSuggestions = signal<ResearchStaffOption[]>([]);
@@ -186,10 +189,46 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   /** A new inscription goes on only when the headship, or the person it assigned it to, received the expediente. */
   readonly started = computed(() => this.inscription() !== null || (this.expediente() !== null && (this.reception()?.state ?? 'received') === 'received'));
   readonly status = computed(() => inscriptionStatus(this.inscription()));
+  /** What it starts from: the saved inscription says it, or the lookup. */
+  private readonly origin = computed(() => this.inscription()?.expediente ?? this.expediente());
+  /** The internal document of the SGD it starts from; null for an expediente. */
+  readonly internal = computed(() => this.origin()?.internal ?? null);
+  /** «expediente» or «documento», for the sentences that name it without its number. */
+  readonly originWord = computed(() => (this.internal() || (this.asked() && 'document' in this.asked()!) ? 'documento' : 'expediente'));
   readonly expedienteText = computed(() => {
-    const saved = this.inscription()?.expediente ?? this.expediente();
+    const saved = this.origin();
 
     return saved ? expedienteLabel(saved) : null;
+  });
+  /** «el expediente 6350-2026», «el documento INFORME N° 041-2026…». */
+  readonly originText = computed(() => (this.origin() ? originPhrase(this.origin()!) : ''));
+  readonly toOriginText = computed(() => (this.origin() ? originPhrase(this.origin()!, 'al') : ''));
+  readonly ofOriginText = computed(() => (this.origin() ? originPhrase(this.origin()!, 'del') : ''));
+  /** How the server is asked for its files. */
+  readonly fileOrigin = computed(() => (this.expediente() ? sgdOrigin(this.expediente()!) : null));
+  /**
+   * The inscriptions the students already have besides this one: the same project may be entering twice, by its
+   * expediente and by an internal document. It is told; sending is not stopped.
+   */
+  readonly otherInscriptions = computed(() => {
+    const own = this.id();
+    const students = [this.student(), ...this.coStudents()].filter((student): student is ResearchStudent => student !== null);
+    const found = new Map<string, StudentInscription & { student: string; line: string }>();
+    const add = (student: string, item: StudentInscription): void => {
+      if (item.id === own) return;
+      // «expediente 6350-2026 · Firmada · N.° 062-2026 · Jefatura de Arte».
+      const line = [item.origin, INSCRIPTION_STATUS[item.status]?.label, item.document ? `N.° ${item.document}` : '', item.headship_label].filter(Boolean).join(' · ');
+      found.set(`${item.id}|${student}`, { ...item, student, line });
+    };
+    // What the saved inscription says counts while its students are still the ones on screen.
+    for (const item of this.inscription()?.other_inscriptions ?? []) {
+      if (students.some(student => student.name === item.student)) add(item.student, item);
+    }
+    for (const student of students) {
+      for (const item of student.inscriptions ?? []) add(student.name, item);
+    }
+
+    return [...found.values()];
   });
   readonly expedienteDate = computed(() => this.inscription()?.expediente.date ?? this.expediente()?.date ?? null);
   readonly expedienteDateText = computed(() => longDate(this.expedienteDate()));
@@ -240,8 +279,11 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     const inscription = this.inscription();
     if (!this.editable()) return `saved:${inscription!.id}:${inscription!.status}:${inscription!.document?.number ?? ''}`;
     const expediente = inscription?.expediente ?? this.expediente();
+    const origin = expediente?.internal
+      ? { sgd_document: expediente.internal.id }
+      : { expediente_year: expediente?.year, expediente_number: expediente?.number, expediente_date: expediente?.date ?? null };
 
-    return JSON.stringify({ inscription_id: this.id(), expediente_year: expediente?.year, expediente_number: expediente?.number, expediente_date: expediente?.date ?? null, ...this.input() });
+    return JSON.stringify({ inscription_id: this.id(), ...origin, ...this.input() });
   });
 
   constructor() {
@@ -333,9 +375,18 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** The expediente of the address, looked up at once. Anything that is not a number and a year is ignored. */
+  /**
+   * The expediente of the address, or the internal document (`documento`: a row of it in the SGD), looked up at once.
+   * Anything that is not a number and a year, or a row, is ignored.
+   */
   private takeFromSgd(): void {
     const query = this.route.snapshot.queryParamMap;
+    const document = query.get('documento') ?? '';
+    if (/^[1-9]\d{0,9}$/.test(document)) {
+      this.searchExpediente(true, { document: Number(document) });
+
+      return;
+    }
     const number = query.get('expediente') ?? '';
     const year = query.get('anio') ?? '';
     if (!/^[1-9]\d{0,6}$/.test(number) || !/^20\d{2}$/.test(year)) return;
@@ -348,12 +399,15 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.router.navigate(this.bookLink);
   }
 
-  searchExpediente(fromSgd = false): void {
+  searchExpediente(fromSgd = false, document: SgdOrigin | null = null): void {
     this.fromSgd.set(fromSgd);
-    this.searched.set(true);
+    // A document the SGD sent is not something typed: the number and the year have nothing to complain about.
+    this.searched.set(document === null);
     const number = this.expNumber();
     const year = this.expYear();
-    if (!number || !year || this.searching()) return;
+    const origin = document ?? (number && year ? { year, number } : null);
+    if (!origin || this.searching()) return;
+    this.asked.set(origin);
 
     this.searching.set(true);
     this.expError.set('');
@@ -363,7 +417,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     this.recheckNote.set('');
     this.student.set(null);
     this.coStudents.set([]);
-    this.service.expediente(year, number).subscribe({
+    this.service.expediente(origin).subscribe({
       next: response => {
         this.searching.set(false);
         this.showLookup(response.payload.data);
@@ -378,10 +432,11 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   /** Asks the SGD again whether it was received, without losing what is on screen. */
   recheck(): void {
     const shown = this.expediente();
-    if (!shown || this.rechecking()) return;
+    const origin = shown && sgdOrigin(shown);
+    if (!shown || !origin || this.rechecking()) return;
     this.rechecking.set(true);
     this.recheckNote.set('');
-    this.service.expediente(shown.year, shown.number).subscribe({
+    this.service.expediente(origin).subscribe({
       next: response => {
         this.rechecking.set(false);
         // Another expediente was searched while the answer travelled.
@@ -520,7 +575,7 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     if (id === null || this.busy()) return;
     this.confirmation.confirm({
       header: 'Eliminar borrador',
-      message: 'Se elimina este borrador. El expediente queda libre para inscribirlo de nuevo.',
+      message: `Se elimina este borrador. El ${this.originWord()} queda libre para inscribirlo de nuevo.`,
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',
       acceptButtonProps: { severity: 'danger' },
@@ -648,7 +703,9 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
     const id = this.id();
     const expediente = this.expediente();
 
-    return id !== null ? this.service.update(id, body) : this.service.create({ ...body, expediente_year: expediente!.year, expediente_number: expediente!.number });
+    if (id !== null) return this.service.update(id, body);
+
+    return this.service.create(expediente!.internal ? { ...body, sgd_document: expediente!.internal.id } : { ...body, expediente_year: expediente!.year!, expediente_number: expediente!.number! });
   }
 
   /** A new draft gets its own address without leaving the screen. */
@@ -693,8 +750,9 @@ export class ResearchProjectFormComponent implements OnInit, OnDestroy {
   /** A saved draft shows its expediente again (applicant, files) and offers the students found for it. */
   private lookUpSaved(): void {
     const saved = this.inscription()?.expediente;
-    if (!saved) return;
-    this.service.expediente(saved.year, saved.number).subscribe({
+    const origin = saved && sgdOrigin(saved);
+    if (!origin) return;
+    this.service.expediente(origin).subscribe({
       next: response => {
         this.expediente.set(response.payload.data.expediente);
         this.reception.set(response.payload.data.reception);
