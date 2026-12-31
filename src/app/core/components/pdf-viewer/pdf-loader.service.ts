@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { ensurePromiseTry } from './promise-try';
 
 export interface OpenPdf {
   document: PDFDocumentProxy;
@@ -14,6 +15,7 @@ export class PdfLoaderService {
   private readonly page = inject(DOCUMENT);
 
   async open(bytes: ArrayBuffer): Promise<OpenPdf> {
+    ensurePromiseTry();
     const pdfjs = await import('pdfjs-dist');
     const base = new URL('pdfjs/', this.page.baseURI).href;
     const port = new Worker(new URL('./pdf.worker', import.meta.url), { type: 'module' });
